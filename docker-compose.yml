@@ -1,0 +1,49 @@
+services:
+  app:
+    build:
+      context: .
+      args:
+        NEW_UID: ${NEW_UID:-1000}
+        NEW_GID: ${NEW_GID:-1000}
+      dockerfile: docker/Dockerfile
+    environment:
+        FASTAPI_CONFIG_PATH: /src/app.conf
+    volumes:
+      - ./:/src
+      - ./secrets:/src/secrets
+    ports:
+      - 8532:8080
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 5s
+      timeout: 10s
+      retries: 5
+      start_period: 5s
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app_ssl:
+    image: httpd
+    ports:
+      - "8533:443"
+    volumes:
+      - "./secrets:/usr/local/secrets"
+      - "./docker/httpd.conf:/usr/local/apache2/conf/httpd.conf"
+      - "./docker/httpd-ssl.conf:/usr/local/apache2/conf/extra/httpd-ssl.conf"
+    depends_on:
+      app:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --user postgres"]
+      start_period: 30s
+      start_interval: 1s
+    ports:
+      - 5403:5432
