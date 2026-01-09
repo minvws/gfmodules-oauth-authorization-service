@@ -1,0 +1,35 @@
+import uuid
+
+from sqlalchemy import Boolean, DateTime, String, func, text
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.models.base import Base
+
+
+class OAuthRefreshTokenEntity(Base):
+    __tablename__ = "refresh_tokens"
+
+    # ID of the refresh token
+    id: Mapped[uuid.UUID] = mapped_column("id", UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    # SHA-256 hash of the refresh token
+    token_sha256: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    # URA number associated with the refresh token
+    ura_number: Mapped[str] = mapped_column(String(8), nullable=False)
+    # mTLS certificate thumbprint (SHA-256)
+    mtls_x5t_s256: Mapped[str] = mapped_column(String(64), nullable=False)
+    # Audience for which the refresh token is valid
+    audience: Mapped[str] = mapped_column(String, nullable=False)
+    # Scopes associated with the refresh token
+    scopes: Mapped[str] = mapped_column(String, nullable=False, server_default=text("''"))
+    # Expiration time of the refresh token
+    expires_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # Revocation status of the refresh token (True means the token is revoked and cannot be used for further access)
+    revoked: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    # Timestamp when the refresh token was revoked
+    revoked_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Timestamp when the refresh token was created
+    created_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    def __repr__(self) -> str:
+        return f"<OAuthRefreshTokenEntity(id={self.id}, ura_number={self.ura_number}, revoked={self.revoked})>"

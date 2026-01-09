@@ -1,0 +1,92 @@
+[app]
+# If true, the api docs will be enabled
+swagger_enabled = True
+# Endpoint for swagger api docs
+docs_url = /docs
+# Endpoint for redoc api docs
+redoc_url = /redocs
+# Loglevel can be one of: debug, info, warning, error, critical
+loglevel=debug
+
+[database]
+# Dsn for database connection
+dsn=postgresql+psycopg://postgres:postgres@postgres:5432/postgres
+# Retry backoff (in seconds) for database connection
+retry_backoff=0.1, 0.2, 0.4, 0.8, 1.6, 3.2, 4.8, 6.4, 10.0
+# Connection pool size, use 0 for unlimited connections
+pool_size=5
+# Max overflow for connection pool
+max_overflow=10
+# Pre ping the connection before using it
+pool_pre_ping=False
+# Recycle the connection after this time (in seconds)
+pool_recycle=1800
+
+[telemetry]
+# Telemetry is enabled or not
+enabled = True
+# Endpoint to GRPC server for telemetry
+endpoint = http://tracing:4317
+# Service name to use
+service_name = OAuth Service
+# Tracer name to use
+tracer_name = zmodules.service.oauth
+
+[stats]
+# Statsd is enabled or not
+enabled = True
+# Host for statsd server
+host = 127.0.0.1
+# Port for statsd server
+port = 8125
+# Module name for statsd
+module_name = oauth
+
+[uvicorn]
+# Host for the uvicorn server
+host = 0.0.0.0
+# Port for the uvicorn server
+port = 8532
+# Live reload for uvicorn server
+reload = True
+
+# SSL configuration
+use_ssl = False
+ssl_base_dir = secrets/ssl
+ssl_cert_file = server.cert
+ssl_key_file = server.key
+
+[oauth]
+# Base URL of the OAuth server
+base_url = http://localhost:8532
+# set the override_authentication_ura to a valid URA for testing
+override_authentication_ura = 87654321
+# Lifetime of a oauth access token in seconds
+access_token_lifetime_seconds = 600
+# Lifetime of a oauth refresh token in seconds
+refresh_token_lifetime_seconds = 3600
+# The CA cert that is allowed to sign JWTs for exchanging with OAuth. This is normally the UZI server CA. Meaning
+# that all uzi-server certificates can generate a valid JWT for OAuth exchange.
+x5c_ca_certs = secrets/uzi-server-ca.crt
+# When using MTLS towards the OAuth server, certificates signed by this CA MUST use a JWT for OAuth token exchange.
+ldn_ca_cert = secrets/ldn-chain.crt
+# When using MTLS towards the OAuth server, certificates signed by this CA do not need a JWT for token exchange. The
+URA number will be directly extracted from the MTLS certificate.
+uzi_ca_cert = secrets/uzi-server-ca.crt
+
+# OAuth settings for a client application
+[client_oauth]
+# Audience to check against when validating tokens from the OAuth server
+audience = service.nvi
+# Issuer to check against when validating tokens from the OAuth server
+issuer = http://localhost:8532
+# URL to fetch the JWKS for validating tokens from the OAuth server
+jwks_url = http://localhost:8532/oauth/jwks.json
+
+[jwks]
+# Directory where the JWKS certs are stored
+cert_dir = secrets/jwks
+# List of KIDs available
+kid_list = oauth-issuer-2026-01 oauth-issuer-2026-02 oauth-issuer-2026-03
+# Currently active KID which is used for signing tokens
+active_kid = oauth-issuer-2026-03
