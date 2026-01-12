@@ -37,7 +37,8 @@ RUN apt update && \
         openssl \
         libssl-dev \
         libsodium-dev \
-        build-essential
+        build-essential \
+        gettext-base
 
 RUN pip3 install --upgrade pip && \
     pip3 install poetry --no-cache-dir
