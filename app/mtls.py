@@ -7,8 +7,9 @@ from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 from fastapi import Request
 
-SSL_CLIENT_CERT_HEADER_NAME = "x-proxy-ssl_client_cert"
-SSL_CLIENT_VERIFY_HEADER_NAME = "x-proxy-ssl_client_verify"
+from app.services import ca
+
+SSL_CLIENT_CERT_HEADER_NAME = "x-forwarded-tls-client-cert"
 
 
 class MtlsException(Exception):
@@ -21,18 +22,10 @@ def get_mtls_fingerprint_s256(request: Request) -> Optional[str]:
     """
     Extract the mTLS certificate from the request headers and generate its SHA-256 fingerprint.
     """
-
-    # We extract the mTLS cert
-    if SSL_CLIENT_CERT_HEADER_NAME not in request.headers:
+    cert = ca.CaService.get_pem_from_request(request)
+    if cert is None:
         raise MtlsException("Missing client certificate")
-    if SSL_CLIENT_VERIFY_HEADER_NAME not in request.headers:
-        raise MtlsException("Missing client certificate verification header")
 
-    # Sanity check. Apache should not proxy anything that is not verified successfully
-    if request.headers[SSL_CLIENT_VERIFY_HEADER_NAME] != "SUCCESS":
-        raise MtlsException("Client certificate verification failed")
-
-    cert = request.headers[SSL_CLIENT_CERT_HEADER_NAME]
     return generate_fingerprint(cert.encode("ascii"))
 
 

@@ -14,7 +14,6 @@ from OpenSSL import crypto
 from app.config import ConfigOAuth
 from app.services.ca import (
     SSL_CLIENT_CERT_HEADER_NAME,
-    SSL_CLIENT_VERIFY_HEADER_NAME,
     CaService,
 )
 
@@ -157,7 +156,6 @@ def mock_request_with_cert(sample_certificate):
     request.headers.get = Mock(
         side_effect=lambda key: {
             SSL_CLIENT_CERT_HEADER_NAME: sample_certificate,
-            SSL_CLIENT_VERIFY_HEADER_NAME: "SUCCESS",
         }.get(key)
     )
     return request
@@ -173,7 +171,6 @@ def mock_request_with_signed_cert(signed_certificate):
     request.headers.get = Mock(
         side_effect=lambda key: {
             SSL_CLIENT_CERT_HEADER_NAME: signed_certificate.strip("\n"),
-            SSL_CLIENT_VERIFY_HEADER_NAME: "SUCCESS",
         }.get(key)
     )
     return request
@@ -206,7 +203,6 @@ class TestGetPemFromRequest:
         request.headers.get = Mock(
             side_effect=lambda key: {
                 SSL_CLIENT_CERT_HEADER_NAME: sample_certificate,
-                SSL_CLIENT_VERIFY_HEADER_NAME: "SUCCESS",
             }.get(key)
         )
 
@@ -219,44 +215,7 @@ class TestGetPemFromRequest:
     def test_get_pem_missing_cert_header(self):
         request = Mock(spec=Request)
         request.headers = Mock()
-        request.headers.get = Mock(side_effect=lambda key: {SSL_CLIENT_VERIFY_HEADER_NAME: "SUCCESS"}.get(key))
-
-        result = CaService.get_pem_from_request(request)
-
-        assert result is None
-
-    def test_get_pem_missing_verify_header(self, sample_certificate):
-        request = Mock(spec=Request)
-        request.headers = Mock()
-        request.headers.get = Mock(side_effect=lambda key: {SSL_CLIENT_CERT_HEADER_NAME: sample_certificate}.get(key))
-
-        result = CaService.get_pem_from_request(request)
-
-        assert result is None
-
-    def test_get_pem_verify_failed(self, sample_certificate):
-        request = Mock(spec=Request)
-        request.headers = Mock()
-        request.headers.get = Mock(
-            side_effect=lambda key: {
-                SSL_CLIENT_CERT_HEADER_NAME: sample_certificate,
-                SSL_CLIENT_VERIFY_HEADER_NAME: "FAILED",
-            }.get(key)
-        )
-
-        result = CaService.get_pem_from_request(request)
-
-        assert result is None
-
-    def test_get_pem_verify_none(self, sample_certificate):
-        request = Mock(spec=Request)
-        request.headers = Mock()
-        request.headers.get = Mock(
-            side_effect=lambda key: {
-                SSL_CLIENT_CERT_HEADER_NAME: sample_certificate,
-                SSL_CLIENT_VERIFY_HEADER_NAME: "NONE",
-            }.get(key)
-        )
+        request.headers.get = Mock(side_effect=lambda key: {}.get(key))
 
         result = CaService.get_pem_from_request(request)
 
@@ -272,7 +231,6 @@ class TestGetPemFromRequest:
         request.headers.get = Mock(
             side_effect=lambda key: {
                 SSL_CLIENT_CERT_HEADER_NAME: single_line_cert,
-                SSL_CLIENT_VERIFY_HEADER_NAME: "SUCCESS",
             }.get(key)
         )
 
@@ -286,9 +244,7 @@ class TestGetPemFromRequest:
     def test_get_pem_empty_cert(self):
         request = Mock(spec=Request)
         request.headers = Mock()
-        request.headers.get = Mock(
-            side_effect=lambda key: {SSL_CLIENT_CERT_HEADER_NAME: "", SSL_CLIENT_VERIFY_HEADER_NAME: "SUCCESS"}.get(key)
-        )
+        request.headers.get = Mock(side_effect=lambda key: {SSL_CLIENT_CERT_HEADER_NAME: ""}.get(key))
 
         result = CaService.get_pem_from_request(request)
 
@@ -329,7 +285,6 @@ class TestIsUziServerCertificate:
         request.headers.get = Mock(
             side_effect=lambda key: {
                 SSL_CLIENT_CERT_HEADER_NAME: "invalid pem data",
-                SSL_CLIENT_VERIFY_HEADER_NAME: "SUCCESS",
             }.get(key)
         )
 
@@ -365,7 +320,6 @@ class TestIsLdnServerCertificate:
         request.headers.get = Mock(
             side_effect=lambda key: {
                 SSL_CLIENT_CERT_HEADER_NAME: "invalid pem data",
-                SSL_CLIENT_VERIFY_HEADER_NAME: "SUCCESS",
             }.get(key)
         )
 
@@ -452,7 +406,6 @@ class TestCaServiceIntegration:
         request.headers.get = Mock(
             side_effect=lambda key: {
                 SSL_CLIENT_CERT_HEADER_NAME: uzi_pem,
-                SSL_CLIENT_VERIFY_HEADER_NAME: "SUCCESS",
             }.get(key)
         )
 
