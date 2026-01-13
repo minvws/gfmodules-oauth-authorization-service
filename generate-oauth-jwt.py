@@ -4,7 +4,7 @@ import hashlib
 import sys
 import time
 import uuid
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 import jwt
 from cryptography import x509
@@ -109,13 +109,12 @@ def main() -> int:
         "iat": now,
         "exp": now + int(args.expires_in),
         "jti": jti,
-
         # Certificate binding (mTLS fingerprint)
         "cnf": {"x5t#S256": mtls_x5t_s256},
     }
 
     # JWT header
-    header = {
+    header: Dict[str, Any] = {
         "typ": "JWT",
         "alg": alg,
         "kid": cert_thumbprint_x5t_s256(signing_cert),

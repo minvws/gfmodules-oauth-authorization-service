@@ -1,7 +1,7 @@
 import configparser
 import logging
+import os
 from enum import Enum
-from pathlib import Path
 from typing import Any, Self
 
 from pydantic import BaseModel, Field, ValidationError, model_validator
@@ -9,8 +9,9 @@ from pydantic import BaseModel, Field, ValidationError, model_validator
 logger = logging.getLogger(__name__)
 
 
-PROJECT_ROOT = Path(__file__).parent.parent
-DEFAULT_CONFIG_INI_FILE = PROJECT_ROOT / "app.conf"
+_PATH = "app.conf"
+_ENVIRONMENT_CONFIG_PATH_NAME = "FASTAPI_CONFIG_PATH"
+_CONFIG = None
 
 
 class LogLevel(str, Enum):
@@ -23,9 +24,6 @@ class LogLevel(str, Enum):
 
 class ConfigApp(BaseModel):
     loglevel: LogLevel = Field(default=LogLevel.info)
-    swagger_enabled: bool = Field(default=False)
-    docs_url: str = Field(default="/docs")
-    redoc_url: str = Field(default="/redoc")
 
 
 class ConfigDatabase(BaseModel):
@@ -39,6 +37,9 @@ class ConfigDatabase(BaseModel):
 
 
 class ConfigUvicorn(BaseModel):
+    swagger_enabled: bool = Field(default=False)
+    docs_url: str = Field(default="/docs")
+    redoc_url: str = Field(default="/redoc")
     host: str = Field(default="0.0.0.0")
     port: int = Field(default=8532, gt=0, lt=65535)
     reload: bool = Field(default=True)
@@ -102,30 +103,46 @@ class Config(BaseModel):
     oauth: ConfigOAuth
     client_oauth: ConfigClientOAuth
     jwks: ConfigJwks
+    uvicorn: ConfigUvicorn
 
 
-def read_ini_file(path: Path) -> Any:
+def read_ini_file(path: str) -> Any:
     ini_data = configparser.ConfigParser()
     ini_data.read(path)
 
     ret = {}
     for section in ini_data.sections():
-        tmp = dict(ini_data[section])
-        tmp = remove_empty_values(tmp)
-        ret[section] = tmp
-
+        ret[section] = dict(ini_data[section])
+        remove_empty_values(ret[section])
     return ret
 
 
-def remove_empty_values(section: dict[str, Any]) -> dict[str, Any]:
-    tmp = {}
-    for key in section.keys():
-        if section[key] != "":
-            tmp[key] = section[key]
-    return tmp
+def remove_empty_values(section: dict[str, Any]) -> None:
+    for key in list(section.keys()):
+        if section[key] == "":
+            del section[key]
 
 
-def load_default_config(path: Path = DEFAULT_CONFIG_INI_FILE) -> Config:
+def reset_config() -> None:
+    global _CONFIG
+    _CONFIG = None
+
+
+def set_config(config: Config) -> None:
+    global _CONFIG
+    _CONFIG = config
+
+
+def get_config(path: str | None = None) -> Config:
+    global _CONFIG
+    global _PATH
+
+    if _CONFIG is not None:
+        return _CONFIG
+
+    if path is None:
+        path = os.environ.get(_ENVIRONMENT_CONFIG_PATH_NAME) or _PATH
+
     # To be inline with other python code, we use INI-type files for configuration. Since this isn't
     # a standard format for pydantic, we need to do some manual parsing first.
     ini_data = read_ini_file(path)
@@ -136,26 +153,8 @@ def load_default_config(path: Path = DEFAULT_CONFIG_INI_FILE) -> Config:
             # convert the string to a list of floats
             ini_data["database"]["retry_backoff"] = [float(i) for i in ini_data["database"]["retry_backoff"].split(",")]
 
-        config = Config(**ini_data)
+        _CONFIG = Config.model_validate(ini_data)
     except ValidationError as e:
-        logger.error(f"Configuration validation error: {e}")
         raise e
 
-    return config
-
-
-def load_default_uvicorn_config(path: Path) -> ConfigUvicorn:
-    # To be inline with other python code, we use INI-type files for configuration. Since this isn't
-    # a standard format for pydantic, we need to do some manual parsing first.
-    data: dict[str, Any] = read_ini_file(path)
-    section_data = data.get("uvicorn")
-
-    if not section_data:
-        raise ValidationError
-    try:
-        config = ConfigUvicorn(**section_data)
-    except ValidationError as e:
-        logger.error(f"Configuration validation error: {e}")
-        raise e
-
-    return config
+    return _CONFIG

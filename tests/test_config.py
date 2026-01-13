@@ -7,6 +7,7 @@ from app.config import (
     ConfigOAuth,
     ConfigStats,
     ConfigTelemetry,
+    ConfigUvicorn,
     LogLevel,
 )
 
@@ -43,5 +44,13 @@ def get_test_config() -> Config:
             cert_dir="/test/secrets/jwks",
             kid_list="testkey1,testkey2",
             active_kid="testkey1",
+        ),
+        uvicorn=ConfigUvicorn(
+            docs_url="/docs",
+            redoc_url="/redoc",
+            swagger_enabled=True,
+            ssl_base_dir="/ssl",
+            ssl_cert_file="/file.cert",
+            ssl_key_file="/file.key",
         ),
     )

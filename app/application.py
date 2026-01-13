@@ -1,54 +1,78 @@
 import logging
+from typing import Any
 
+import uvicorn
 from fastapi import Depends, FastAPI
 
 from app import container
 from app.auth import get_auth_ctx
-from app.config import Config, load_default_config
+from app.config import get_config
 from app.routers.default import router as default_router
 from app.routers.health import router as health_router
 from app.routers.oauth import router as oauth_router
 from app.routers.test import router as test_router
-from app.stats import StatsdMiddleware, setup_stats
-from app.telemetry import setup_telemetry
+from app.stats import StatsdMiddleware
 
 
-def create_fastapi_app(config: Config | None = None) -> FastAPI:
-    if not config:
-        config = load_default_config()
+def get_uvicorn_params() -> dict[str, Any]:
+    config = get_config()
 
-    setup_logging(config)
+    kwargs = {
+        "host": config.uvicorn.host,
+        "port": config.uvicorn.port,
+        "reload": config.uvicorn.reload,
+        "reload_delay": config.uvicorn.reload_delay,
+        "reload_dirs": config.uvicorn.reload_dirs,
+        "factory": True,
+    }
+    if (
+        config.uvicorn.use_ssl
+        and config.uvicorn.ssl_base_dir is not None
+        and config.uvicorn.ssl_cert_file is not None
+        and config.uvicorn.ssl_key_file is not None
+    ):
+        kwargs["ssl_keyfile"] = config.uvicorn.ssl_base_dir + "/" + config.uvicorn.ssl_key_file
+        kwargs["ssl_certfile"] = config.uvicorn.ssl_base_dir + "/" + config.uvicorn.ssl_cert_file
+    return kwargs
 
-    fastapi = setup_fastapi(config)
 
-    if config.stats.enabled:
-        setup_stats(config.stats)
+def run() -> None:
+    uvicorn.run("app.application:create_fastapi_app", **get_uvicorn_params())
 
-    if config.telemetry.enabled:
-        setup_telemetry(fastapi, config.telemetry)
+
+def application_init() -> None:
+    setup_logging()
+
+
+def create_fastapi_app() -> FastAPI:
+    application_init()
+    fastapi = setup_fastapi()
 
     return fastapi
 
 
-def setup_logging(config: Config) -> None:
-    loglevel = logging.getLevelName(config.app.loglevel.upper())
-
-    if isinstance(loglevel, str):
-        raise ValueError(f"Invalid loglevel {loglevel.upper()}")
+def setup_logging() -> None:
+    config = get_config()
+    if config.app.loglevel.upper() not in logging.getLevelNamesMapping():
+        raise ValueError(f"Invalid loglevel {config.app.loglevel.upper()}")
     logging.basicConfig(
-        level=loglevel,
+        level=logging.getLevelNamesMapping()[config.app.loglevel.upper()],
         datefmt="%m/%d/%Y %I:%M:%S %p",
     )
 
 
-def setup_fastapi(config: Config) -> FastAPI:
+def setup_fastapi() -> FastAPI:
+    config = get_config()
+
     fastapi = (
         FastAPI(
-            docs_url=config.app.docs_url,
-            redoc_url=config.app.redoc_url,
+            docs_url=config.uvicorn.docs_url,
+            redoc_url=config.uvicorn.redoc_url,
             title="OAuth API",
+            summary="API for the OAuth Authorization Service",
+            description="This API provides the endpoints to retrieve an OAuth Authorization Token",
         )
-        if config.app.swagger_enabled
+        if config.uvicorn.swagger_enabled
         else FastAPI(docs_url=None, redoc_url=None)
     )
     container.configure()
