@@ -50,12 +50,6 @@ class OAuthService:
         self.config = config
         self.database = database
 
-    def get_override_ura(self) -> str:
-        """
-        Get the override URA number when OAuth2 is disabled.
-        """
-        return self.config.override_authentication_ura or "00000000"
-
     def generate_tokens(
         self,
         ura_number: UraNumber,

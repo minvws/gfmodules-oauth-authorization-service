@@ -44,7 +44,6 @@ def mock_database():
 def mock_config():
     config = Mock(spec=ConfigOAuth)
     config.base_url = "auth.example.com"
-    config.override_authentication_ura = "12345678"
     config.access_token_lifetime_seconds = 3600
     config.refresh_token_lifetime_seconds = 86400
     return config
@@ -73,27 +72,6 @@ class TestOAuthServiceInit:
     def test_init_stores_config(self, mock_database, mock_config):
         service = OAuthService(mock_database, mock_config)
         assert service.config == mock_config
-
-
-class TestGetOverrideUra:
-    def test_get_override_ura_with_value(self, oauth_service, mock_config):
-        result = oauth_service.get_override_ura()
-        assert result == "12345678"
-        assert result == mock_config.override_authentication_ura
-
-    def test_get_override_ura_without_value(self, mock_database, mock_config):
-        mock_config.override_authentication_ura = None
-        service = OAuthService(mock_database, mock_config)
-
-        result = service.get_override_ura()
-        assert result == "00000000"
-
-    def test_get_override_ura_empty_string(self, mock_database, mock_config):
-        mock_config.override_authentication_ura = ""
-        service = OAuthService(mock_database, mock_config)
-
-        result = service.get_override_ura()
-        assert result == "00000000"
 
 
 class TestGenerateTokens:
