@@ -13,7 +13,6 @@ from jwt import PyJWKClient
 from app.config import ConfigClientOAuth
 
 SSL_CLIENT_CERT_HEADER_NAME = "x-proxy-ssl_client_cert"
-SSL_CLIENT_VERIFY_HEADER_NAME = "x-proxy-ssl_client_verify"
 
 logger = logging.getLogger(__name__)
 
@@ -74,8 +73,7 @@ class ClientOAuthService:
 
         # Extract presented client certificate thumbprint from request
         cert_pem = request.headers.get(SSL_CLIENT_CERT_HEADER_NAME)
-        cert_verify = request.headers.get(SSL_CLIENT_VERIFY_HEADER_NAME)
-        if not cert_pem or cert_verify != "SUCCESS":
+        if not cert_pem:
             raise HTTPException(status_code=401, detail="Client certificate not presented or verification failed")
 
         # Calculate thumbprint of presented certificate

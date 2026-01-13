@@ -6,8 +6,7 @@ from OpenSSL import crypto
 
 from app.config import ConfigOAuth
 
-SSL_CLIENT_CERT_HEADER_NAME = "x-proxy-ssl_client_cert"
-SSL_CLIENT_VERIFY_HEADER_NAME = "x-proxy-ssl_client_verify"
+SSL_CLIENT_CERT_HEADER_NAME = "x-forwarded-tls-client-cert"
 
 logger = logging.getLogger(__name__)
 
@@ -63,16 +62,18 @@ class CaService:
         Extracts and returns the PEM-encoded client certificate from the request headers.
         """
         cert_pem = request.headers.get(SSL_CLIENT_CERT_HEADER_NAME)
-        verify_status = request.headers.get(SSL_CLIENT_VERIFY_HEADER_NAME)
 
-        if not cert_pem or verify_status != "SUCCESS":
+        if not cert_pem:
             logger.debug("Client certificate not found or verification failed.")
             return None
 
-        if "\n" in cert_pem:
-            return cert_pem
+        # Add PEM headers/footers if missing
+        if not cert_pem.startswith("-----BEGIN CERTIFICATE-----"):
+            cert_pem = "-----BEGIN CERTIFICATE-----\n" + cert_pem + "\n-----END CERTIFICATE-----"
 
-        # Request header may have the certificate in a single line; reformat it to PEM format
-        cert_pem = cert_pem.replace("-----BEGIN CERTIFICATE-----", "-----BEGIN CERTIFICATE-----\n")
-        cert_pem = cert_pem.replace("-----END CERTIFICATE-----", "\n-----END CERTIFICATE-----")
+        # If we are by any chance missing newlines after/before the headers, add them
+        if not cert_pem.startswith("-----BEGIN CERTIFICATE-----\n"):
+            cert_pem = cert_pem.replace("-----BEGIN CERTIFICATE-----", "-----BEGIN CERTIFICATE-----\n")
+            cert_pem = cert_pem.replace("-----END CERTIFICATE-----", "\n-----END CERTIFICATE-----")
+
         return cert_pem

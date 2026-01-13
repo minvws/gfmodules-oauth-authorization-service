@@ -13,7 +13,6 @@ from fastapi import Request
 
 from app.mtls import (
     SSL_CLIENT_CERT_HEADER_NAME,
-    SSL_CLIENT_VERIFY_HEADER_NAME,
     MtlsException,
     generate_fingerprint,
     get_mtls_fingerprint_s256,
@@ -53,7 +52,6 @@ def mock_request_with_cert(sample_certificate):
     request = Mock(spec=Request)
     request.headers = {
         SSL_CLIENT_CERT_HEADER_NAME: sample_certificate.decode("ascii"),
-        SSL_CLIENT_VERIFY_HEADER_NAME: "SUCCESS",
     }
     return request
 
@@ -135,51 +133,17 @@ class TestGetMtlsFingerprintS256:
 
     def test_missing_client_cert_header(self):
         request = Mock(spec=Request)
-        request.headers = {SSL_CLIENT_VERIFY_HEADER_NAME: "SUCCESS"}
+        request.headers = {}
 
         with pytest.raises(MtlsException) as exc_info:
             get_mtls_fingerprint_s256(request)
 
         assert "Missing client certificate" in str(exc_info.value)
 
-    def test_missing_verify_header(self, sample_certificate):
-        request = Mock(spec=Request)
-        request.headers = {SSL_CLIENT_CERT_HEADER_NAME: sample_certificate.decode("ascii")}
-
-        with pytest.raises(MtlsException) as exc_info:
-            get_mtls_fingerprint_s256(request)
-
-        assert "Missing client certificate verification header" in str(exc_info.value)
-
-    def test_verification_failed(self, sample_certificate):
-        request = Mock(spec=Request)
-        request.headers = {
-            SSL_CLIENT_CERT_HEADER_NAME: sample_certificate.decode("ascii"),
-            SSL_CLIENT_VERIFY_HEADER_NAME: "FAILED",
-        }
-
-        with pytest.raises(MtlsException) as exc_info:
-            get_mtls_fingerprint_s256(request)
-
-        assert "Client certificate verification failed" in str(exc_info.value)
-
-    def test_verification_none(self, sample_certificate):
-        request = Mock(spec=Request)
-        request.headers = {
-            SSL_CLIENT_CERT_HEADER_NAME: sample_certificate.decode("ascii"),
-            SSL_CLIENT_VERIFY_HEADER_NAME: "NONE",
-        }
-
-        with pytest.raises(MtlsException) as exc_info:
-            get_mtls_fingerprint_s256(request)
-
-        assert "Client certificate verification failed" in str(exc_info.value)
-
     def test_invalid_certificate_format(self):
         request = Mock(spec=Request)
         request.headers = {
             SSL_CLIENT_CERT_HEADER_NAME: "invalid certificate data",
-            SSL_CLIENT_VERIFY_HEADER_NAME: "SUCCESS",
         }
 
         with pytest.raises(Exception):  # Will raise from cryptography library
@@ -187,7 +151,7 @@ class TestGetMtlsFingerprintS256:
 
     def test_empty_certificate(self):
         request = Mock(spec=Request)
-        request.headers = {SSL_CLIENT_CERT_HEADER_NAME: "", SSL_CLIENT_VERIFY_HEADER_NAME: "SUCCESS"}
+        request.headers = {SSL_CLIENT_CERT_HEADER_NAME: ""}
 
         with pytest.raises(Exception):
             get_mtls_fingerprint_s256(request)

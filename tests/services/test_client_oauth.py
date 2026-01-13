@@ -16,7 +16,6 @@ from fastapi import HTTPException, Request
 from app.config import ConfigClientOAuth
 from app.services.client_oauth import (
     SSL_CLIENT_CERT_HEADER_NAME,
-    SSL_CLIENT_VERIFY_HEADER_NAME,
     ClientOAuthService,
 )
 
@@ -92,7 +91,6 @@ def mock_request(certificate):
         side_effect=lambda key, default=None: {
             "authorization": "Bearer valid.token.here",
             SSL_CLIENT_CERT_HEADER_NAME: cert_pem,
-            SSL_CLIENT_VERIFY_HEADER_NAME: "SUCCESS",
         }.get(key, default)
     )
 
@@ -401,7 +399,6 @@ class TestVerifyMtls:
         request.headers.get = Mock(
             side_effect=lambda key, default=None: {
                 SSL_CLIENT_CERT_HEADER_NAME: cert_pem,
-                SSL_CLIENT_VERIFY_HEADER_NAME: "SUCCESS",
             }.get(key, default)
         )
 
@@ -413,9 +410,7 @@ class TestVerifyMtls:
     def test_verify_mtls_missing_certificate_header(self):
         request = Mock(spec=Request)
         request.headers = Mock()
-        request.headers.get = Mock(
-            side_effect=lambda key, default=None: {SSL_CLIENT_VERIFY_HEADER_NAME: "SUCCESS"}.get(key, default)
-        )
+        request.headers.get = Mock(side_effect=lambda key, default=None: {}.get(key, default))
 
         claims = {"cnf": {"x5t#S256": "fp"}}
 
@@ -425,26 +420,6 @@ class TestVerifyMtls:
         assert exc_info.value.status_code == 401
         assert "Client certificate not presented" in exc_info.value.detail
 
-    def test_verify_mtls_verification_failed(self, certificate):
-        cert_pem = certificate.public_bytes(serialization.Encoding.PEM).decode()
-
-        request = Mock(spec=Request)
-        request.headers = Mock()
-        request.headers.get = Mock(
-            side_effect=lambda key, default=None: {
-                SSL_CLIENT_CERT_HEADER_NAME: cert_pem,
-                SSL_CLIENT_VERIFY_HEADER_NAME: "FAILED",
-            }.get(key, default)
-        )
-
-        claims = {"cnf": {"x5t#S256": "fp"}}
-
-        with pytest.raises(HTTPException) as exc_info:
-            ClientOAuthService._verify_mtls(request, claims)
-
-        assert exc_info.value.status_code == 401
-        assert "verification failed" in exc_info.value.detail
-
     def test_verify_mtls_missing_cnf_claim(self, certificate):
         cert_pem = certificate.public_bytes(serialization.Encoding.PEM).decode()
 
@@ -453,7 +428,6 @@ class TestVerifyMtls:
         request.headers.get = Mock(
             side_effect=lambda key, default=None: {
                 SSL_CLIENT_CERT_HEADER_NAME: cert_pem,
-                SSL_CLIENT_VERIFY_HEADER_NAME: "SUCCESS",
             }.get(key, default)
         )
 
@@ -473,7 +447,6 @@ class TestVerifyMtls:
         request.headers.get = Mock(
             side_effect=lambda key, default=None: {
                 SSL_CLIENT_CERT_HEADER_NAME: cert_pem,
-                SSL_CLIENT_VERIFY_HEADER_NAME: "SUCCESS",
             }.get(key, default)
         )
 
@@ -492,7 +465,6 @@ class TestVerifyMtls:
         request.headers.get = Mock(
             side_effect=lambda key, default=None: {
                 SSL_CLIENT_CERT_HEADER_NAME: cert_pem,
-                SSL_CLIENT_VERIFY_HEADER_NAME: "SUCCESS",
             }.get(key, default)
         )
 
@@ -512,7 +484,6 @@ class TestVerifyMtls:
         request.headers.get = Mock(
             side_effect=lambda key, default=None: {
                 SSL_CLIENT_CERT_HEADER_NAME: cert_pem,
-                SSL_CLIENT_VERIFY_HEADER_NAME: "SUCCESS",
             }.get(key, default)
         )
 
@@ -531,7 +502,6 @@ class TestVerifyMtls:
         request.headers.get = Mock(
             side_effect=lambda key, default=None: {
                 SSL_CLIENT_CERT_HEADER_NAME: cert_pem,
-                SSL_CLIENT_VERIFY_HEADER_NAME: "SUCCESS",
             }.get(key, default)
         )
 
@@ -561,7 +531,6 @@ class TestVerifyMtls:
         request.headers.get = Mock(
             side_effect=lambda key, default=None: {
                 SSL_CLIENT_CERT_HEADER_NAME: cert_pem,
-                SSL_CLIENT_VERIFY_HEADER_NAME: "SUCCESS",
             }.get(key, default)
         )
 
@@ -600,7 +569,6 @@ class TestIntegration:
             side_effect=lambda key, default=None: {
                 "authorization": f"Bearer {token}",
                 SSL_CLIENT_CERT_HEADER_NAME: cert_pem,
-                SSL_CLIENT_VERIFY_HEADER_NAME: "SUCCESS",
             }.get(key, default)
         )
 
