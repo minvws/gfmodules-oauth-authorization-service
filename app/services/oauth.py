@@ -70,7 +70,7 @@ class OAuthService:
         """
         now = int(time.time())
         payload: Dict[str, Any] = {
-            "iss": "https://" + self.config.base_url,
+            "iss": self.config.base_url,
             "aud": target_aud,
             "sub": str(ura_number),
             "scope": scopes,
@@ -106,9 +106,9 @@ class OAuthService:
         base_url = self.config.base_url or ""
 
         return {
-            "issuer": f"https://{base_url}",
-            "token_endpoint": f"https://{base_url}/oauth/token",
-            "jwks_uri": f"https://{base_url}/oauth/jwks.json",
+            "issuer": f"{base_url}",
+            "token_endpoint": f"{base_url}/oauth/token",
+            "jwks_uri": f"{base_url}/oauth/jwks.json",
             "grant_types_supported": ["client_credentials", "refresh_token"],
             "token_endpoint_auth_methods_supported": ["tls_client_auth", "private_key_jwt"],
             "token_endpoint_auth_signing_alg_values_supported": ["RS256"],

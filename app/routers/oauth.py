@@ -11,7 +11,7 @@ from app.models.ura import UraNumber
 from app.mtls import generate_fingerprint
 from app.services.ca import CaService
 from app.services.jwks import JwksService
-from app.services.jwt import JwtService
+from app.services.jwt import ALLOWED_SCOPES, JwtService
 from app.services.oauth import OAuthService
 
 logger = logging.getLogger(__name__)
@@ -202,8 +202,8 @@ def _process_client_credentials(
             return invalid_client("Scope is required for UZI server certificates.")
 
         if not jwt_service.validate_scope(scope):
-            logger.error("Scope is required for UZI server certificates.")
-            return invalid_client("Scope is required for UZI server certificates.")
+            logger.error(f"Scope {scope} not in allowed scopes: {ALLOWED_SCOPES}", )
+            return invalid_client("Scope not recognized")
         granted_scope = scope
 
     elif ca_service.is_ldn_server_certificate(request):
