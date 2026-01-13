@@ -43,7 +43,7 @@ def mock_database():
 @pytest.fixture
 def mock_config():
     config = Mock(spec=ConfigOAuth)
-    config.base_url = "auth.example.com"
+    config.base_url = "https://auth.example.com"
     config.override_authentication_ura = "12345678"
     config.access_token_lifetime_seconds = 3600
     config.refresh_token_lifetime_seconds = 86400
@@ -150,7 +150,7 @@ class TestGenerateTokens:
         # Decode without verification to check claims
         decoded = jwt.decode(access_token, options={"verify_signature": False})
 
-        assert decoded["iss"] == f"https://{oauth_service.config.base_url}"
+        assert decoded["iss"] == oauth_service.config.base_url
         assert decoded["aud"] == target_aud
         assert decoded["sub"] == str(ura_number)
         assert decoded["scope"] == scopes
@@ -309,7 +309,7 @@ class TestGenerateTokens:
             public_key,
             algorithms=["RS256"],
             audience="https://api.example.com",
-            issuer=f"https://{oauth_service.config.base_url}",
+            issuer=oauth_service.config.base_url,
         )
 
         assert decoded["sub"] == "12345678"
@@ -331,9 +331,9 @@ class TestGetWellKnownMetadata:
     def test_get_well_known_metadata_values(self, oauth_service, mock_config):
         metadata = oauth_service.get_well_known_metadata()
 
-        assert metadata["issuer"] == f"https://{mock_config.base_url}"
-        assert metadata["token_endpoint"] == f"https://{mock_config.base_url}/oauth/token"
-        assert metadata["jwks_uri"] == f"https://{mock_config.base_url}/oauth/jwks.json"
+        assert metadata["issuer"] == mock_config.base_url
+        assert metadata["token_endpoint"] == f"{mock_config.base_url}/oauth/token"
+        assert metadata["jwks_uri"] == f"{mock_config.base_url}/oauth/jwks.json"
         assert "client_credentials" in metadata["grant_types_supported"]
         assert "refresh_token" in metadata["grant_types_supported"]
         assert "tls_client_auth" in metadata["token_endpoint_auth_methods_supported"]
@@ -346,15 +346,15 @@ class TestGetWellKnownMetadata:
         service = OAuthService(mock_database, mock_config)
 
         metadata = service.get_well_known_metadata()
-        assert metadata["issuer"] == "https://"
-        assert metadata["token_endpoint"] == "https:///oauth/token"
+        assert metadata["issuer"] == ""
+        assert metadata["token_endpoint"] == "/oauth/token"
 
     def test_get_well_known_metadata_none_base_url(self, mock_database, mock_config):
         mock_config.base_url = None
         service = OAuthService(mock_database, mock_config)
 
         metadata = service.get_well_known_metadata()
-        assert metadata["issuer"] == "https://"
+        assert metadata["issuer"] == ""
 
 
 class TestDeleteRefreshToken:
@@ -525,7 +525,7 @@ class TestIntegration:
             public_key,
             algorithms=["RS256"],
             audience="https://api.example.com",
-            issuer=f"https://{oauth_service.config.base_url}",
+            issuer=oauth_service.config.base_url,
         )
 
         assert decoded["sub"] == "12345678"
