@@ -202,7 +202,9 @@ def _process_client_credentials(
             return invalid_client("Scope is required for UZI server certificates.")
 
         if not jwt_service.validate_scope(scope):
-            logger.error(f"Scope {scope} not in allowed scopes: {ALLOWED_SCOPES}", )
+            logger.error(
+                f"Scope {scope} not in allowed scopes: {ALLOWED_SCOPES}",
+            )
             return invalid_client("Scope not recognized")
         granted_scope = scope
 
