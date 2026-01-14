@@ -13,6 +13,7 @@ from app.services.ca import CaService
 from app.services.jwks import JwksService
 from app.services.jwt import ALLOWED_SCOPES, JwtService
 from app.services.oauth import OAuthService
+from app.utils import scope_to_list
 
 logger = logging.getLogger(__name__)
 router = APIRouter(
@@ -162,7 +163,7 @@ def _process_refresh_token(
             "token_type": "Bearer",
             "access_token": access_token,
             "refresh_token": refresh_token,
-            "scope": refresh_token_entry.scopes,
+            "scope": scope_to_list(refresh_token_entry.scopes),
         },
     )
 
@@ -244,6 +245,6 @@ def _process_client_credentials(
             "token_type": "Bearer",
             "access_token": access_token,
             "refresh_token": refresh_token,
-            "scope": granted_scope,
+            "scope": scope_to_list(granted_scope),
         },
     )

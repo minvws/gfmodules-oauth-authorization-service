@@ -153,7 +153,7 @@ class TestGenerateTokens:
         assert decoded["iss"] == oauth_service.config.base_url
         assert decoded["aud"] == target_aud
         assert decoded["sub"] == str(ura_number)
-        assert decoded["scope"] == scopes
+        assert decoded["scope"] == [scopes]
         assert decoded["cnf"]["x5t#S256"] == fingerprint
         assert "iat" in decoded
         assert "nbf" in decoded
@@ -529,7 +529,7 @@ class TestIntegration:
         )
 
         assert decoded["sub"] == "12345678"
-        assert decoded["scope"] == "epd:read epd:write"
+        assert decoded["scope"] == ["epd:read", "epd:write"]
 
         # Verify refresh token entity was stored
         assert mock_repo.add_one.called

@@ -13,6 +13,7 @@ from app.db.db import Database
 from app.db.models.oauth_refresh_token import OAuthRefreshTokenEntity
 from app.db.repository.oauth_refresh_repository import OAuthRefreshRepository
 from app.models.ura import UraNumber
+from app.utils import scope_to_list
 
 logger = logging.getLogger(__name__)
 
@@ -73,7 +74,7 @@ class OAuthService:
             "iss": self.config.base_url,
             "aud": target_aud,
             "sub": str(ura_number),
-            "scope": scopes,
+            "scope": scope_to_list(scopes),
             "cnf": {"x5t#S256": fingerprint},
             "iat": now,
             "nbf": now,
