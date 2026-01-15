@@ -11,6 +11,7 @@ from app.routers.default import router as default_router
 from app.routers.health import router as health_router
 from app.routers.oauth import router as oauth_router
 from app.routers.test import router as test_router
+from app.routers.well_known import router as well_known_router
 from app.stats import StatsdMiddleware
 
 
@@ -81,6 +82,7 @@ def setup_fastapi() -> FastAPI:
         default_router,
         health_router,
         oauth_router,
+        well_known_router,
     ]
     for router in routers:
         fastapi.include_router(router)
