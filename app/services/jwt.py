@@ -144,6 +144,9 @@ class JwtService:
 
         # The token URL is the full URL of this request. The JWT MUST have this as its audience (aud)
         token_url = str(request.url)
+        if token_url.startswith("http://"):
+            token_url = "https://" + token_url[len("http://") :]
+
         x5c_pub_key = cert.public_key()
 
         try:
