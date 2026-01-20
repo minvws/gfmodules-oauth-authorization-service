@@ -30,7 +30,10 @@ def container_config(binder: inject.Binder) -> None:
     jwks_service = JwksService(config.jwks)
     binder.bind(JwksService, jwks_service)
 
-    jwt_service = JwtService(config.oauth.x5c_ca_certs)
+    jwt_service = JwtService(
+        expected_audience=config.oauth.expected_audience or config.oauth.base_url + "/oauth/token",
+        x5c_ca_certs=config.oauth.x5c_ca_certs,
+    )
     binder.bind(JwtService, jwt_service)
 
     ca_service = CaService(config.oauth)

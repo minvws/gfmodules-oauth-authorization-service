@@ -76,6 +76,7 @@ class ConfigOAuth(BaseModel):
     override_authentication_ura: str | None = Field(default=None)
     access_token_lifetime_seconds: int = Field(default=3600, gt=0)
     refresh_token_lifetime_seconds: int = Field(default=864000, gt=0)
+    expected_audience: str | None = Field(default=None)
     x5c_ca_certs: str | None = Field(default=None)
     ldn_ca_cert: str = Field(default="")
     uzi_ca_cert: str = Field(default="")
