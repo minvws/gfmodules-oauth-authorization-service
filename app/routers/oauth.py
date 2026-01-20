@@ -11,7 +11,7 @@ from app.models.ura import UraNumber
 from app.mtls import generate_fingerprint
 from app.services.ca import CaService
 from app.services.jwks import JwksService
-from app.services.jwt import JwtService
+from app.services.jwt import ALLOWED_SCOPES, JwtService
 from app.services.oauth import OAuthService
 
 logger = logging.getLogger(__name__)
@@ -52,21 +52,6 @@ def oauth_jwks(
     """
     jwks = jwks_service.get_jwks()
     return JSONResponse(status_code=200, content=jwks)
-
-
-@router.get(
-    "/.well-known/oauth-authorization-server",
-    summary="OAuth2 Authorization Server Metadata",
-    response_model=None,
-)
-def oauth_well_known(
-    oauth_service: OAuthService = Depends(dependencies.get_oauth_service),
-) -> JSONResponse:
-    """
-    OAuth2 Authorization Server Metadata endpoint.
-    """
-    metadata = oauth_service.get_well_known_metadata()
-    return JSONResponse(status_code=200, content=metadata)
 
 
 @router.post(
@@ -202,8 +187,10 @@ def _process_client_credentials(
             return invalid_client("Scope is required for UZI server certificates.")
 
         if not jwt_service.validate_scope(scope):
-            logger.error("Scope is required for UZI server certificates.")
-            return invalid_client("Scope is required for UZI server certificates.")
+            logger.error(
+                f"Scope {scope} not in allowed scopes: {ALLOWED_SCOPES}",
+            )
+            return invalid_client("Scope not recognized")
         granted_scope = scope
 
     elif ca_service.is_ldn_server_certificate(request):
