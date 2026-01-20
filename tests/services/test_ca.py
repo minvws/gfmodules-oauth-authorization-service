@@ -164,8 +164,6 @@ def mock_request_with_cert(sample_certificate):
 @pytest.fixture
 def mock_request_with_signed_cert(signed_certificate):
     # Remove newlines from cert
-    print(signed_certificate)
-
     request = Mock(spec=Request)
     request.headers = Mock()
     request.headers.get = Mock(

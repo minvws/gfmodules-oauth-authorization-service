@@ -2,9 +2,9 @@ import configparser
 import logging
 import os
 from enum import Enum
-from typing import Any, Self
+from typing import Any
 
-from pydantic import BaseModel, Field, ValidationError, model_validator
+from pydantic import BaseModel, Field, ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -73,20 +73,11 @@ class ConfigClientOAuth(BaseModel):
 
 class ConfigOAuth(BaseModel):
     base_url: str = Field(default="http://localhost")
-    override_authentication_ura: str | None = Field(default=None)
     access_token_lifetime_seconds: int = Field(default=3600, gt=0)
     refresh_token_lifetime_seconds: int = Field(default=864000, gt=0)
     x5c_ca_certs: str | None = Field(default=None)
-    ldn_ca_cert: str = Field(default="")
-    uzi_ca_cert: str = Field(default="")
-
-    @model_validator(mode="after")
-    def _check_override_when_disabled(self) -> Self:
-        if self.ldn_ca_cert == "":
-            raise ValueError("ldn_ca_cert must be set in oauth configuration")
-        if self.uzi_ca_cert == "":
-            raise ValueError("uzi_ca_cert must be set in oauth configuration")
-        return self
+    ldn_ca_cert: str
+    uzi_ca_cert: str
 
 
 class ConfigJwks(BaseModel):

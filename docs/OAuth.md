@@ -24,30 +24,25 @@ directly from the UZI Server certificate.
 From all other endpoints in the NVI, the OAuth token must be sent in the Authorization header as a Bearer token from
 which the URA number can be extracted independent of certificate type used in the MTLS connection.
 
-## Debugging
-
-It's possible to disable the OAuth flow for debugging purposes. This is dune by setting the config setting
-`oauth.enabled` to `false`. When this setting is disabled, you MUST set the `override_authentication_ura` to a valid
-URA number that will be used for all requests. This is of course only for debugging and MUST NOT be used in
-production.
+## Settings
 
 Quick overview of the settings:
 
 ```ini
     [oauth]
-    enabled = False
-    override_authentication_ura = 87654321
-    token_lifetime_seconds = 3600
-    ca_cert = secrets/uzi-server-ca.crt
+    base_url = https://example.com/oauth
+    access_token_lifetime_seconds = 3600
+    refresh_token_lifetime_seconds = 864000
+    x5c_ca_certs = secrets/uzi-server-ca.crt
     ldn_ca_cert = secrets/ldn-chain.crt
     uzi_ca_cert = secrets/uzi-server-ca.crt
 ```
 
-- `enabled`: If false, OAuth authentication is disabled and all requests will be authenticated with the URA number
-  specified in `override_authentication_ura`.
-- `override_authentication_ura`: The URA number to use when OAuth is disabled.
-- `token_lifetime_seconds`: The lifetime of the OAuth tokens issued by the NVI.
-- `ca_cert`: The CA certificate used to validate UZI Server certificates.
+- `base_url`: The base URL of the OAuth2 server.
+- `access_token_lifetime_seconds`: The lifetime of the access tokens issued.
+- `refresh_token_lifetime_seconds`: The lifetime of the refresh tokens issued.
+- `x5c_ca_certs`: The CA cert that is allowed to sign JWTs for exchanging with OAuth.
+  This is normally the UZI server CA meaning that all uzi-server certificates can generate a valid JWT for OAuth exchange.
 - `ldn_ca_cert`: The CA certificate used to validate LDN certificates.
 - `uzi_ca_cert`: The CA certificate used to validate UZI Server certificates.
 

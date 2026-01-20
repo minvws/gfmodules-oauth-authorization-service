@@ -31,7 +31,6 @@ def get_test_config() -> Config:
         oauth=ConfigOAuth(
             x5c_ca_certs="/test/secrets/ca.crt",
             access_token_lifetime_seconds=30,
-            override_authentication_ura=None,
             ldn_ca_cert="/test/secrets/ldn_ca.crt",
             uzi_ca_cert="/test/secrets/uzi_ca.crt",
         ),
