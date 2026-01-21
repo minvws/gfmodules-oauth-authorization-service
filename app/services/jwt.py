@@ -78,9 +78,10 @@ class JsonReplayException(JsonException):
 
 
 class JwtService:
-    def __init__(self, x5c_ca_certs: Optional[str] = None):
+    def __init__(self, expected_audience: str, x5c_ca_certs: Optional[str] = None):
         # Store path to CA bundle for certificate chain validation
         self.x5c_ca_certs = x5c_ca_certs
+        self.expected_audience = expected_audience
 
     @staticmethod
     def validate_scope(scope: str) -> bool:
@@ -102,7 +103,7 @@ class JwtService:
         Validate the JWT token
         """
         cert = self._validate_mtls_and_chain(jwt_str, request)
-        claims = self._validate_claims(cert, request, jwt_str or "")
+        claims = self._validate_claims(cert, jwt_str or "")
         self._validate_replay(claims)
         self._validate_scope(claims["scope"])
         self._validate_fingerprint(claims, request)
@@ -136,17 +137,13 @@ class JwtService:
 
         return cert
 
-    @staticmethod
-    def _validate_claims(cert: Certificate, request: Request, jwt_str: str) -> Dict[str, Any]:
+    def _validate_claims(self, cert: Certificate, jwt_str: str) -> Dict[str, Any]:
         """
         Validate the JWT claims in the client assertion.
         """
 
         # The token URL is the full URL of this request. The JWT MUST have this as its audience (aud)
-        token_url = str(request.url)
-        if token_url.startswith("http://"):
-            token_url = "https://" + token_url[len("http://") :]
-
+        token_url = self.expected_audience
         x5c_pub_key = cert.public_key()
 
         try:

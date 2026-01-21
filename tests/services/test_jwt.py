@@ -154,7 +154,7 @@ def mock_request():
 
 @pytest.fixture
 def jwt_service():
-    return JwtService()
+    return JwtService(expected_audience="https://test.example.com/token")
 
 
 @pytest.fixture(autouse=True)
@@ -166,11 +166,11 @@ def clear_seen_jti():
 
 class TestJwtServiceInit:
     def test_init_without_ca_certs(self):
-        service = JwtService()
+        service = JwtService(expected_audience="https://test.example.com/token")
         assert service.x5c_ca_certs is None
 
     def test_init_with_ca_certs(self):
-        service = JwtService(x5c_ca_certs="/path/to/ca.pem")
+        service = JwtService(expected_audience="https://test.example.com/token", x5c_ca_certs="/path/to/ca.pem")
         assert service.x5c_ca_certs == "/path/to/ca.pem"
 
 
@@ -335,7 +335,7 @@ class TestValidateMtlsAndChain:
 
 
 class TestValidateClaims:
-    def test_validate_valid_claims(self, jwt_service, private_key, mock_request):
+    def test_validate_valid_claims(self, jwt_service, private_key):
         now = int(time.time())
         claims = {
             "aud": "https://test.example.com/token",
@@ -349,7 +349,7 @@ class TestValidateClaims:
         cert = Mock()
         cert.public_key.return_value = private_key.public_key()
 
-        result = jwt_service._validate_claims(cert, mock_request, token)
+        result = jwt_service._validate_claims(cert, token)
         assert result["aud"] == "https://test.example.com/token"
         assert result["scope"] == "epd:read"
 
@@ -368,7 +368,7 @@ class TestValidateClaims:
         cert.public_key.return_value = private_key.public_key()
 
         with pytest.raises(JsonExpiredException) as exc_info:
-            jwt_service._validate_claims(cert, mock_request, token)
+            jwt_service._validate_claims(cert, token)
 
         assert "expired" in str(exc_info.value).lower()
 
@@ -387,7 +387,7 @@ class TestValidateClaims:
         cert.public_key.return_value = private_key.public_key()
 
         with pytest.raises(JsonInvalidAudienceException) as exc_info:
-            jwt_service._validate_claims(cert, mock_request, token)
+            jwt_service._validate_claims(cert, token)
 
         assert "aud mismatch" in str(exc_info.value)
 
@@ -408,7 +408,7 @@ class TestValidateClaims:
         cert.public_key.return_value = wrong_key.public_key()
 
         with pytest.raises(JsonInvalidSignatureException) as exc_info:
-            jwt_service._validate_claims(cert, mock_request, token)
+            jwt_service._validate_claims(cert, token)
 
         assert "signature invalid" in str(exc_info.value).lower()
 
@@ -425,7 +425,7 @@ class TestValidateClaims:
         cert.public_key.return_value = private_key.public_key()
 
         with pytest.raises(JsonException):
-            jwt_service._validate_claims(cert, mock_request, token)
+            jwt_service._validate_claims(cert, token)
 
 
 class TestValidateReplay:

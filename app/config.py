@@ -75,6 +75,7 @@ class ConfigOAuth(BaseModel):
     base_url: str = Field(default="http://localhost")
     access_token_lifetime_seconds: int = Field(default=3600, gt=0)
     refresh_token_lifetime_seconds: int = Field(default=864000, gt=0)
+    expected_audience: str | None = Field(default=None)
     x5c_ca_certs: str | None = Field(default=None)
     ldn_ca_cert: str
     uzi_ca_cert: str
