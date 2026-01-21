@@ -173,10 +173,13 @@ def _process_client_credentials(
     if ca_service.is_uzi_server_certificate(request):
         # UZI server certificates do not require OAuth validation. We get the scope and target audience directly from
         # the request.
-        cert_pem = ca_service.get_pem_from_request(request)
-        if cert_pem is None:
+        certs = ca_service.get_pem_from_request(request)
+
+        if not certs:
             logger.error("Failed to extract UZI server certificate from request.")
             return invalid_client("Failed to extract UZI server certificate from request.")
+
+        cert_pem = certs[0]
         uzi_data = UziServer(verify="SUCCESS", cert=cert_pem)
         ura_number = uzi_data["SubscriberNumber"]
         fingerprint = generate_fingerprint(cert_pem.encode("ascii"))

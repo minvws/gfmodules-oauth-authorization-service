@@ -22,11 +22,11 @@ def get_mtls_fingerprint_s256(request: Request) -> Optional[str]:
     """
     Extract the mTLS certificate from the request headers and generate its SHA-256 fingerprint.
     """
-    cert = ca.CaService.get_pem_from_request(request)
-    if cert is None:
+    certs = ca.CaService.get_pem_from_request(request)
+    if not certs:
         raise MtlsException("Missing client certificate")
 
-    return generate_fingerprint(cert.encode("ascii"))
+    return generate_fingerprint(certs[0].encode("ascii"))
 
 
 def generate_fingerprint(cert_bytes: bytes) -> str:

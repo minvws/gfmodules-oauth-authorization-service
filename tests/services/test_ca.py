@@ -152,12 +152,7 @@ def ca_service(mock_config):
 @pytest.fixture
 def mock_request_with_cert(sample_certificate):
     request = Mock(spec=Request)
-    request.headers = Mock()
-    request.headers.get = Mock(
-        side_effect=lambda key: {
-            SSL_CLIENT_CERT_HEADER_NAME: sample_certificate,
-        }.get(key)
-    )
+    request.headers = {SSL_CLIENT_CERT_HEADER_NAME: sample_certificate}
     return request
 
 
@@ -165,12 +160,7 @@ def mock_request_with_cert(sample_certificate):
 def mock_request_with_signed_cert(signed_certificate):
     # Remove newlines from cert
     request = Mock(spec=Request)
-    request.headers = Mock()
-    request.headers.get = Mock(
-        side_effect=lambda key: {
-            SSL_CLIENT_CERT_HEADER_NAME: signed_certificate.strip("\n"),
-        }.get(key)
-    )
+    request.headers = {SSL_CLIENT_CERT_HEADER_NAME: signed_certificate.strip("\n")}
     return request
 
 
@@ -197,27 +187,22 @@ class TestCaServiceInit:
 class TestGetPemFromRequest:
     def test_get_pem_with_valid_cert(self, sample_certificate):
         request = Mock(spec=Request)
-        request.headers = Mock()
-        request.headers.get = Mock(
-            side_effect=lambda key: {
-                SSL_CLIENT_CERT_HEADER_NAME: sample_certificate,
-            }.get(key)
-        )
+        request.headers = {SSL_CLIENT_CERT_HEADER_NAME: sample_certificate}
 
         result = CaService.get_pem_from_request(request)
 
         assert result is not None
-        assert "-----BEGIN CERTIFICATE-----" in result
-        assert "-----END CERTIFICATE-----" in result
+        assert len(result) == 1
+        assert "-----BEGIN CERTIFICATE-----" in result[0]
+        assert "-----END CERTIFICATE-----" in result[0]
 
     def test_get_pem_missing_cert_header(self):
         request = Mock(spec=Request)
-        request.headers = Mock()
-        request.headers.get = Mock(side_effect=lambda key: {}.get(key))
+        request.headers = {}
 
         result = CaService.get_pem_from_request(request)
 
-        assert result is None
+        assert result == []
 
     def test_get_pem_reformats_single_line_cert(self):
         single_line_cert = (
@@ -225,34 +210,29 @@ class TestGetPemFromRequest:
         )
 
         request = Mock(spec=Request)
-        request.headers = Mock()
-        request.headers.get = Mock(
-            side_effect=lambda key: {
-                SSL_CLIENT_CERT_HEADER_NAME: single_line_cert,
-            }.get(key)
-        )
+        request.headers = {SSL_CLIENT_CERT_HEADER_NAME: single_line_cert}
 
         result = CaService.get_pem_from_request(request)
 
         assert result is not None
+        assert len(result) == 1
+
         # Check that newlines are added
-        assert result.startswith("-----BEGIN CERTIFICATE-----\n")
-        assert result.endswith("\n-----END CERTIFICATE-----")
+        assert result[0].startswith("-----BEGIN CERTIFICATE-----\n")
+        assert result[0].endswith("\n-----END CERTIFICATE-----")
 
     def test_get_pem_empty_cert(self):
         request = Mock(spec=Request)
-        request.headers = Mock()
-        request.headers.get = Mock(side_effect=lambda key: {SSL_CLIENT_CERT_HEADER_NAME: ""}.get(key))
+        request.headers = {SSL_CLIENT_CERT_HEADER_NAME: ""}
 
         result = CaService.get_pem_from_request(request)
 
-        assert result is None
+        assert result == []
 
     @patch("app.services.ca.logger")
     def test_get_pem_logs_debug_on_failure(self, mock_logger):
         request = Mock(spec=Request)
-        request.headers = Mock()
-        request.headers.get = Mock(return_value=None)
+        request.headers = {SSL_CLIENT_CERT_HEADER_NAME: None}
 
         CaService.get_pem_from_request(request)
 
@@ -271,20 +251,14 @@ class TestIsUziServerCertificate:
 
     def test_is_uzi_cert_missing_certificate(self, ca_service):
         request = Mock(spec=Request)
-        request.headers = Mock()
-        request.headers.get = Mock(return_value=None)
+        request.headers = {}
 
         result = ca_service.is_uzi_server_certificate(request)
         assert result is False
 
     def test_is_uzi_cert_with_invalid_pem(self, ca_service):
         request = Mock(spec=Request)
-        request.headers = Mock()
-        request.headers.get = Mock(
-            side_effect=lambda key: {
-                SSL_CLIENT_CERT_HEADER_NAME: "invalid pem data",
-            }.get(key)
-        )
+        request.headers = {SSL_CLIENT_CERT_HEADER_NAME: "invalid pem data"}
 
         # Should raise an exception when trying to load invalid certificate
         with pytest.raises(Exception):
@@ -306,20 +280,14 @@ class TestIsLdnServerCertificate:
 
     def test_is_ldn_cert_missing_certificate(self, ca_service):
         request = Mock(spec=Request)
-        request.headers = Mock()
-        request.headers.get = Mock(return_value=None)
+        request.headers = {}
 
         result = ca_service.is_ldn_server_certificate(request)
         assert result is False
 
     def test_is_ldn_cert_with_invalid_pem(self, ca_service):
         request = Mock(spec=Request)
-        request.headers = Mock()
-        request.headers.get = Mock(
-            side_effect=lambda key: {
-                SSL_CLIENT_CERT_HEADER_NAME: "invalid pem data",
-            }.get(key)
-        )
+        request.headers = {SSL_CLIENT_CERT_HEADER_NAME: "invalid pem data"}
 
         # Should raise an exception when trying to load invalid certificate
         with pytest.raises(Exception):
@@ -400,12 +368,7 @@ class TestCaServiceIntegration:
         # Create request with UZI-signed certificate
         uzi_pem = uzi_leaf_cert.public_bytes(Encoding.PEM).decode("ascii")
         request = Mock(spec=Request)
-        request.headers = Mock()
-        request.headers.get = Mock(
-            side_effect=lambda key: {
-                SSL_CLIENT_CERT_HEADER_NAME: uzi_pem,
-            }.get(key)
-        )
+        request.headers = {SSL_CLIENT_CERT_HEADER_NAME: uzi_pem}
 
         # Verify that it's recognized as UZI but not LDN
         assert service.is_uzi_server_certificate(request) is True

@@ -1,6 +1,6 @@
 import logging
 import os
-from typing import Optional
+from typing import List
 
 from fastapi import Request
 from OpenSSL import crypto
@@ -32,29 +32,23 @@ class CaService:
         """
         Determines if the server certificate is an UZI certificate signed by the UZI CA.
         """
-        cert_pem = self.get_pem_from_request(request)
-        if cert_pem is None:
-            return False
-
-        # Make sure there are no leading/trailing newlines
-        cert_x509 = crypto.load_certificate(crypto.FILETYPE_PEM, (cert_pem or "").encode("ascii"))
-        ctx = crypto.X509StoreContext(self._uzi_store, cert_x509)
-        try:
-            ctx.verify_certificate()
-            return True
-        except Exception:
-            return False
+        return self._is_server_certificate(request, self._uzi_store)
 
     def is_ldn_server_certificate(self, request: Request) -> bool:
         """
         Determines if the server certificate is an LDN certificate signed by the LDN CA.
         """
-        cert_pem = self.get_pem_from_request(request)
-        if cert_pem is None:
+        return self._is_server_certificate(request, self._ldn_store)
+
+    def _is_server_certificate(self, request: Request, store: crypto.X509Store) -> bool:
+        certs = self.get_pem_from_request(request)
+        if not certs:
             return False
 
-        cert_x509 = crypto.load_certificate(crypto.FILETYPE_PEM, (cert_pem or "").encode("ascii"))
-        ctx = crypto.X509StoreContext(self._ldn_store, cert_x509)
+        x509_certs = [
+            crypto.load_certificate(crypto.FILETYPE_PEM, (cert_pem or "").encode("ascii")) for cert_pem in certs
+        ]
+        ctx = crypto.X509StoreContext(store, x509_certs[0], x509_certs[1:])
         try:
             ctx.verify_certificate()
             return True
@@ -62,23 +56,25 @@ class CaService:
             return False
 
     @staticmethod
-    def get_pem_from_request(request: Request) -> Optional[str]:
+    def get_pem_from_request(request: Request) -> List[str]:
         """
         Extracts and returns the PEM-encoded client certificate from the request headers.
         """
-        cert_pem = request.headers.get(SSL_CLIENT_CERT_HEADER_NAME)
-
-        if not cert_pem:
+        if SSL_CLIENT_CERT_HEADER_NAME not in request.headers or not request.headers.get(SSL_CLIENT_CERT_HEADER_NAME):
             logger.debug("Client certificate not found or verification failed.")
-            return None
+            return []
 
+        certs = request.headers.get(SSL_CLIENT_CERT_HEADER_NAME, "").split(",")
+        return [CaService.fixup_cert_headers_and_footers(cert) for cert in certs]
+
+    @staticmethod
+    def fixup_cert_headers_and_footers(cert: str) -> str:
         # Add PEM headers/footers if missing
-        if not cert_pem.startswith("-----BEGIN CERTIFICATE-----"):
-            cert_pem = "-----BEGIN CERTIFICATE-----\n" + cert_pem + "\n-----END CERTIFICATE-----"
+        if not cert.startswith("-----BEGIN CERTIFICATE-----"):
+            cert = "-----BEGIN CERTIFICATE-----\n" + cert + "\n-----END CERTIFICATE-----"
 
         # If we are by any chance missing newlines after/before the headers, add them
-        if not cert_pem.startswith("-----BEGIN CERTIFICATE-----\n"):
-            cert_pem = cert_pem.replace("-----BEGIN CERTIFICATE-----", "-----BEGIN CERTIFICATE-----\n")
-            cert_pem = cert_pem.replace("-----END CERTIFICATE-----", "\n-----END CERTIFICATE-----")
-
-        return cert_pem
+        if not cert.startswith("-----BEGIN CERTIFICATE-----\n"):
+            cert = cert.replace("-----BEGIN CERTIFICATE-----", "-----BEGIN CERTIFICATE-----\n")
+            cert = cert.replace("-----END CERTIFICATE-----", "\n-----END CERTIFICATE-----")
+        return cert
