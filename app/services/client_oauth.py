@@ -44,9 +44,9 @@ class ClientOAuthService:
         Verify JWT token and return claims.
         """
         jwk_client = PyJWKClient(self.config.jwks_url, cache_keys=True)
-        signing_key = jwk_client.get_signing_key_from_jwt(token).key
 
         try:
+            signing_key = jwk_client.get_signing_key_from_jwt(token).key
             claims = jwt.decode(
                 token,
                 signing_key,
