@@ -165,7 +165,7 @@ class JwtService:
         except Exception as e:
             raise JsonException(f"JWT invalid: {e}")
 
-        return claims  # type: ignore
+        return claims
 
     @staticmethod
     def _validate_replay(claims: Any) -> None:
