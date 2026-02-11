@@ -30,7 +30,7 @@ click = "^8.3.1"
 pyjwt = "^2.11.0"
 jwcrypto = "^1.5.6"
 python-multipart = "^0.0.22"
-cryptography = "^46.0.4"
+cryptography = "^46.0.5"
 pyopenssl = "^25.3.0"
 
 [tool.poetry.group.dev.dependencies]
