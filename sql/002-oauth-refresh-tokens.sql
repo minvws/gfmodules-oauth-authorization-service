@@ -20,8 +20,9 @@ CREATE INDEX IF NOT EXISTS idx_refresh_tokens_ura_number
 CREATE INDEX IF NOT EXISTS idx_refresh_tokens_expires_at
     ON refresh_tokens (expires_at);
 
-CREATE INDEX IF NOT EXISTS idx_refresh_tokens_revoked
-    ON refresh_tokens (revoked);
+CREATE INDEX IF NOT EXISTS idx_refresh_tokens_active
+    ON refresh_tokens (ura_number, expires_at)
+    WHERE revoked = false;
 
 CREATE INDEX IF NOT EXISTS idx_refresh_tokens_mtls_x5t_s256
     ON refresh_tokens (mtls_x5t_s256);

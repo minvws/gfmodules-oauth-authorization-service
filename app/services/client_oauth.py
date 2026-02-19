@@ -24,6 +24,7 @@ class ClientOAuthService:
 
     def __init__(self, config: ConfigClientOAuth) -> None:
         self.config = config
+        self._jwk_client = PyJWKClient(config.jwks_url, cache_keys=True)
 
     def verify(self, request: Request) -> Dict[str, Any]:
         """
@@ -43,10 +44,8 @@ class ClientOAuthService:
         """
         Verify JWT token and return claims.
         """
-        jwk_client = PyJWKClient(self.config.jwks_url, cache_keys=True)
-        signing_key = jwk_client.get_signing_key_from_jwt(token).key
-
         try:
+            signing_key = self._jwk_client.get_signing_key_from_jwt(token).key
             claims = jwt.decode(
                 token,
                 signing_key,
@@ -58,12 +57,11 @@ class ClientOAuthService:
                     "require": ["exp", "iat", "sub", "aud", "iss", "scope", "cnf"],
                 },
             )
-
-        except Exception as e:
-            logger.debug("Failed to decode JWT: %s", e)
+        except Exception:
+            logger.exception("failed to decode JWT")
             raise HTTPException(status_code=401, detail="Invalid token")
 
-        return claims
+        return dict(claims)
 
     @staticmethod
     def _verify_mtls(request: Request, claims: Dict[str, Any]) -> None:
@@ -77,24 +75,23 @@ class ClientOAuthService:
             raise HTTPException(status_code=401, detail="Client certificate not presented or verification failed")
 
         # Calculate thumbprint of presented certificate
-        presented_cert = x509.load_pem_x509_certificate(cert_pem.encode())
+        try:
+            presented_cert = x509.load_pem_x509_certificate(cert_pem.encode())
+        except Exception:
+            logger.debug("failed to load client certificate from header")
+            raise HTTPException(status_code=401, detail="Invalid client certificate")
+
         cert_der = presented_cert.public_bytes(serialization.Encoding.DER)
         sha256_hash = hashlib.sha256(cert_der).digest()
         request_cert_fp = base64.urlsafe_b64encode(sha256_hash).rstrip(b"=").decode()
 
         # Compare with cnf.x5t#S256 in token claims
-        cnf = claims.get("cnf")
-        if cnf is None:
-            fp = None
-        elif isinstance(cnf, dict):
-            fp = cnf.get("x5t#S256")
-        else:
-            fp = None
+        fp = claims.get("cnf", {}).get("x5t#S256") if isinstance(claims.get("cnf"), dict) else None
 
         if fp is None:
-            logger.debug("mTLS binding failed")
+            logger.debug("mTLS binding failed: cnf.x5t#S256 claim missing")
             raise HTTPException(status_code=401, detail="Invalid token")
 
         if not hmac.compare_digest(fp, request_cert_fp):
-            logger.debug("mTLS binding failed")
+            logger.debug("mTLS binding failed: certificate thumbprint mismatch")
             raise HTTPException(status_code=401, detail="Invalid token")

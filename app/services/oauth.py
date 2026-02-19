@@ -3,7 +3,7 @@ import logging
 import secrets
 import time
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, Tuple
 
 import jwt
@@ -29,20 +29,22 @@ class OAuthError(Exception):
         self.status_code = status_code
 
 
-class OAuthInvalidClientError(Exception):
+class OAuthInvalidClientError(OAuthError):
     """
     Raised when the OAuth2 client authentication fails.
     """
 
-    pass
+    def __init__(self, description: str):
+        super().__init__(code="invalid_client", description=description, status_code=401)
 
 
-class OAuthInvalidRequestError(Exception):
+class OAuthInvalidRequestError(OAuthError):
     """
     Raised when the OAuth2 request is invalid.
     """
 
-    pass
+    def __init__(self, description: str):
+        super().__init__(code="invalid_request", description=description, status_code=400)
 
 
 class OAuthService:
@@ -76,9 +78,7 @@ class OAuthService:
         }
 
         headers = {"kid": kid, "typ": "JWT"}
-        token = jwt.encode(payload, private_key, algorithm="RS256", headers=headers)
-        token.decode("ascii") if isinstance(token, bytes) else token
-        access_token = token
+        access_token = jwt.encode(payload, private_key, algorithm="RS256", headers=headers)
 
         refresh_token = "gfr_v1_" + generate_string(48)
         refresh_entity = OAuthRefreshTokenEntity(
@@ -86,7 +86,7 @@ class OAuthService:
             token_sha256=hashlib.sha256(refresh_token.encode("ascii")).hexdigest(),
             audience=target_aud,
             scopes=scopes,
-            expires_at=datetime.fromtimestamp(now + self.config.refresh_token_lifetime_seconds),
+            expires_at=datetime.fromtimestamp(now + self.config.refresh_token_lifetime_seconds, tz=timezone.utc),
             mtls_x5t_s256=fingerprint,
         )
 
@@ -125,16 +125,17 @@ class OAuthService:
             repo = session.get_repository(OAuthRefreshRepository)
             refresh_token = repo.get_valid_token_by_sha256(token_hash)
             if not refresh_token:
-                logger.debug("Invalid or expired refresh token")
+                logger.debug("invalid or expired refresh token")
                 raise OAuthInvalidClientError("Invalid or expired refresh token")
 
             # Expiry and revokation already checked during retrieval
+            session.expunge(refresh_token)
             return refresh_token
 
 
 def generate_string(length: int) -> str:
     """
-    Generate random string [0-9a-zA-Z-_] of given length.
+    Generate random string [0-9a-zA-Z] of given length.
     """
     CHARSET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
     if length < 0:

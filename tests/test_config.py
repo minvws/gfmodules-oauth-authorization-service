@@ -33,6 +33,8 @@ def get_test_config() -> Config:
             access_token_lifetime_seconds=30,
             ldn_ca_cert="/test/secrets/ldn_ca.crt",
             uzi_ca_cert="/test/secrets/uzi_ca.crt",
+            allowed_scopes=["scope1", "scope2"],
+            allowed_audiences=["audience1", "audience2"],
         ),
         client_oauth=ConfigClientOAuth(
             jwks_url="https://example.com/.well-known/jwks.json",

@@ -73,6 +73,10 @@ ldn_ca_cert = secrets/ldn-chain.crt
 # When using MTLS towards the OAuth server, certificates signed by this CA do not need a JWT for token exchange. The
 URA number will be directly extracted from the MTLS certificate.
 uzi_ca_cert = secrets/uzi-server-ca.crt
+# Allowed scopes for client applications, space separated
+allowed_scopes = foo:bar foo:baz
+# Allowed audiences for client applications, space separated
+allowed_audiences = service.nvi service.other
 
 # OAuth settings for a client application
 [client_oauth]

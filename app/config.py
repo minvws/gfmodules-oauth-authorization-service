@@ -4,7 +4,7 @@ import os
 from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +79,15 @@ class ConfigOAuth(BaseModel):
     x5c_ca_certs: str | None = Field(default=None)
     ldn_ca_cert: str
     uzi_ca_cert: str
+    allowed_scopes: list[str] | None = Field(default=None)
+    allowed_audiences: list[str] | None = Field(default=None)
+
+    @field_validator("allowed_scopes", "allowed_audiences", mode="before")
+    @classmethod
+    def parse_space_separated(cls, v: Any) -> list[str] | None:
+        if isinstance(v, str):
+            return v.split() or None
+        return v if v is None or isinstance(v, list) else None
 
 
 class ConfigJwks(BaseModel):

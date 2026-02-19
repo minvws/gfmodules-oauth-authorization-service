@@ -2,7 +2,7 @@ import base64
 import datetime
 import time
 from typing import Any, Dict
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import Mock, patch
 
 import jwt
 import pytest
@@ -12,7 +12,6 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 from fastapi import Request
-from OpenSSL import crypto
 
 from app.mtls import MtlsException
 from app.services.jwt import (
@@ -154,7 +153,11 @@ def mock_request():
 
 @pytest.fixture
 def jwt_service():
-    return JwtService(expected_audience="https://test.example.com/token")
+    return JwtService(
+        expected_audience="https://test.example.com/token",
+        allowed_scopes=["scope1", "scope2", "scope3"],
+        allowed_audiences=["audience1", "audience2", "audience3"],
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -176,14 +179,14 @@ class TestJwtServiceInit:
 
 class TestValidateScope:
     def test_validate_single_allowed_scope(self, jwt_service):
-        assert jwt_service.validate_scope("epd:read") is True
+        assert jwt_service.validate_scope("scope1") is True
 
     def test_validate_multiple_allowed_scopes(self, jwt_service):
-        assert jwt_service.validate_scope("epd:read epd:write") is True
-        assert jwt_service.validate_scope("epd:read prs:read") is True
+        assert jwt_service.validate_scope("scope1 scope2") is True
+        assert jwt_service.validate_scope("scope1 scope3") is True
 
     def test_validate_all_allowed_scopes(self, jwt_service):
-        assert jwt_service.validate_scope("epd:read epd:write prs:read") is True
+        assert jwt_service.validate_scope("scope1 scope2 scope3") is True
 
     def test_validate_invalid_scope(self, jwt_service):
         assert jwt_service.validate_scope("invalid:scope") is False
@@ -475,7 +478,7 @@ class TestValidateFingerprint:
 
 class TestValidateScopeMethod:
     def test_validate_valid_scope(self, jwt_service):
-        jwt_service._validate_scope("epd:read epd:write")
+        jwt_service._validate_scope("scope1 scope3")
 
     def test_validate_invalid_scope(self, jwt_service):
         with pytest.raises(JsonInvalidScopeException) as exc_info:
@@ -483,53 +486,81 @@ class TestValidateScopeMethod:
 
         assert "invalid scope" in str(exc_info.value).lower()
 
+    def test_validate_invalid_scope_in_list(self, jwt_service):
+        with pytest.raises(JsonInvalidScopeException) as exc_info:
+            jwt_service._validate_scope("scope1 invalid:scope scope3")
+
+        assert "invalid scope" in str(exc_info.value).lower()
+
 
 class TestVerifyChainFromX5c:
-    def test_verify_missing_x5c_header(self, jwt_service, private_key):
+    def test_verify_missing_x5c_header(self, jwt_service, private_key, ca_cert_and_key, tmp_path):
         claims = {"test": "data"}
         token = jwt.encode(claims, private_key, algorithm="RS256")
 
+        ca_cert = ca_cert_and_key[0]
+        ca_file = tmp_path / "ca.crt"
+        ca_file.write_bytes(ca_cert.public_bytes(serialization.Encoding.PEM))
+
         with pytest.raises(JsonCertificateException) as exc_info:
-            jwt_service._verify_chain_from_x5c(token)
+            jwt_service._verify_chain_from_x5c(token, ca_bundle_path=ca_file)
 
         assert "no x5c chain" in str(exc_info.value).lower()
 
-    def test_verify_invalid_x5c_format(self, jwt_service, private_key):
+    def test_verify_invalid_x5c_format(self, jwt_service, private_key, ca_cert_and_key, tmp_path):
         claims = {"test": "data"}
         token = jwt.encode(claims, private_key, algorithm="RS256", headers={"x5c": "not-a-list"})
 
+        ca_cert = ca_cert_and_key[0]
+        ca_file = tmp_path / "ca.crt"
+        ca_file.write_bytes(ca_cert.public_bytes(serialization.Encoding.PEM))
+
         with pytest.raises(JsonCertificateException) as exc_info:
-            jwt_service._verify_chain_from_x5c(token)
+            jwt_service._verify_chain_from_x5c(token, ca_bundle_path=ca_file)
 
         assert "no x5c chain" in str(exc_info.value).lower()
 
-    def test_verify_empty_x5c_list(self, jwt_service, private_key):
+    def test_verify_empty_x5c_list(self, jwt_service, private_key, ca_cert_and_key, tmp_path):
         claims = {"test": "data"}
         token = jwt.encode(claims, private_key, algorithm="RS256", headers={"x5c": []})
 
+        ca_cert = ca_cert_and_key[0]
+        ca_file = tmp_path / "ca.crt"
+        ca_file.write_bytes(ca_cert.public_bytes(serialization.Encoding.PEM))
+
         with pytest.raises(JsonCertificateException) as exc_info:
-            jwt_service._verify_chain_from_x5c(token)
+            jwt_service._verify_chain_from_x5c(token, ca_bundle_path=ca_file)
 
         assert "no x5c chain" in str(exc_info.value).lower()
 
-    @patch("app.services.jwt.crypto.X509StoreContext")
-    def test_verify_chain_verification_failure(self, mock_ctx_class, jwt_service, certificate, private_key):
+    def test_verify_chain_verification_failure(self, jwt_service, ca_cert_and_key, certificate, private_key, tmp_path):
         cert_der = certificate.public_bytes(serialization.Encoding.DER)
         x5c = [base64.b64encode(cert_der).decode("ascii").rstrip("=")]
 
         claims = {"test": "data"}
         token = jwt.encode(claims, private_key, algorithm="RS256", headers={"x5c": x5c})
 
-        mock_ctx = MagicMock()
-        mock_ctx.verify_certificate.side_effect = crypto.X509StoreContextError(
-            "certificate verify failed",
-            [],
-            crypto.X509(),
-        )
-        mock_ctx_class.return_value = mock_ctx
+        ca_cert = ca_cert_and_key[0]
+        ca_file = tmp_path / "ca.crt"
+        ca_file.write_bytes(ca_cert.public_bytes(serialization.Encoding.PEM))
 
-        with pytest.raises(crypto.X509StoreContextError):
-            jwt_service._verify_chain_from_x5c(token)
+        with pytest.raises(JsonCertificateException):
+            jwt_service._verify_chain_from_x5c(token, ca_bundle_path=str(ca_file))  # Pass CA certs for verification
+
+    def test_verify_chain_verification_success(
+        self, jwt_service, ca_cert_and_key, signed_certificate, private_key, tmp_path
+    ):
+        cert_der = signed_certificate[0].public_bytes(serialization.Encoding.DER)
+        x5c = [base64.b64encode(cert_der).decode("ascii").rstrip("=")]
+
+        claims = {"test": "data"}
+        token = jwt.encode(claims, private_key, algorithm="RS256", headers={"x5c": x5c})
+
+        ca_cert = ca_cert_and_key[0]
+        ca_file = tmp_path / "ca.crt"
+        ca_file.write_bytes(ca_cert.public_bytes(serialization.Encoding.PEM))
+
+        jwt_service._verify_chain_from_x5c(token, ca_bundle_path=str(ca_file))  # Pass CA certs for verification
 
 
 class TestValidateFullFlow:
@@ -549,13 +580,15 @@ class TestValidateFullFlow:
         mock_get_mtls.return_value = "test-fingerprint"
         mock_verify.return_value = certificate  # certificate must match private_key
 
+        jwt_service.x5c_ca_certs = [certificate]
+
         claims = {
             "aud": "https://test.example.com/token",
             "exp": now + 3600,
             "iat": now,
             "jti": "unique-jti-full-flow",
-            "scope": "epd:read",
-            "target_audience": "test",
+            "scope": "scope1",
+            "target_audience": "audience1",
             "cnf": {"x5t#S256": "test-fingerprint"},
         }
 
@@ -564,4 +597,4 @@ class TestValidateFullFlow:
         result = jwt_service.validate(token, mock_request)
 
         assert result["aud"] == "https://test.example.com/token"
-        assert result["scope"] == "epd:read"
+        assert result["scope"] == "scope1"
