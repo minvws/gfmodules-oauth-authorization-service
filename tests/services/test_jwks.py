@@ -1,6 +1,7 @@
 import base64
 import datetime
 import json
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -227,7 +228,7 @@ class TestLoadRsaPubFromPem:
         cert_pem = rsa_certificate.public_bytes(serialization.Encoding.PEM)
         cert_path.write_bytes(cert_pem)
 
-        pub, cert = _load_rsa_pub_from_pem(str(cert_path))
+        pub, cert = _load_rsa_pub_from_pem(Path(cert_path))
         assert isinstance(pub, rsa.RSAPublicKey)
         assert cert is not None
         assert isinstance(cert, x509.Certificate)
@@ -239,20 +240,7 @@ class TestLoadRsaPubFromPem:
         )
         pub_key_path.write_bytes(pub_pem)
 
-        pub, cert = _load_rsa_pub_from_pem(str(pub_key_path))
-        assert isinstance(pub, rsa.RSAPublicKey)
-        assert cert is None
-
-    def test_load_from_private_key(self, tmp_path, rsa_private_key):
-        priv_key_path = tmp_path / "test.key"
-        priv_pem = rsa_private_key.private_bytes(
-            encoding=serialization.Encoding.PEM,
-            format=serialization.PrivateFormat.PKCS8,
-            encryption_algorithm=serialization.NoEncryption(),
-        )
-        priv_key_path.write_bytes(priv_pem)
-
-        pub, cert = _load_rsa_pub_from_pem(str(priv_key_path))
+        pub, cert = _load_rsa_pub_from_pem(Path(pub_key_path))
         assert isinstance(pub, rsa.RSAPublicKey)
         assert cert is None
 
@@ -267,13 +255,13 @@ class TestLoadRsaPubFromPem:
         ec_key_path.write_bytes(ec_pem)
 
         with pytest.raises(ValueError) as exc_info:
-            _load_rsa_pub_from_pem(str(ec_key_path))
+            _load_rsa_pub_from_pem(Path(ec_key_path))
 
-        assert "does not contain an RSA key/cert" in str(exc_info.value)
+        assert "does not contain an RSA " in str(exc_info.value)
 
     def test_load_missing_file(self):
         with pytest.raises(FileNotFoundError):
-            _load_rsa_pub_from_pem("/nonexistent/path.pem")
+            _load_rsa_pub_from_pem(Path("/nonexistent/path.pem"))
 
 
 class TestB64urlUint:

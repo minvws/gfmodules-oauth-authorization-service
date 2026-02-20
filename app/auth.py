@@ -37,7 +37,7 @@ def get_auth_ctx(
     client_oauth_service: ClientOAuthService = Depends(dependencies.get_client_oauth_service),
 ) -> AuthContext:
     if creds is None or creds.scheme.lower() != "bearer":
-        logger.error("Missing or invalid bearer token")
+        logger.error("missing or invalid bearer token")
         raise HTTPException(status_code=401, detail="Missing bearer token")
 
     try:

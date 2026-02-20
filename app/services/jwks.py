@@ -1,15 +1,20 @@
 import base64
 import logging
+import os
+import re
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
 from cryptography import x509
+from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from app.config import ConfigJwks
 
 logger = logging.getLogger(__name__)
+
+MAX_PEM_SIZE = 64 * 1024
 
 
 class JwksService:
@@ -32,7 +37,10 @@ class JwksService:
         """
         out = []
         for kid in self.config.kid_list.split():
-            pem_path = self.config.cert_dir + "/" + kid + ".pub"
+            if not re.fullmatch(r"[a-zA-Z0-9_\-]+", kid):
+                raise ValueError(f"Invalid kid: {kid}")
+            pem_path = Path(self.config.cert_dir) / f"{kid}.pub"
+
             pub, cert = _load_rsa_pub_from_pem(pem_path)
             nums = pub.public_numbers()
 
@@ -52,9 +60,17 @@ class JwksService:
         """
         Get the RSA private key for the given Key ID (kid).
         """
-        pem_path = self.config.cert_dir + "/" + kid + ".key"
-        pem = Path(pem_path).read_bytes()
+        if not re.fullmatch(r"[a-zA-Z0-9_\-]+", kid):
+            raise ValueError(f"Invalid kid: {kid}")
+        pem_path = Path(self.config.cert_dir) / f"{kid}.key"
 
+        with open(pem_path, "rb") as f:
+            size = os.fstat(f.fileno()).st_size
+            if size > MAX_PEM_SIZE:
+                raise ValueError(f"PEM file too large: {pem_path}")
+            pem = f.read()
+
+        # We should allow our private keys to have passwords
         priv_key = serialization.load_pem_private_key(pem, password=None)
         if not isinstance(priv_key, rsa.RSAPrivateKey):
             raise ValueError(f"{pem_path} does not contain an RSA private key")
@@ -62,34 +78,33 @@ class JwksService:
         return priv_key
 
 
-def _load_rsa_pub_from_pem(path: str) -> Tuple[rsa.RSAPublicKey, Optional[x509.Certificate]]:
+def _load_rsa_pub_from_pem(pem_path: Path) -> Tuple[rsa.RSAPublicKey, Optional[x509.Certificate]]:
     """
     Load an RSA public key from a PEM file, which may contain a certificate,
     """
-    pem = Path(path).read_bytes()
+    with open(pem_path, "rb") as f:
+        size = os.fstat(f.fileno()).st_size
+        if size > MAX_PEM_SIZE:
+            raise ValueError(f"PEM file too large: {pem_path}")
+        pem = f.read()
 
     # Try certificate first
     cert: Optional[x509.Certificate] = None
     try:
         cert = x509.load_pem_x509_certificate(pem)
         pub = cert.public_key()
-    except Exception:
+    except (ValueError, TypeError):
         pub = None
 
     # Try public key
     if pub is None:
         try:
             pub = serialization.load_pem_public_key(pem)  # type: ignore
-        except Exception:
+        except (ValueError, TypeError, UnsupportedAlgorithm):
             pub = None
 
-    # Try private key
-    if pub is None:
-        priv = serialization.load_pem_private_key(pem, password=None)
-        pub = priv.public_key()  # type: ignore
-
     if not isinstance(pub, rsa.RSAPublicKey):
-        raise ValueError(f"{path} does not contain an RSA key/cert")
+        raise ValueError(f"{pem_path} does not contain an RSA public key")
 
     return pub, cert
 
@@ -97,7 +112,7 @@ def _load_rsa_pub_from_pem(path: str) -> Tuple[rsa.RSAPublicKey, Optional[x509.C
 def _b64url_uint(n: int) -> str:
     """
     Base64url encode an unsigned integer per JWK rules (no padding)
-    ."""
+    """
     if n < 0:
         raise ValueError("n must be non-negative")
 

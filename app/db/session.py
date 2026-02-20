@@ -122,6 +122,24 @@ class DbSession:
         """
         self._retry(self.session.rollback)
 
+    def expunge(self, entry: Base) -> None:
+        """
+        Expunge a resource from the session, so it will not be tracked anymore
+
+        :param entry:
+        :return:
+        """
+        self._retry(self.session.expunge, entry)
+
+    def refresh(self, entry: Base) -> None:
+        """
+        Refresh a resource from the database, so it will be updated with the latest values from the database
+
+        :param entry:
+        :return:
+        """
+        self._retry(self.session.refresh, entry)
+
     def execute(self, stmt: TypedReturnsRows[R] | Insert) -> Result[R]:
         """
         Execute a statement in the current session
@@ -149,21 +167,21 @@ class DbSession:
             try:
                 return f(*args, **kwargs)
             except PendingRollbackError as e:
-                logger.warning("Retrying operation due to PendingRollbackError: %s", e)
+                logger.warning("retrying operation due to PendingRollbackError: %r", e)
                 self.session.rollback()
             except OperationalError as e:
-                logger.warning("Retrying operation due to OperationalError: %s", e)
+                logger.warning("retrying operation due to OperationalError: %r", e)
             except DatabaseError as e:
-                logger.warning("Retrying operation due to DatabaseError: %s", e)
+                logger.warning("retrying operation due to DatabaseError: %r", e)
                 raise e
             except Exception as e:
-                logger.warning("Generic Exception during operation: %s", e)
+                logger.warning("generic Exception during operation: %r", e)
                 raise e
 
             if len(backoff) == 0:
-                logger.error("Operation failed after all retries")
+                logger.error("operation failed after all retries")
                 raise DatabaseError("Operation failed after all retries", None, BaseException())
 
-            logger.info("Retrying operation in %s seconds", backoff[0])
+            logger.info("retrying operation in %s seconds", backoff[0])
             sleep(backoff[0] + random.uniform(0, 0.1))
             backoff = backoff[1:]

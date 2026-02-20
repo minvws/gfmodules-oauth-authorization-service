@@ -41,18 +41,23 @@ class CaService:
         return self._is_server_certificate(request, self._ldn_store)
 
     def _is_server_certificate(self, request: Request, store: crypto.X509Store) -> bool:
+        """
+        Verifies the client certificate against the provided CA store.
+        """
         certs = self.get_pem_from_request(request)
         if not certs:
             return False
 
-        x509_certs = [
-            crypto.load_certificate(crypto.FILETYPE_PEM, (cert_pem or "").encode("ascii")) for cert_pem in certs
-        ]
-        ctx = crypto.X509StoreContext(store, x509_certs[0], x509_certs[1:])
+        x509_certs = [crypto.load_certificate(crypto.FILETYPE_PEM, cert_pem.encode("ascii")) for cert_pem in certs]
+        leaf, *chain = x509_certs
+        ctx = crypto.X509StoreContext(store, leaf, chain)
         try:
             ctx.verify_certificate()
             return True
+        except crypto.X509StoreContextError:
+            return False
         except Exception:
+            logger.exception("unexpected error during certificate verification.")
             return False
 
     @staticmethod
@@ -60,21 +65,17 @@ class CaService:
         """
         Extracts and returns the PEM-encoded client certificate from the request headers.
         """
-        if SSL_CLIENT_CERT_HEADER_NAME not in request.headers or not request.headers.get(SSL_CLIENT_CERT_HEADER_NAME):
-            logger.debug("Client certificate not found or verification failed.")
+        header_value = request.headers.get(SSL_CLIENT_CERT_HEADER_NAME)
+        if not header_value:
+            logger.debug("client certificate not found or verification failed.")
             return []
 
-        certs = request.headers.get(SSL_CLIENT_CERT_HEADER_NAME, "").split(",")
+        certs = header_value.split(",")
         return [CaService.fixup_cert_headers_and_footers(cert) for cert in certs]
 
     @staticmethod
     def fixup_cert_headers_and_footers(cert: str) -> str:
-        # Add PEM headers/footers if missing
-        if not cert.startswith("-----BEGIN CERTIFICATE-----"):
-            cert = "-----BEGIN CERTIFICATE-----\n" + cert + "\n-----END CERTIFICATE-----"
-
-        # If we are by any chance missing newlines after/before the headers, add them
-        if not cert.startswith("-----BEGIN CERTIFICATE-----\n"):
-            cert = cert.replace("-----BEGIN CERTIFICATE-----", "-----BEGIN CERTIFICATE-----\n")
-            cert = cert.replace("-----END CERTIFICATE-----", "\n-----END CERTIFICATE-----")
-        return cert
+        cert = cert.strip()
+        cert = cert.replace("-----BEGIN CERTIFICATE-----", "").replace("-----END CERTIFICATE-----", "")
+        body = cert.strip()
+        return f"-----BEGIN CERTIFICATE-----\n{body}\n-----END CERTIFICATE-----"

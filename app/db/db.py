@@ -35,11 +35,11 @@ class Database:
                     max_overflow=config_database.max_overflow,
                 )
         except BaseException as e:
-            logger.error("Error while connecting to database: %s", e)
+            logger.error("error while connecting to database: %r", e)
             raise e
 
     def generate_tables(self) -> None:
-        logger.info("Generating tables...")
+        logger.info("generating tables...")
         Base.metadata.create_all(self.engine)
 
     def is_healthy(self) -> bool:
@@ -53,7 +53,7 @@ class Database:
                 session.execute(text("SELECT 1"))
             return True
         except Exception as e:
-            logger.info("Database is not healthy: %s", e)
+            logger.info("database is not healthy: %r", e)
             return False
 
     def get_db_session(self) -> DbSession:
