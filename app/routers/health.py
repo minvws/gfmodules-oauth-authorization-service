@@ -16,7 +16,7 @@ def ok_or_error(value: bool) -> str:
 
 @router.get("/health")
 def health(db: Database = Depends(dependencies.get_database)) -> dict[str, Any]:
-    logger.info("Checking database health")
+    logger.info("checking database health")
 
     components = {
         "database": ok_or_error(db.is_healthy()),

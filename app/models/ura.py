@@ -1,8 +1,6 @@
-from dataclasses import dataclass
 from typing import Any
 
 
-@dataclass
 class UraNumber:
     """
     Representation of a URA Number, where it can adhere to the requirements
@@ -11,10 +9,21 @@ class UraNumber:
     """
 
     def __init__(self, value: Any) -> None:
-        if (isinstance(value, int) or isinstance(value, str)) and len(str(value)) <= 8 and str(value).isdigit():
-            self.value = str(value).zfill(8)
-        else:
-            raise ValueError("URA number must be 8 digits or less")
+        if not isinstance(value, (int, str)):
+            raise ValueError(f"URA number must be a string or integer, got {type(value).__name__}")
+
+        if isinstance(value, int) and value < 0:
+            raise ValueError("URA number must be a positive integer")
+
+        str_value = str(value)
+
+        if not str_value.isdigit():
+            raise ValueError("URA number must contain digits only")
+
+        if len(str_value) > 8:
+            raise ValueError(f"URA number must be 8 digits or less, got {len(str_value)}")
+
+        self.value = str_value.zfill(8)
 
     def __str__(self) -> str:
         return self.value
@@ -26,3 +35,6 @@ class UraNumber:
         if isinstance(other, UraNumber):
             return self.value == other.value
         return False
+
+    def __hash__(self) -> int:
+        return hash(self.value)

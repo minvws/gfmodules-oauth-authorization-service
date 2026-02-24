@@ -1,6 +1,6 @@
 import hashlib
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from unittest.mock import MagicMock, Mock
 
 import jwt
@@ -191,7 +191,7 @@ class TestGenerateTokens:
         scopes = "epd:read epd:write"
         fingerprint = "test-fp"
 
-        now = int(time.time())
+        now = datetime.now(timezone.utc).timestamp()
 
         _, refresh_token = oauth_service.generate_tokens(
             ura_number=ura_number,
@@ -215,7 +215,9 @@ class TestGenerateTokens:
         assert added_entity.token_sha256 == expected_hash
 
         # Check expiry
-        expected_exp = datetime.fromtimestamp(now + oauth_service.config.refresh_token_lifetime_seconds)
+        expected_exp = datetime.fromtimestamp(
+            now + oauth_service.config.refresh_token_lifetime_seconds, tz=timezone.utc
+        )
         # Allow 5 second difference
         assert abs((added_entity.expires_at - expected_exp).total_seconds()) < 5
 

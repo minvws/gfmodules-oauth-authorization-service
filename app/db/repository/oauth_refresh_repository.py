@@ -1,3 +1,5 @@
+from typing import cast
+
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.sql.functions import func
@@ -16,22 +18,22 @@ class OAuthRefreshRepository(RepositoryBase):
         stmt = select(OAuthRefreshTokenEntity).where(
             OAuthRefreshTokenEntity.token_sha256 == token_hash,
             OAuthRefreshTokenEntity.expires_at > func.now(),
-            OAuthRefreshTokenEntity.revoked == False,  # noqa: E712
+            OAuthRefreshTokenEntity.revoked.is_(False),
         )
-        result = self.db_session.execute(stmt).scalars().first()
-        return result
+        return self.db_session.execute(stmt).scalars().first()
 
     def update_one(self, entity: OAuthRefreshTokenEntity) -> OAuthRefreshTokenEntity:
         """
         Update an existing OAuth refresh token entity in the database.
         """
         try:
-            self.db_session.merge(entity)
+            merged = self.db_session.merge(entity)
             self.db_session.commit()
-            return entity
-        except SQLAlchemyError as exc:
+            self.db_session.refresh(merged)
+            return cast(OAuthRefreshTokenEntity, merged)
+        except SQLAlchemyError:
             self.db_session.rollback()
-            raise exc
+            raise
 
     def add_one(self, entity: OAuthRefreshTokenEntity) -> OAuthRefreshTokenEntity:
         """
@@ -40,10 +42,11 @@ class OAuthRefreshRepository(RepositoryBase):
         try:
             self.db_session.add(entity)
             self.db_session.commit()
+            self.db_session.refresh(entity)
             return entity
-        except SQLAlchemyError as exc:
+        except SQLAlchemyError:
             self.db_session.rollback()
-            raise exc
+            raise
 
     def delete_one(self, entity: OAuthRefreshTokenEntity) -> None:
         """
@@ -52,6 +55,6 @@ class OAuthRefreshRepository(RepositoryBase):
         try:
             self.db_session.delete(entity)
             self.db_session.commit()
-        except SQLAlchemyError as exc:
+        except SQLAlchemyError:
             self.db_session.rollback()
-            raise exc
+            raise

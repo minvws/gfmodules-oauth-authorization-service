@@ -1,24 +1,22 @@
+import asyncio
 import base64
 import logging
+import re
+import threading
 import time
 from typing import Any, Dict, Optional
 
-import certifi
 import jwt
+from asn1crypto import pem as asn1_pem
+from asn1crypto import x509 as asn1_x509
 from cryptography import x509
 from cryptography.x509 import Certificate
 from fastapi import Request
-from OpenSSL import crypto
+from pyhanko_certvalidator import CertificateValidator, ValidationContext
 
 from app.mtls import MtlsException, get_mtls_fingerprint_s256
 
 logger = logging.getLogger(__name__)
-
-ALLOWED_SCOPES = [
-    "epd:read",
-    "epd:write",
-    "prs:read",
-]
 
 
 class JsonException(Exception):
@@ -78,34 +76,56 @@ class JsonReplayException(JsonException):
 
 
 class JwtService:
-    def __init__(self, expected_audience: str, x5c_ca_certs: Optional[str] = None):
+    def __init__(
+        self,
+        expected_audience: str,
+        x5c_ca_certs: Optional[str] = None,
+        allowed_scopes: Optional[list[str]] = None,
+        allowed_audiences: Optional[list[str]] = None,
+    ) -> None:
         # Store path to CA bundle for certificate chain validation
         self.x5c_ca_certs = x5c_ca_certs
         self.expected_audience = expected_audience
 
-    @staticmethod
-    def validate_scope(scope: str) -> bool:
+        if allowed_scopes is None:
+            logger.warning(
+                "allowed scopes not configured, any scope will be accepted. This is not recommended for production."
+            )
+        self.allowed_scopes = allowed_scopes
+
+        if allowed_audiences is None:
+            logger.warning(
+                "allowed audiences not configured, any audience will be accepted. This is not recommended for production."
+            )
+        self.allowed_audiences = allowed_audiences
+
+    def validate_scope(self, scope: str) -> bool:
         """
         Validate that all requested scopes are allowed.
         """
+        if self.allowed_scopes is None:
+            return True
+
         if scope is None or scope.strip() == "":
             return False
 
         requested_scopes = scope.split(" ")
         for s in requested_scopes:
-            if s not in ALLOWED_SCOPES:
+            s = s.strip()
+            if s not in self.allowed_scopes:
                 return False
 
         return True
 
-    def validate(self, jwt_str: Optional[str], request: Request) -> Any:
+    def validate(self, jwt_str: str, request: Request) -> dict[str, Any]:
         """
         Validate the JWT token
         """
         cert = self._validate_mtls_and_chain(jwt_str, request)
-        claims = self._validate_claims(cert, jwt_str or "")
+        claims = self._validate_claims(cert, jwt_str)
         self._validate_replay(claims)
         self._validate_scope(claims["scope"])
+        self._validate_target_audience(claims["target_audience"])
         self._validate_fingerprint(claims, request)
 
         return claims
@@ -123,16 +143,16 @@ class JwtService:
         except MtlsException:
             logger.debug("mTLS certificate fingerprint missing")
             raise JsonCertificateException("mTLS certificate fingerprint missing (check proxy mTLS config)")
-        logger.debug("mTLS certificate fingerprint (S256): %s", mtls_fp)
+        logger.debug("mTLS certificate fingerprint (S256): %r", mtls_fp)
 
         if not jwt_str or jwt_str.count(".") != 2:
-            logger.debug("Invalid or missing JWT")
+            logger.debug("invalid or missing JWT")
             raise JsonException("Invalid or missing JWT")
 
         try:
             cert = self._verify_chain_from_x5c(jwt_str, ca_bundle_path=self.x5c_ca_certs)
         except Exception:
-            logger.debug("Untrusted certificate chain in x5c header")
+            logger.debug("untrusted certificate chain in x5c header")
             raise JsonCertificateException("client_assertion x5c certificate chain is untrusted")
 
         return cert
@@ -165,7 +185,7 @@ class JwtService:
         except Exception as e:
             raise JsonException(f"JWT invalid: {e}")
 
-        return claims  # type: ignore
+        return dict(claims)
 
     @staticmethod
     def _validate_replay(claims: Any) -> None:
@@ -176,9 +196,12 @@ class JwtService:
         jti = claims.get("jti")
         exp = claims.get("exp")
 
+        if not jti or not exp:
+            raise JsonReplayException("JWT missing jti or exp claim")
+
         # Make sure that the JTI has not been seen before (replay protection)
         if not mark_jti_or_reject(jti, exp):
-            logger.debug("Reused jti detected in client_assertion: %s", jti)
+            logger.debug("reused jti detected in client_assertion: %r", jti)
             raise JsonReplayException("JWT replay detected (jti reused)")
 
     def _validate_fingerprint(self, claims: Any, request: Request) -> None:
@@ -186,17 +209,17 @@ class JwtService:
         Check if cnf.x5t#S256 matches mTLS cert fingerprint
         """
         jwt_fp = self._extract_cnf_fingerprint(claims)
-        logger.debug("JWT provided fingerprint: %s", jwt_fp)
+        logger.debug("JWT provided fingerprint: %r", jwt_fp)
 
         mtls_fp = get_mtls_fingerprint_s256(request)
-        logger.debug("mTLS fingerprint: %s", mtls_fp)
+        logger.debug("mTLS fingerprint: %r", mtls_fp)
 
         if not jwt_fp:
             raise JsonCertificateException("JWT missing cnf.x5t#S256")
 
         if jwt_fp != mtls_fp:
             logger.debug(
-                "Fingerprint of the mTlS certificate does not match cnf in JWT. Wanted: %s, got: %s", jwt_fp, mtls_fp
+                "fingerprint of the mTlS certificate does not match cnf in JWT. Wanted: %r, got: %r", jwt_fp, mtls_fp
             )
             raise JsonCertificateException("JWT cnf fingerprint does not match mTLS certificate")
 
@@ -205,8 +228,21 @@ class JwtService:
         Validate requested scopes.
         """
         if not self.validate_scope(scope):
-            logger.debug("Invalid scope requested: %s", scope)
+            logger.debug("invalid scope requested: %r", scope)
             raise JsonInvalidScopeException("Invalid scope requested")
+
+    def _validate_target_audience(self, audience: str) -> None:
+        """
+        Validate the target audience claim. Note that this is NOT the same as the standard JWT audience (aud) claim, but a custom
+        claim that we require in the client_assertion to specify the intended audience of the access token that will be requested
+        with this client_assertion.
+        """
+        if self.allowed_audiences is None:
+            return
+
+        if audience not in self.allowed_audiences:
+            logger.debug("invalid target audience in JWT claims: %r", audience)
+            raise JsonInvalidAudienceException("Invalid target audience in JWT claims")
 
     @staticmethod
     def _extract_cnf_fingerprint(claims: Dict[str, Any]) -> Optional[str]:
@@ -226,27 +262,48 @@ class JwtService:
         """
         Verify the x5c certificate chain in the JWT header.
         """
+        if not ca_bundle_path:
+            raise ValueError("x5c_ca_certs must be configured for JWT validation")
+
+        # This file has one or multiple PEM encoded certs
+        with open(ca_bundle_path, "rb") as f:
+            ca_pem = f.read()
+
+        # DER bytes for trust_roots
+        ca_certs_asn1 = []
+        for match in re.findall(b"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", ca_pem, re.DOTALL):
+            _, _, der = asn1_pem.unarmor(match)
+            ca_certs_asn1.append(asn1_x509.Certificate.load(der))
+
         header = jwt.get_unverified_header(jwt_str)
         x5c_list = header.get("x5c")
         if not x5c_list or not isinstance(x5c_list, list):
             raise JsonCertificateException("JWT header has no x5c chain")
 
-        der_list = [_b64decode_no_padding(c) for c in x5c_list]
-        openssl_certs = [crypto.load_certificate(crypto.FILETYPE_ASN1, d) for d in der_list]
+            # asn1crypto objects for the validator
+        x5c_ders = [_b64decode_no_padding(c) for c in x5c_list]
+        x5c_asn1 = [asn1_x509.Certificate.load(d) for d in x5c_ders]
 
-        leaf = openssl_certs[0]
-        intermediates = openssl_certs[1:] if len(openssl_certs) > 1 else None
+        context = ValidationContext(
+            trust_roots=ca_certs_asn1,
+            allow_fetching=False,
+            revocation_mode="soft-fail",
+        )
 
-        store = crypto.X509Store()
-        store.load_locations(cafile=ca_bundle_path or certifi.where())
+        validator = CertificateValidator(
+            end_entity_cert=x5c_asn1[0],
+            intermediate_certs=x5c_asn1[1:] if len(x5c_asn1) > 1 else [],
+            validation_context=context,
+        )
 
-        # Verify leaf (and intermediates if provided) against the trust store
-        ctx = crypto.X509StoreContext(store, leaf, intermediates)
-        ctx.verify_certificate()  # raises on failure
+        try:
+            asyncio.run(validator.async_validate_path())
+        except Exception as e:
+            logger.error("certificate validation error: %r", e)
+            raise JsonCertificateException(f"Certificate validation failed: {e}")
 
         # Return the leaf cert as a cryptography object too
-        leaf_crypto = x509.load_der_x509_certificate(der_list[0])
-        return leaf_crypto
+        return x509.load_der_x509_certificate(x5c_ders[0])
 
 
 def _b64decode_no_padding(data: str) -> bytes:
@@ -257,6 +314,7 @@ def _b64decode_no_padding(data: str) -> bytes:
 # ----------------------------------------------------------------
 # We should use redis/keydb instead.
 _seen_jti: Dict[str, int] = {}  # jti -> exp
+_seen_jti_lock = threading.Lock()
 
 
 def _cleanup_seen_jti(now: int) -> None:
@@ -267,10 +325,10 @@ def _cleanup_seen_jti(now: int) -> None:
 
 def mark_jti_or_reject(jti: str, exp: int) -> bool:
     now = int(time.time())
-    _cleanup_seen_jti(now)
+    with _seen_jti_lock:
+        _cleanup_seen_jti(now)
+        if jti in _seen_jti:
+            return False
 
-    if jti in _seen_jti:
-        return False
-
-    _seen_jti[jti] = exp
-    return True
+        _seen_jti[jti] = exp
+        return True

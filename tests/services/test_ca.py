@@ -237,7 +237,7 @@ class TestGetPemFromRequest:
         CaService.get_pem_from_request(request)
 
         mock_logger.debug.assert_called_once()
-        assert "Client certificate not found or verification failed" in mock_logger.debug.call_args[0][0]
+        assert "client certificate not found or verification failed" in mock_logger.debug.call_args[0][0]
 
 
 class TestIsUziServerCertificate:

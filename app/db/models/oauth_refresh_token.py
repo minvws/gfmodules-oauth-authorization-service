@@ -1,4 +1,6 @@
 import uuid
+from datetime import datetime
+from typing import Optional
 
 from sqlalchemy import Boolean, DateTime, String, func, text
 from sqlalchemy.dialects.postgresql import UUID
@@ -15,21 +17,23 @@ class OAuthRefreshTokenEntity(Base):
     # SHA-256 hash of the refresh token
     token_sha256: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     # URA number associated with the refresh token
-    ura_number: Mapped[str] = mapped_column(String(8), nullable=False)
+    ura_number: Mapped[str] = mapped_column(String(10), nullable=False)
     # mTLS certificate thumbprint (SHA-256)
     mtls_x5t_s256: Mapped[str] = mapped_column(String(64), nullable=False)
     # Audience for which the refresh token is valid
     audience: Mapped[str] = mapped_column(String, nullable=False)
     # Scopes associated with the refresh token
-    scopes: Mapped[str] = mapped_column(String, nullable=False, server_default=text("''"))
+    scopes: Mapped[str] = mapped_column(String, nullable=False, default="", server_default=text("''"))
     # Expiration time of the refresh token
-    expires_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     # Revocation status of the refresh token (True means the token is revoked and cannot be used for further access)
-    revoked: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    revoked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     # Timestamp when the refresh token was revoked
-    revoked_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     # Timestamp when the refresh token was created
-    created_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=datetime.now, server_default=func.now()
+    )
 
     def __repr__(self) -> str:
         return f"<OAuthRefreshTokenEntity(id={self.id}, ura_number={self.ura_number}, revoked={self.revoked})>"
