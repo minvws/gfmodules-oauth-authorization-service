@@ -11,11 +11,11 @@ packages = [{ include = "app" }]
 [tool.poetry.dependencies]
 python = "^3.11"
 uvicorn = "0.41.0"
-fastapi = "^0.129"
+fastapi = "^0.133"
 mypy = "^1.19.1"
 pydantic-settings = "^2.13.1"
 inject = "^5.3.0"
-sqlalchemy = "^2.0.46"
+sqlalchemy = "^2.0.47"
 psycopg = { extras = ["binary", "pool"], version = "^3.3.2" }
 types-requests = "^2.32.4.20250809"
 opentelemetry-sdk = "^1.39.1"
@@ -39,7 +39,7 @@ pytest = "^9.0.2"
 pytest-cov = "^7.0.0"
 pytest-mock = "^3.15.0"
 httpx = "^0.28.1"
-ruff = "0.15.2"
+ruff = "0.15.4"
 codespell = "^2.4.1"
 pip-audit = "^2.10.0"
 
