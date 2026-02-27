@@ -113,7 +113,7 @@ jobs:
               run: make POETRY=true test
 
             - name: Upload coverage report
-              uses: actions/upload-artifact@v6
+              uses: actions/upload-artifact@v7
               with:
                 name: coverage
                 path: coverage.xml
