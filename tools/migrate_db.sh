@@ -2,6 +2,15 @@
 
 set -e
 
+#
+# Script to migrate the database based on a custom migration table setup.
+#
+# By default when the docker image is build without the standalone flag this
+# script is used to migrate the database when the application is started.
+#
+# This script is not intended to run on production.
+#
+
 GREEN="\033[32m"
 YELLOW="\033[33m"
 BLUE="\033[34m"

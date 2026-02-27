@@ -1,6 +1,10 @@
 #! /bin/bash
 set -e
 
+#
+# Test script to create a self signed dummy certificate with the Provided URA number in the subjectAltName
+#
+
 URA_NUMBER=$1
 
 echo "Creating certificate with ura number: ${URA_NUMBER}"

@@ -48,7 +48,7 @@ Quick overview of the settings:
 
 ### JWT token
 
-There is a `generate-oauth-jwt.py` helper that creates a JWT token signed with a UZI Server certificate.
+There is a `generate-oauth-jwt.py` helper in the tools directory that creates a JWT token signed with a UZI Server certificate.
 
 The JWT header looks like this:
 
