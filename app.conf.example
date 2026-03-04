@@ -69,23 +69,14 @@ expected_audience = http://localhost:8532/oauth/token
 # that all uzi-server certificates can generate a valid JWT for OAuth exchange.
 x5c_ca_certs = secrets/uzi-server-ca.crt
 # When using MTLS towards the OAuth server, certificates signed by this CA MUST use a JWT for OAuth token exchange.
-ldn_ca_cert = secrets/ldn-chain.crt
+ldn_ca_cert = secrets/ldn-server-ca.crt
 # When using MTLS towards the OAuth server, certificates signed by this CA do not need a JWT for token exchange. The
-URA number will be directly extracted from the MTLS certificate.
+# URA number will be directly extracted from the MTLS certificate.
 uzi_ca_cert = secrets/uzi-server-ca.crt
 # Allowed scopes for client applications, space separated
-allowed_scopes = foo:bar foo:baz
+allowed_scopes = epd:read epd:write
 # Allowed audiences for client applications, space separated
 allowed_audiences = service.nvi service.other
-
-# OAuth settings for a client application
-[client_oauth]
-# Audience to check against when validating tokens from the OAuth server
-audience = service.nvi
-# Issuer to check against when validating tokens from the OAuth server
-issuer = http://localhost:8532
-# URL to fetch the JWKS for validating tokens from the OAuth server
-jwks_url = http://localhost:8532/oauth/jwks.json
 
 [jwks]
 # Directory where the JWKS certs are stored

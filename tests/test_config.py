@@ -1,7 +1,6 @@
 from app.config import (
     Config,
     ConfigApp,
-    ConfigClientOAuth,
     ConfigDatabase,
     ConfigJwks,
     ConfigOAuth,
@@ -35,11 +34,6 @@ def get_test_config() -> Config:
             uzi_ca_cert="/test/secrets/uzi_ca.crt",
             allowed_scopes=["scope1", "scope2"],
             allowed_audiences=["audience1", "audience2"],
-        ),
-        client_oauth=ConfigClientOAuth(
-            jwks_url="https://example.com/.well-known/jwks.json",
-            issuer="https://example.com/",
-            audience="test-audience",
         ),
         jwks=ConfigJwks(
             cert_dir="/test/secrets/jwks",

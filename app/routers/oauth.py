@@ -115,13 +115,6 @@ def _process_refresh_token(
             content={"error": "invalid_grant", "error_description": "The refresh token is invalid or expired."},
         )
 
-    if not refresh_token_entry:
-        logger.error("invalid or expired refresh token.")
-        return JSONResponse(
-            status_code=400,
-            content={"error": "invalid_grant", "error_description": "The refresh token is invalid or expired."},
-        )
-
     logger.debug(
         "refreshing access token for URA number: %r with scope: %r",
         refresh_token_entry.ura_number,
@@ -133,7 +126,7 @@ def _process_refresh_token(
         private_key = jwks_service.get_private_key(kid)
         (access_token, new_refresh_token) = oauth_service.generate_tokens(
             UraNumber(refresh_token_entry.ura_number),
-            refresh_token_entry.audience or "",
+            refresh_token_entry.audience,
             refresh_token_entry.scopes,
             refresh_token_entry.mtls_x5t_s256,
             kid,
@@ -213,16 +206,19 @@ def _process_client_credentials(
     elif ca_service.is_ldn_server_certificate(request):
         try:
             if client_assertion_type != CLIENT_ASSERTION_TYPE:
-                logger.error("unsupported client_assertion_type: %r", client_assertion_type)
-                return invalid_client("client_assertion_type missing or unsupported.")
+                logger.error("missing or unsupported client_assertion_type")
+                return invalid_client("Missing or unsupported client_assertion_type.")
+            if not client_assertion:
+                logger.error("missing or unsupported client_assertion")
+                return invalid_client("Missing or unsupported client_assertion.")
 
-            claims = jwt_service.validate(client_assertion or "", request)
+            claims = jwt_service.validate(client_assertion, request)
             ura_number = claims["sub"]
             fingerprint = claims["cnf"]["x5t#S256"]
             granted_scope = claims["scope"]
             target_audience = claims["target_audience"]
-        except JsonException:
-            logger.error("OAuth validation failed for LDN certificate.")
+        except JsonException as e:
+            logger.error("OAuth validation failed for LDN certificate: %r", str(e))
             return invalid_client("OAuth validation failed for LDN certificate.")
 
     else:

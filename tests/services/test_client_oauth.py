@@ -13,8 +13,8 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 from fastapi import HTTPException, Request
 
-from app.config import ConfigClientOAuth
-from app.services.client_oauth import (
+from oauth_client.conf_model import ConfigOAuthClient
+from oauth_client.service import (
     SSL_CLIENT_CERT_HEADER_NAME,
     ClientOAuthService,
 )
@@ -53,16 +53,20 @@ def certificate(private_key):
 
 @pytest.fixture
 def mock_config():
-    config = Mock(spec=ConfigClientOAuth)
+    config = Mock(spec=ConfigOAuthClient)
     config.jwks_url = "https://auth.example.com/.well-known/jwks.json"
     config.audience = "https://api.example.com"
     config.issuer = "https://auth.example.com"
+    config.verify_ca = False
+    config.mtls_cert = "/test/secrets/client.crt"
+    config.mtls_key = "/test/secrets/client.key"
     return config
 
 
 @pytest.fixture
 def oauth_service(mock_config):
-    return ClientOAuthService(mock_config)
+    with patch.object(ClientOAuthService, "_create_ssl_context", return_value=None):
+        return ClientOAuthService(mock_config)
 
 
 @pytest.fixture
@@ -105,7 +109,9 @@ def certificate_fingerprint(certificate):
 
 
 class TestClientOAuthServiceInit:
-    def test_init_stores_config(self, mock_config):
+    @patch.object(ClientOAuthService, "_create_ssl_context")
+    def test_init_stores_config(self, mock_create_ssl_context, mock_config):
+        mock_create_ssl_context.return_value = None
         service = ClientOAuthService(mock_config)
         assert service.config == mock_config
 
@@ -202,7 +208,7 @@ class TestVerify:
 
 
 class TestVerifyToken:
-    @patch("app.services.client_oauth.PyJWKClient")
+    @patch("oauth_client.service.PyJWKClient")
     def test_verify_token_success(self, mock_jwk_client_class, oauth_service, valid_token, private_key, mock_config):
         # Setup mock JWK client
         mock_jwk_client = MagicMock()
@@ -218,7 +224,7 @@ class TestVerifyToken:
         assert result["iss"] == mock_config.issuer
         assert "cnf" in result
 
-    @patch("app.services.client_oauth.PyJWKClient")
+    @patch("oauth_client.service.PyJWKClient")
     def test_verify_token_expired(self, mock_jwk_client_class, oauth_service, private_key, mock_config):
         # Create expired token
         now = datetime.datetime.now(datetime.UTC)
@@ -246,7 +252,7 @@ class TestVerifyToken:
         assert exc_info.value.status_code == 401
         assert "Invalid token" in exc_info.value.detail
 
-    @patch("app.services.client_oauth.PyJWKClient")
+    @patch("oauth_client.service.PyJWKClient")
     def test_verify_token_invalid_audience(self, mock_jwk_client_class, oauth_service, private_key, mock_config):
         now = datetime.datetime.now(datetime.UTC)
         claims = {
@@ -272,7 +278,7 @@ class TestVerifyToken:
 
         assert exc_info.value.status_code == 401
 
-    @patch("app.services.client_oauth.PyJWKClient")
+    @patch("oauth_client.service.PyJWKClient")
     def test_verify_token_invalid_issuer(self, mock_jwk_client_class, oauth_service, private_key, mock_config):
         now = datetime.datetime.now(datetime.UTC)
         claims = {
@@ -298,7 +304,7 @@ class TestVerifyToken:
 
         assert exc_info.value.status_code == 401
 
-    @patch("app.services.client_oauth.PyJWKClient")
+    @patch("oauth_client.service.PyJWKClient")
     def test_verify_token_missing_required_claims(self, mock_jwk_client_class, oauth_service, private_key, mock_config):
         now = datetime.datetime.now(datetime.UTC)
         claims = {
@@ -322,7 +328,7 @@ class TestVerifyToken:
 
         assert exc_info.value.status_code == 401
 
-    @patch("app.services.client_oauth.PyJWKClient")
+    @patch("oauth_client.service.PyJWKClient")
     def test_verify_token_invalid_signature(self, mock_jwk_client_class, oauth_service, private_key, mock_config):
         now = datetime.datetime.now(datetime.UTC)
         claims = {
@@ -352,7 +358,7 @@ class TestVerifyToken:
 
         assert exc_info.value.status_code == 401
 
-    @patch("app.services.client_oauth.PyJWKClient")
+    @patch("oauth_client.service.PyJWKClient")
     def test_verify_token_with_leeway(self, mock_jwk_client_class, oauth_service, private_key, mock_config):
         # Create token that expired 20 seconds ago (within leeway)
         now = datetime.datetime.now(datetime.UTC)
@@ -498,9 +504,7 @@ class TestVerifyMtls:
         claims = {"cnf": {"x5t#S256": certificate_fingerprint}}
 
         # Patch hmac.compare_digest to verify it's called
-        with patch(
-            "app.services.client_oauth.hmac.compare_digest", wraps=__import__("hmac").compare_digest
-        ) as mock_compare:
+        with patch("oauth_client.service.hmac.compare_digest", wraps=__import__("hmac").compare_digest) as mock_compare:
             ClientOAuthService._verify_mtls(request, claims)
 
             mock_compare.assert_called_once()
@@ -531,7 +535,7 @@ class TestVerifyMtls:
 
 
 class TestIntegration:
-    @patch("app.services.client_oauth.PyJWKClient")
+    @patch("oauth_client.service.PyJWKClient")
     def test_full_verification_flow(self, mock_jwk_client_class, oauth_service, private_key, certificate, mock_config):
         # Calculate certificate fingerprint
         cert_der = certificate.public_bytes(serialization.Encoding.DER)

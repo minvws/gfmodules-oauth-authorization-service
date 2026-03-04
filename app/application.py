@@ -2,15 +2,13 @@ import logging
 from typing import Any
 
 import uvicorn
-from fastapi import Depends, FastAPI
+from fastapi import FastAPI
 
 from app import container
-from app.auth import get_auth_ctx
 from app.config import get_config
 from app.routers.default import router as default_router
 from app.routers.health import router as health_router
 from app.routers.oauth import router as oauth_router
-from app.routers.test import router as test_router
 from app.routers.well_known import router as well_known_router
 from app.stats import StatsdMiddleware
 
@@ -86,9 +84,6 @@ def setup_fastapi() -> FastAPI:
     ]
     for router in routers:
         fastapi.include_router(router)
-
-    # Add test router so systems can validate if OAuth is working
-    fastapi.include_router(test_router, dependencies=[Depends(get_auth_ctx)])
 
     if config.stats.enabled:
         fastapi.add_middleware(StatsdMiddleware, module_name=config.stats.module_name or "default")

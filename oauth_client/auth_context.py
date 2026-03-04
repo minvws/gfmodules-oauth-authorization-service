@@ -8,7 +8,7 @@ from starlette.requests import Request
 
 from app import dependencies
 from app.models.ura import UraNumber
-from app.services.client_oauth import ClientOAuthService
+from oauth_client.service import ClientOAuthService
 from app.services.oauth import OAuthError
 
 logger = logging.getLogger(__name__)
@@ -43,7 +43,7 @@ def get_auth_ctx(
     try:
         claims = client_oauth_service.verify(request)
     except OAuthError as e:
-        logger.error(f"OAuth verification failed: {e.description}")
+        logger.error("OAuth verification failed: %r", e.description)
         raise HTTPException(status_code=e.status_code, detail=e.description) from e
 
     ctx = AuthContext(
