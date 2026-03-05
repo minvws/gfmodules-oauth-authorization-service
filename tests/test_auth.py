@@ -5,9 +5,9 @@ from fastapi import HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
 from starlette.requests import Request
 
-from app.auth import AuthContext, get_auth_ctx
 from app.models.ura import UraNumber
 from app.services.oauth import OAuthError
+from oauth_client.auth_context import AuthContext, get_auth_ctx
 
 
 @pytest.fixture

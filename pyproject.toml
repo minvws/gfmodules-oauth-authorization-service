@@ -1,10 +1,10 @@
 [tool.poetry]
-name = "gfmodules-oauth"
+name = "gfmodules-oauth-authorization-service"
 version = "0.1.0"
 description = ""
 license = "EUPL-1.2"
 authors = ["Ministerie van Volksgezondheid, Welzijn en Sport"]
-repository = "https://github.com/minvws/gfmodules-oauth"
+repository = "https://github.com/minvws/gfmodules-oauth-authorization-service"
 readme = "README.md"
 packages = [{ include = "app" }]
 
@@ -26,7 +26,6 @@ opentelemetry-instrumentation-requests = "^0.60b1"
 requests = "^2.32.5"
 statsd = "^4.0.1"
 puzi = { git = "https://github.com/minvws/puzi-python" }
-click = "^8.3.1"
 pyjwt = "^2.11.0"
 jwcrypto = "^1.5.6"
 python-multipart = "^0.0.22"

@@ -3,10 +3,10 @@ import inject
 from app.config import Config
 from app.db.db import Database
 from app.services.ca import CaService
-from app.services.client_oauth import ClientOAuthService
 from app.services.jwks import JwksService
 from app.services.jwt import JwtService
 from app.services.oauth import OAuthService
+from oauth_client.service import ClientOAuthService
 
 
 def get_default_config() -> Config:

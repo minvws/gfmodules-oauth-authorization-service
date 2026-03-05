@@ -5,7 +5,6 @@ import inject
 from app.config import Config, get_config
 from app.db.db import Database
 from app.services.ca import CaService
-from app.services.client_oauth import ClientOAuthService
 from app.services.jwks import JwksService
 from app.services.jwt import JwtService
 from app.services.oauth import OAuthService
@@ -23,9 +22,6 @@ def container_config(binder: inject.Binder) -> None:
 
     oauth_service = OAuthService(db, config.oauth)
     binder.bind(OAuthService, oauth_service)
-
-    client_oauth_service = ClientOAuthService(config.client_oauth)
-    binder.bind(ClientOAuthService, client_oauth_service)
 
     jwks_service = JwksService(config.jwks)
     binder.bind(JwksService, jwks_service)

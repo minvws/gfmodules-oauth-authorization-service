@@ -6,6 +6,9 @@ secrets/*
 *.key
 *.priv
 *.pub
+*.pem
 coverage.xml
 .venv
 version.json
+oauth_token.json
+test.jwt

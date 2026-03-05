@@ -1,18 +1,20 @@
-#!/bin/sh
+#!/bin/bash
 
 set -e
 
-#
-# Test script to generate a JWT for EPD1 LDN, signed by EPD-uzi certificate
-#
+if [ ! -d "secrets" ] || [ -z "$(ls -A secrets)" ]; then
+  echo "Secrets directory missing or empty. Generating required certificates..."
+  exit 1
+fi
 
-CLIENT_CERT="epd-1.ldn.crt"
+CLIENT_CERT="dummy-ldn.crt"
+SIGNING_CERT="dummy-uzi"
 
-echo "Generating JWT for EPD1 LDN using client cert: ${CLIENT_CERT}"
-poetry run python generate-oauth-jwt.py \
+echo "Generating JWT for LDN using client cert: ${CLIENT_CERT}"
+poetry run python tools/generate-oauth-jwt.py \
   --mtls-cert secrets/${CLIENT_CERT} \
-  --signing-cert secrets/epd-uzi.crt \
-  --signing-key secrets/epd-uzi.key \
+  --signing-cert secrets/${SIGNING_CERT}.crt \
+  --signing-key secrets/${SIGNING_CERT}.key \
   --scope 'epd:read epd:write' \
   --target-audience 'service.nvi' \
   --expires-in 86400 \
@@ -32,28 +34,14 @@ curl -s -X POST \
   --data-urlencode "scope=foo:bar" \
   --data-urlencode "client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer" \
   --data-urlencode "client_assertion=$JWT" \
-  -H "x-proxy-ssl_client_verify: SUCCESS" \
-  -H "x-proxy-ssl_client_cert: $CERT" \
+  -H "x-forwarded-tls-client-verify: SUCCESS" \
+  -H "x-forwarded-tls-client-cert: $CERT" \
   -o oauth_token.json
 
 echo "Obtained OAuth token:"
 cat oauth_token.json
 echo ""
-BEARER=$(jq -r '.access_token' oauth_token.json)
 
-# Access protected resource using the obtained OAuth token and mTLS client cert
-echo "Accessing protected resource with OAuth token..."
-curl -X GET \
-  localhost:8532/test/endpoint \
-  -H "Authorization: bearer $BEARER" \
-  -H "x-proxy-ssl_client_verify: SUCCESS" \
-  -H "x-proxy-ssl_client_cert: $CERT"
-
-echo ""
-
-echo "Obtained OAuth token:"
-cat oauth_token.json
-echo ""
 REFRESH=$(jq -r '.refresh_token' oauth_token.json)
 
 echo "Exchanging refresh token for new OAuth token..."
@@ -63,21 +51,10 @@ curl -s -X POST \
   -H "Content-Type: application/x-www-form-urlencoded" \
   --data-urlencode "grant_type=refresh_token" \
   --data-urlencode "refresh_token=${REFRESH}" \
-  -H "x-proxy-ssl_client_verify: SUCCESS" \
-  -H "x-proxy-ssl_client_cert: $CERT" \
+  -H "x-forwarded-tls-client-verify: SUCCESS" \
+  -H "x-forwarded-tls-client-cert: $CERT" \
   -o oauth_token.json
 
 echo "Obtained new OAuth token:"
 cat oauth_token.json
-echo ""
-BEARER=$(jq -r '.access_token' oauth_token.json)
-
-# Access protected resource using the obtained OAuth token and mTLS client cert
-echo "Accessing again the protected resource with OAuth token..."
-curl -X GET \
-  localhost:8532/test/endpoint \
-  -H "Authorization: bearer $BEARER" \
-  -H "x-proxy-ssl_client_verify: SUCCESS" \
-  -H "x-proxy-ssl_client_cert: $CERT"
-
 echo ""

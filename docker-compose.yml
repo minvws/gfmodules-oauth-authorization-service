@@ -12,7 +12,7 @@ services:
       - ./:/src
       - ./secrets:/src/secrets
     ports:
-      - 8532:8080
+      - 8532:8532
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
       interval: 5s

@@ -65,12 +65,6 @@ class ConfigStats(BaseModel):
     module_name: str | None
 
 
-class ConfigClientOAuth(BaseModel):
-    jwks_url: str
-    issuer: str
-    audience: str
-
-
 class ConfigOAuth(BaseModel):
     base_url: str = Field(default="http://localhost")
     access_token_lifetime_seconds: int = Field(default=3600, gt=0)
@@ -102,7 +96,6 @@ class Config(BaseModel):
     telemetry: ConfigTelemetry
     stats: ConfigStats
     oauth: ConfigOAuth
-    client_oauth: ConfigClientOAuth
     jwks: ConfigJwks
     uvicorn: ConfigUvicorn
 
