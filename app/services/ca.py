@@ -18,12 +18,12 @@ class CaService:
     """
 
     def __init__(self, config: ConfigOAuth) -> None:
-        if not os.path.exists(config.uzi_ca_cert) or not os.path.isfile(config.uzi_ca_cert):
+        if not os.path.exists(config.uzi_ca_cert):
             raise ValueError(f"CA certificate file not found: {config.uzi_ca_cert}")
         self._uzi_store = crypto.X509Store()
         self._uzi_store.load_locations(cafile=config.uzi_ca_cert)
 
-        if not os.path.exists(config.ldn_ca_cert) or not os.path.isfile(config.ldn_ca_cert):
+        if not os.path.exists(config.ldn_ca_cert):
             raise ValueError(f"CA certificate file not found: {config.ldn_ca_cert}")
         self._ldn_store = crypto.X509Store()
         self._ldn_store.load_locations(cafile=config.ldn_ca_cert)

@@ -32,7 +32,7 @@ def index() -> Response:
         content += "\nNo version information found"
         logger.info("version info could not be loaded: %r" % e)
 
-    return Response(content)
+    return Response(content, media_type="text/plain")
 
 
 @router.get("/version.json")
@@ -44,4 +44,4 @@ def version_json() -> Response:
         logger.info("version info could not be loaded: %r" % e)
         return Response(status_code=404)
 
-    return Response(content)
+    return Response(content, media_type="application/json")

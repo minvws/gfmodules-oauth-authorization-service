@@ -18,6 +18,7 @@ def get_test_config() -> Config:
         ),
         database=ConfigDatabase(
             dsn="sqlite:///:memory:",
+            retry_backoff=[],
             create_tables=True,
         ),
         telemetry=ConfigTelemetry(

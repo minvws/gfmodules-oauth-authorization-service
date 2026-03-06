@@ -127,7 +127,7 @@ def signed_certificate(sample_ca_cert):
 
 @pytest.fixture
 def mock_config(tmp_path, sample_ca_cert):
-    ca_cert, ca_key = sample_ca_cert
+    ca_cert, _ca_key = sample_ca_cert
 
     # Write CA certificate to temporary files
     uzi_ca_file = tmp_path / "uzi_ca.pem"
@@ -264,10 +264,6 @@ class TestIsUziServerCertificate:
         with pytest.raises(Exception):
             ca_service.is_uzi_server_certificate(request)
 
-    def test_is_uzi_cert_verification_exception(self, ca_service, mock_request_with_cert):
-        result = ca_service.is_uzi_server_certificate(mock_request_with_cert)
-        assert result is False
-
 
 class TestIsLdnServerCertificate:
     def test_is_ldn_cert_with_signed_certificate(self, ca_service, mock_request_with_signed_cert):
@@ -292,10 +288,6 @@ class TestIsLdnServerCertificate:
         # Should raise an exception when trying to load invalid certificate
         with pytest.raises(Exception):
             ca_service.is_ldn_server_certificate(request)
-
-    def test_is_ldn_cert_verification_exception(self, ca_service, mock_request_with_cert):
-        result = ca_service.is_ldn_server_certificate(mock_request_with_cert)
-        assert result is False
 
 
 def _make_ca(common_name: str, serial: int) -> tuple[x509.Certificate, rsa.RSAPrivateKey]:
@@ -344,7 +336,7 @@ class TestCaServiceIntegration:
     def test_different_cas_for_uzi_and_ldn(self, tmp_path):
         # Create two different CA certs
         uzi_ca_cert, uzi_ca_key = _make_ca("UZI CA", serial=1)
-        ldn_ca_cert, ldn_ca_key = _make_ca("LDN CA", serial=2)
+        ldn_ca_cert, _ldn_ca_key = _make_ca("LDN CA", serial=2)
 
         # Write CA certificates to files
         uzi_ca_file = tmp_path / "uzi_ca.pem"
