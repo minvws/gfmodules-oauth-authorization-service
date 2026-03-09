@@ -9,20 +9,41 @@ from app.dependencies import get_ca_service, get_jwks_service, get_jwt_service, 
 from app.services.jwt import JsonException
 from app.services.oauth import OAuthInvalidClientError
 
+UZI_SERVER_PATCH = "app.routers.oauth.UziServer"
+FINGERPRINT_PATCH = "app.routers.oauth.generate_fingerprint"
+
 
 @pytest.fixture()
-def all_mocks(fastapi_app: FastAPI) -> Generator[tuple[MagicMock, MagicMock, MagicMock, MagicMock], None, None]:
-    mock_ca = MagicMock()
-    mock_ca.is_uzi_server_certificate.return_value = False
-    mock_ca.is_ldn_server_certificate.return_value = False
-    mock_jwks = MagicMock()
-    mock_jwt = MagicMock()
-    mock_oauth = MagicMock()
-    fastapi_app.dependency_overrides[get_ca_service] = lambda: mock_ca
-    fastapi_app.dependency_overrides[get_jwks_service] = lambda: mock_jwks
-    fastapi_app.dependency_overrides[get_jwt_service] = lambda: mock_jwt
-    fastapi_app.dependency_overrides[get_oauth_service] = lambda: mock_oauth
-    yield mock_ca, mock_jwks, mock_jwt, mock_oauth
+def mock_ca(fastapi_app: FastAPI) -> Generator[MagicMock, None, None]:
+    mock = MagicMock()
+    mock.is_uzi_server_certificate.return_value = False
+    mock.is_ldn_server_certificate.return_value = False
+    fastapi_app.dependency_overrides[get_ca_service] = lambda: mock
+    yield mock
+    fastapi_app.dependency_overrides.clear()
+
+
+@pytest.fixture()
+def mock_jwks(fastapi_app: FastAPI) -> Generator[MagicMock, None, None]:
+    mock = MagicMock()
+    fastapi_app.dependency_overrides[get_jwks_service] = lambda: mock
+    yield mock
+    fastapi_app.dependency_overrides.clear()
+
+
+@pytest.fixture()
+def mock_jwt(fastapi_app: FastAPI) -> Generator[MagicMock, None, None]:
+    mock = MagicMock()
+    fastapi_app.dependency_overrides[get_jwt_service] = lambda: mock
+    yield mock
+    fastapi_app.dependency_overrides.clear()
+
+
+@pytest.fixture()
+def mock_oauth(fastapi_app: FastAPI) -> Generator[MagicMock, None, None]:
+    mock = MagicMock()
+    fastapi_app.dependency_overrides[get_oauth_service] = lambda: mock
+    yield mock
     fastapi_app.dependency_overrides.clear()
 
 
@@ -40,7 +61,6 @@ def test_jwks(fastapi_app: FastAPI, test_client: TestClient) -> None:
 
 def test_token_unsupported_grant_type(
     test_client: TestClient,
-    all_mocks: tuple[MagicMock, MagicMock, MagicMock, MagicMock],
 ) -> None:
     response = test_client.post("/oauth/token", data={"grant_type": "password"})
     assert response.status_code == 400
@@ -49,9 +69,8 @@ def test_token_unsupported_grant_type(
 
 def test_token_refresh_token_invalid(
     test_client: TestClient,
-    all_mocks: tuple[MagicMock, MagicMock, MagicMock, MagicMock],
+    mock_oauth: MagicMock,
 ) -> None:
-    mock_ca, mock_jwks, mock_jwt, mock_oauth = all_mocks
     mock_oauth.validate_refresh_token.side_effect = OAuthInvalidClientError("invalid token")
 
     response = test_client.post(
@@ -65,9 +84,8 @@ def test_token_refresh_token_invalid(
 
 def test_token_refresh_token_generate_error(
     test_client: TestClient,
-    all_mocks: tuple[MagicMock, MagicMock, MagicMock, MagicMock],
+    mock_oauth: MagicMock,
 ) -> None:
-    mock_ca, mock_jwks, mock_jwt, mock_oauth = all_mocks
     mock_oauth.validate_refresh_token.return_value = MagicMock()
     mock_oauth.generate_tokens.side_effect = Exception("generate failed")
 
@@ -82,9 +100,9 @@ def test_token_refresh_token_generate_error(
 
 def test_token_refresh_token_success(
     test_client: TestClient,
-    all_mocks: tuple[MagicMock, MagicMock, MagicMock, MagicMock],
+    mock_oauth: MagicMock,
+    mock_jwks: MagicMock,
 ) -> None:
-    mock_ca, mock_jwks, mock_jwt, mock_oauth = all_mocks
     refresh_entry = MagicMock()
     refresh_entry.ura_number = "12345"
     refresh_entry.scopes = "test_scope"
@@ -105,7 +123,6 @@ def test_token_refresh_token_success(
 
 def test_token_client_credentials_unknown_cert(
     test_client: TestClient,
-    all_mocks: tuple[MagicMock, MagicMock, MagicMock, MagicMock],
 ) -> None:
     response = test_client.post("/oauth/token", data={"grant_type": "client_credentials"})
     assert response.status_code == 401
@@ -114,9 +131,8 @@ def test_token_client_credentials_unknown_cert(
 
 def test_token_client_credentials_ldn_invalid_assertion_type(
     test_client: TestClient,
-    all_mocks: tuple[MagicMock, MagicMock, MagicMock, MagicMock],
+    mock_ca: MagicMock,
 ) -> None:
-    mock_ca, mock_jwks, mock_jwt, mock_oauth = all_mocks
     mock_ca.is_ldn_server_certificate.return_value = True
 
     response = test_client.post(
@@ -130,9 +146,8 @@ def test_token_client_credentials_ldn_invalid_assertion_type(
 
 def test_token_client_credentials_ldn_missing_assertion(
     test_client: TestClient,
-    all_mocks: tuple[MagicMock, MagicMock, MagicMock, MagicMock],
+    mock_ca: MagicMock,
 ) -> None:
-    mock_ca, mock_jwks, mock_jwt, mock_oauth = all_mocks
     mock_ca.is_ldn_server_certificate.return_value = True
 
     response = test_client.post(
@@ -149,9 +164,9 @@ def test_token_client_credentials_ldn_missing_assertion(
 
 def test_token_client_credentials_ldn_invalid_jwt(
     test_client: TestClient,
-    all_mocks: tuple[MagicMock, MagicMock, MagicMock, MagicMock],
+    mock_ca: MagicMock,
+    mock_jwt: MagicMock,
 ) -> None:
-    mock_ca, mock_jwks, mock_jwt, mock_oauth = all_mocks
     mock_ca.is_ldn_server_certificate.return_value = True
     mock_jwt.validate.side_effect = JsonException("bad token")
 
@@ -170,9 +185,10 @@ def test_token_client_credentials_ldn_invalid_jwt(
 
 def test_token_client_credentials_ldn_generate_error(
     test_client: TestClient,
-    all_mocks: tuple[MagicMock, MagicMock, MagicMock, MagicMock],
+    mock_ca: MagicMock,
+    mock_jwt: MagicMock,
+    mock_oauth: MagicMock,
 ) -> None:
-    mock_ca, mock_jwks, mock_jwt, mock_oauth = all_mocks
     mock_ca.is_ldn_server_certificate.return_value = True
     mock_jwt.validate.return_value = {
         "sub": "1",
@@ -197,9 +213,11 @@ def test_token_client_credentials_ldn_generate_error(
 
 def test_token_client_credentials_ldn_success(
     test_client: TestClient,
-    all_mocks: tuple[MagicMock, MagicMock, MagicMock, MagicMock],
+    mock_ca: MagicMock,
+    mock_jwks: MagicMock,
+    mock_jwt: MagicMock,
+    mock_oauth: MagicMock,
 ) -> None:
-    mock_ca, mock_jwks, mock_jwt, mock_oauth = all_mocks
     mock_ca.is_ldn_server_certificate.return_value = True
     mock_jwks.get_active_kid.return_value = "test_kid"
     mock_jwks.get_private_key.return_value = "test_key"
@@ -227,9 +245,8 @@ def test_token_client_credentials_ldn_success(
 
 def test_token_client_credentials_uzi_missing_cert(
     test_client: TestClient,
-    all_mocks: tuple[MagicMock, MagicMock, MagicMock, MagicMock],
+    mock_ca: MagicMock,
 ) -> None:
-    mock_ca, mock_jwks, mock_jwt, mock_oauth = all_mocks
     mock_ca.is_uzi_server_certificate.return_value = True
     mock_ca.get_pem_from_request.return_value = []
 
@@ -239,15 +256,14 @@ def test_token_client_credentials_uzi_missing_cert(
     assert "extract UZI server certificate" in response.json()["error_description"]
 
 
-@patch("app.routers.oauth.UziServer")
-@patch("app.routers.oauth.generate_fingerprint")
+@patch(UZI_SERVER_PATCH)
+@patch(FINGERPRINT_PATCH)
 def test_token_client_credentials_uzi_missing_scope(
     mock_fingerprint: MagicMock,
     mock_uziserver: MagicMock,
     test_client: TestClient,
-    all_mocks: tuple[MagicMock, MagicMock, MagicMock, MagicMock],
+    mock_ca: MagicMock,
 ) -> None:
-    mock_ca, mock_jwks, mock_jwt, mock_oauth = all_mocks
     mock_ca.is_uzi_server_certificate.return_value = True
     mock_ca.get_pem_from_request.return_value = ["cert_pem"]
     mock_uziserver.return_value.__getitem__ = MagicMock(return_value="12345")
@@ -258,15 +274,14 @@ def test_token_client_credentials_uzi_missing_scope(
     assert "Scope is required" in response.json()["error_description"]
 
 
-@patch("app.routers.oauth.UziServer")
-@patch("app.routers.oauth.generate_fingerprint")
+@patch(UZI_SERVER_PATCH)
+@patch(FINGERPRINT_PATCH)
 def test_token_client_credentials_uzi_missing_audience(
     mock_fingerprint: MagicMock,
     mock_uziserver: MagicMock,
     test_client: TestClient,
-    all_mocks: tuple[MagicMock, MagicMock, MagicMock, MagicMock],
+    mock_ca: MagicMock,
 ) -> None:
-    mock_ca, mock_jwks, mock_jwt, mock_oauth = all_mocks
     mock_ca.is_uzi_server_certificate.return_value = True
     mock_ca.get_pem_from_request.return_value = ["cert_pem"]
     mock_uziserver.return_value.__getitem__ = MagicMock(return_value="12345")
@@ -280,15 +295,15 @@ def test_token_client_credentials_uzi_missing_audience(
     assert "Target audience is required" in response.json()["error_description"]
 
 
-@patch("app.routers.oauth.UziServer")
-@patch("app.routers.oauth.generate_fingerprint")
+@patch(UZI_SERVER_PATCH)
+@patch(FINGERPRINT_PATCH)
 def test_token_client_credentials_uzi_invalid_scope(
     mock_fingerprint: MagicMock,
     mock_uziserver: MagicMock,
     test_client: TestClient,
-    all_mocks: tuple[MagicMock, MagicMock, MagicMock, MagicMock],
+    mock_ca: MagicMock,
+    mock_jwt: MagicMock,
 ) -> None:
-    mock_ca, mock_jwks, mock_jwt, mock_oauth = all_mocks
     mock_ca.is_uzi_server_certificate.return_value = True
     mock_ca.get_pem_from_request.return_value = ["cert_pem"]
     mock_jwt.validate_scope.return_value = False
@@ -303,15 +318,16 @@ def test_token_client_credentials_uzi_invalid_scope(
     assert "Scope not recognized" in response.json()["error_description"]
 
 
-@patch("app.routers.oauth.UziServer")
-@patch("app.routers.oauth.generate_fingerprint")
+@patch(UZI_SERVER_PATCH)
+@patch(FINGERPRINT_PATCH)
 def test_token_client_credentials_uzi_generate_error(
     mock_fingerprint: MagicMock,
     mock_uziserver: MagicMock,
     test_client: TestClient,
-    all_mocks: tuple[MagicMock, MagicMock, MagicMock, MagicMock],
+    mock_ca: MagicMock,
+    mock_jwt: MagicMock,
+    mock_oauth: MagicMock,
 ) -> None:
-    mock_ca, mock_jwks, mock_jwt, mock_oauth = all_mocks
     mock_ca.is_uzi_server_certificate.return_value = True
     mock_ca.get_pem_from_request.return_value = ["cert_pem"]
     mock_jwt.validate_scope.return_value = True
@@ -327,15 +343,17 @@ def test_token_client_credentials_uzi_generate_error(
     assert response.json()["error"] == "server_error"
 
 
-@patch("app.routers.oauth.UziServer")
-@patch("app.routers.oauth.generate_fingerprint")
+@patch(UZI_SERVER_PATCH)
+@patch(FINGERPRINT_PATCH)
 def test_token_client_credentials_uzi_success(
     mock_fingerprint: MagicMock,
     mock_uziserver: MagicMock,
     test_client: TestClient,
-    all_mocks: tuple[MagicMock, MagicMock, MagicMock, MagicMock],
+    mock_ca: MagicMock,
+    mock_jwt: MagicMock,
+    mock_oauth: MagicMock,
+    mock_jwks: MagicMock,
 ) -> None:
-    mock_ca, mock_jwks, mock_jwt, mock_oauth = all_mocks
     mock_ca.is_uzi_server_certificate.return_value = True
     mock_ca.get_pem_from_request.return_value = ["cert_pem"]
     mock_jwt.validate_scope.return_value = True
