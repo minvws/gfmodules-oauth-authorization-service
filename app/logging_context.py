@@ -57,6 +57,12 @@ def set_actor(actor: str) -> None:
     _actor_ctx.set(actor)
 
 
+def set_request_actor(request: Request, actor: str) -> None:
+    """Persist actor on request state and current context for downstream logs."""
+    request.state.actor = actor
+    set_actor(actor)
+
+
 class RequestContextLogFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         record.request_id = _request_id_ctx.get()
@@ -89,6 +95,9 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         start = time.perf_counter()
         try:
             response = await call_next(request)
+            actor_from_request = getattr(request.state, "actor", None)
+            if actor_from_request:
+                set_actor(str(actor_from_request))
             duration_ms = (time.perf_counter() - start) * 1000
             _access_logger.info(
                 "request_completed status_code=%s duration_ms=%.2f",

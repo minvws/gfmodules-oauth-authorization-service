@@ -1,4 +1,5 @@
 from collections.abc import Generator
+import logging
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -6,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.dependencies import get_ca_service, get_jwks_service, get_jwt_service, get_oauth_service
+from app.logging_context import set_request_actor as real_set_request_actor
 from app.services.jwt import JsonException
 from app.services.oauth import OAuthInvalidClientError
 
@@ -119,6 +121,49 @@ def test_token_refresh_token_success(
     assert response.status_code == 200
     assert response.json()["access_token"] == "new_access"
     assert response.json()["refresh_token"] == "new_refresh"
+
+
+def test_token_refresh_token_sets_actor_in_request_state_and_logs(
+    test_client: TestClient,
+    mock_oauth: MagicMock,
+    mock_jwks: MagicMock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    refresh_entry = MagicMock()
+    refresh_entry.ura_number = "12345"
+    refresh_entry.scopes = "test_scope"
+    refresh_entry.audience = "test_audience"
+    refresh_entry.mtls_x5t_s256 = "fingerprint"
+    mock_oauth.validate_refresh_token.return_value = refresh_entry
+    mock_oauth.generate_tokens.return_value = ("new_access", "new_refresh")
+    mock_jwks.get_active_kid.return_value = "test_kid"
+    mock_jwks.get_private_key.return_value = "test_key"
+
+    with patch("app.routers.oauth.set_request_actor", wraps=real_set_request_actor) as fake_set_actor:
+        with caplog.at_level(logging.DEBUG):
+            response = test_client.post(
+                "/oauth/token",
+                data={"grant_type": "refresh_token", "refresh_token": "dummy"},
+            )
+
+    assert response.status_code == 200
+    fake_set_actor.assert_called_once()
+
+    request_arg, actor_arg = fake_set_actor.call_args.args
+    assert actor_arg == "12345"
+    assert request_arg.state.actor == "12345"
+
+    oauth_record = next(
+        record
+        for record in caplog.records
+        if record.name == "app.routers.oauth" and "refreshing access token for URA number" in record.getMessage()
+    )
+    assert oauth_record.actor == "12345"  # type: ignore
+
+    access_record = next(
+        record for record in caplog.records if record.name == "app.access" and "request_completed" in record.getMessage()
+    )
+    assert access_record.actor == "12345"  # type: ignore
 
 
 def test_token_client_credentials_unknown_cert(
