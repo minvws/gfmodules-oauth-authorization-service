@@ -1,5 +1,5 @@
-from collections.abc import Generator
 import logging
+from collections.abc import Generator
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -161,7 +161,9 @@ def test_token_refresh_token_sets_actor_in_request_state_and_logs(
     assert oauth_record.actor == "12345"  # type: ignore
 
     access_record = next(
-        record for record in caplog.records if record.name == "app.access" and "request_completed" in record.getMessage()
+        record
+        for record in caplog.records
+        if record.name == "app.access" and "request_completed" in record.getMessage()
     )
     assert access_record.actor == "12345"  # type: ignore
 
