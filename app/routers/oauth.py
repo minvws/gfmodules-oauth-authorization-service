@@ -7,6 +7,7 @@ from starlette.responses import JSONResponse
 from uzireader.uziserver import UziServer
 
 from app import dependencies
+from app.logging_context import set_actor
 from app.models.ura import UraNumber
 from app.mtls import generate_fingerprint
 from app.services.ca import CaService
@@ -120,6 +121,7 @@ def _process_refresh_token(
         refresh_token_entry.ura_number,
         refresh_token_entry.scopes,
     )
+    set_actor(str(refresh_token_entry.ura_number))
 
     try:
         kid = jwks_service.get_active_kid()
@@ -226,6 +228,7 @@ def _process_client_credentials(
         return invalid_client("Unknown client certificate authority.")
 
     logger.debug("generating access token for URA number: %r with scope: %r", ura_number, granted_scope)
+    set_actor(str(ura_number))
 
     try:
         kid = jwks_service.get_active_kid()

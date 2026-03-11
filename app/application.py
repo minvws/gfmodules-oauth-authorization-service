@@ -6,6 +6,7 @@ from fastapi import FastAPI
 
 from app import container
 from app.config import get_config
+from app.logging_context import RequestContextMiddleware, add_request_context_filter_to_root
 from app.routers.default import router as default_router
 from app.routers.health import router as health_router
 from app.routers.oauth import router as oauth_router
@@ -23,6 +24,8 @@ def get_uvicorn_params() -> dict[str, Any]:
         "reload_delay": config.uvicorn.reload_delay,
         "reload_dirs": config.uvicorn.reload_dirs,
         "factory": True,
+        "log_config": None,
+        "access_log": False,
     }
     if (
         config.uvicorn.use_ssl
@@ -56,8 +59,15 @@ def setup_logging() -> None:
         raise ValueError(f"Invalid loglevel {config.app.loglevel.upper()}")
     logging.basicConfig(
         level=logging.getLevelNamesMapping()[config.app.loglevel.upper()],
+        format=(
+            "%(asctime)s %(levelname)s [%(name)s:%(lineno)d] "
+            "request_id=%(request_id)s method=%(http_method)s path=%(path)s "
+            "client_ip=%(client_ip)s actor=%(actor)s client_trace_id=%(client_trace_id)s message=%(message)s"
+        ),
         datefmt="%m/%d/%Y %I:%M:%S %p",
+        force=True,
     )
+    add_request_context_filter_to_root()
 
 
 def setup_fastapi() -> FastAPI:
@@ -84,6 +94,8 @@ def setup_fastapi() -> FastAPI:
     ]
     for router in routers:
         fastapi.include_router(router)
+
+    fastapi.add_middleware(RequestContextMiddleware)
 
     if config.stats.enabled:
         fastapi.add_middleware(StatsdMiddleware, module_name=config.stats.module_name or "default")
