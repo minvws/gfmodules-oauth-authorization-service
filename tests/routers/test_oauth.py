@@ -153,10 +153,11 @@ def test_token_refresh_token_sets_actor_in_request_state_and_logs(
     assert actor_arg == "12345"
     assert request_arg.state.actor == "12345"
 
+    print(caplog.records)
     oauth_record = next(
         record
         for record in caplog.records
-        if record.name == "app.routers.oauth" and "refreshing access token for URA number" in record.getMessage()
+        if record.name == "app.routers.oauth" and "refreshing access token with scopes" in record.getMessage()
     )
     assert oauth_record.actor == "12345"  # type: ignore
 
