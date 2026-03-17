@@ -14,14 +14,16 @@ services:
     ports:
       - 8532:8532
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
-      interval: 5s
+      test: ["CMD", "curl", "-f", "http://localhost:8532/health"]
+      start_interval: 1s
       timeout: 10s
       retries: 5
-      start_period: 5s
+      start_period: 10s
     depends_on:
       postgres:
         condition: service_healthy
+      syslog:
+        condition: service_started
 
   app_ssl:
     image: httpd
@@ -34,6 +36,17 @@ services:
     depends_on:
       app:
         condition: service_healthy
+
+  syslog:
+    image: balabit/syslog-ng:latest
+    ports:
+      - "5514:5514/udp" # SIEM
+      - "5515:5515/udp" # Access
+      - "5516:5516/udp" # Public inspection
+      - "5517:5517/udp" # Stacktraces
+    volumes:
+      - ./docker/syslog-ng.conf:/etc/syslog-ng/syslog-ng.conf
+      - ./logs:/var/log/app
 
   postgres:
     image: postgres:15

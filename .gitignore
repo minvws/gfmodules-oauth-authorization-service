@@ -12,3 +12,4 @@ coverage.xml
 version.json
 oauth_token.json
 test.jwt
+*.log

@@ -72,6 +72,7 @@ def oauth_token(
     """
     if grant_type == "refresh_token":
         return _process_refresh_token(
+            request,
             refresh_token or "",
             oauth_service,
             jwks_service,
@@ -97,6 +98,7 @@ def oauth_token(
 
 
 def _process_refresh_token(
+    request: Request,
     token: str,
     oauth_service: OAuthService,
     jwks_service: JwksService,
@@ -116,8 +118,7 @@ def _process_refresh_token(
         )
 
     logger.debug(
-        "refreshing access token for URA number: %r with scope: %r",
-        refresh_token_entry.ura_number,
+        "refreshing access token with scopes: %r",
         refresh_token_entry.scopes,
     )
 
@@ -225,7 +226,7 @@ def _process_client_credentials(
         logger.error("unknown client certificate authority.")
         return invalid_client("Unknown client certificate authority.")
 
-    logger.debug("generating access token for URA number: %r with scope: %r", ura_number, granted_scope)
+    logger.debug("generating access token with scopes: %r", granted_scope)
 
     try:
         kid = jwks_service.get_active_kid()
