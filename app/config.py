@@ -22,8 +22,14 @@ class LogLevel(str, Enum):
     critical = "critical"
 
 
+class ConfigLogging(BaseModel):
+    handler_type: str = Field(default="file")
+    stream_paths: list[str] = Field(default_factory=list)
+
+
 class ConfigApp(BaseModel):
     loglevel: LogLevel = Field(default=LogLevel.info)
+    environment: str
 
 
 class ConfigDatabase(BaseModel):
@@ -92,6 +98,7 @@ class ConfigJwks(BaseModel):
 
 class Config(BaseModel):
     app: ConfigApp
+    logging: ConfigLogging
     database: ConfigDatabase
     telemetry: ConfigTelemetry
     stats: ConfigStats
@@ -146,6 +153,9 @@ def get_config(path: str | None = None) -> Config:
         if "retry_backoff" in ini_data["database"] and isinstance(ini_data["database"]["retry_backoff"], str):
             # convert the string to a list of floats
             ini_data["database"]["retry_backoff"] = [float(i) for i in ini_data["database"]["retry_backoff"].split(",")]
+        # Convert logging.stream_paths to a list of strings
+        if "stream_paths" in ini_data["logging"] and isinstance(ini_data["logging"]["stream_paths"], str):
+            ini_data["logging"]["stream_paths"] = [i.strip() for i in ini_data["logging"]["stream_paths"].split(",")]
 
         _CONFIG = Config.model_validate(ini_data)
     except ValidationError as e:

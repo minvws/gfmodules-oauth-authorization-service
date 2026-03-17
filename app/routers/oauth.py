@@ -7,6 +7,7 @@ from starlette.responses import JSONResponse
 from uzireader.uziserver import UziServer
 
 from app import dependencies
+from app.logging.middleware import set_request_actor
 from app.models.ura import UraNumber
 from app.mtls import generate_fingerprint
 from app.services.ca import CaService
@@ -72,6 +73,7 @@ def oauth_token(
     """
     if grant_type == "refresh_token":
         return _process_refresh_token(
+            request,
             refresh_token or "",
             oauth_service,
             jwks_service,
@@ -97,6 +99,7 @@ def oauth_token(
 
 
 def _process_refresh_token(
+    request: Request,
     token: str,
     oauth_service: OAuthService,
     jwks_service: JwksService,
@@ -115,9 +118,9 @@ def _process_refresh_token(
             content={"error": "invalid_grant", "error_description": "The refresh token is invalid or expired."},
         )
 
+    set_request_actor(request, f"URA:{refresh_token_entry.ura_number}")
     logger.debug(
-        "refreshing access token for URA number: %r with scope: %r",
-        refresh_token_entry.ura_number,
+        "refreshing access token with scopes: %r",
         refresh_token_entry.scopes,
     )
 
@@ -225,7 +228,8 @@ def _process_client_credentials(
         logger.error("unknown client certificate authority.")
         return invalid_client("Unknown client certificate authority.")
 
-    logger.debug("generating access token for URA number: %r with scope: %r", ura_number, granted_scope)
+    set_request_actor(request, f"URA:{ura_number}")
+    logger.debug("generating access token with scopes: %r", granted_scope)
 
     try:
         kid = jwks_service.get_active_kid()
