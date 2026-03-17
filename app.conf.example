@@ -1,6 +1,14 @@
 [app]
 # Loglevel can be one of: debug, info, warning, error, critical
 loglevel=debug
+environment=proeftuin
+
+[logging]
+# Handler type: "file" (RotatingFileHandler) or "syslog" (SysLogHandler)
+handler_type = file
+# Paths to log files (file mode) or syslog socket addresses (syslog mode), comma separated
+stream_paths = /var/log/app/siem.log
+
 
 [database]
 # Dsn for database connection

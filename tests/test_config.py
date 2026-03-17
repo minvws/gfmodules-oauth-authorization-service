@@ -3,6 +3,7 @@ from app.config import (
     ConfigApp,
     ConfigDatabase,
     ConfigJwks,
+    ConfigLogging,
     ConfigOAuth,
     ConfigStats,
     ConfigTelemetry,
@@ -15,7 +16,9 @@ def get_test_config() -> Config:
     return Config(
         app=ConfigApp(
             loglevel=LogLevel.error,
+            environment="test",
         ),
+        logging=ConfigLogging(),
         database=ConfigDatabase(
             dsn="sqlite:///:memory:",
             retry_backoff=[],
