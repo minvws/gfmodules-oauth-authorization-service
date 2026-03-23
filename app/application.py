@@ -1,14 +1,14 @@
 import logging
-import logging.handlers
 from logging.config import dictConfig
 from typing import Any
 
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
 from app import container
 from app.config import get_config
-from app.logging.json_formatter import LogConfigBuilder
+from app.logging.config_builder import LogConfigBuilder
 from app.logging.middleware import RequestContextMiddleware
 from app.routers.default import router as default_router
 from app.routers.health import router as health_router
@@ -16,7 +16,7 @@ from app.routers.oauth import router as oauth_router
 from app.routers.well_known import router as well_known_router
 from app.stats import StatsdMiddleware
 
-_queue_listener: logging.handlers.QueueListener | None = None
+_logger = logging.getLogger(__name__)
 
 
 def get_uvicorn_params() -> dict[str, Any]:
@@ -59,26 +59,25 @@ def create_fastapi_app() -> FastAPI:
 
 
 def setup_logging() -> None:
-    global _queue_listener
     config = get_config()
     loglevel = config.app.loglevel.upper()
     if loglevel not in logging.getLevelNamesMapping():
         raise ValueError(f"Invalid loglevel {loglevel}")
-    log_config, listener = LogConfigBuilder(
-        environment=config.app.environment,
-        stream_paths=config.logging.stream_paths,
-        loglevel=loglevel,
-        handler_type=config.logging.handler_type,
-    ).build()
-    dictConfig(log_config)
-    if listener:
-        listener.start()
-        _queue_listener = listener
 
-
-def teardown_logging() -> None:
-    if _queue_listener:
-        _queue_listener.stop()
+    if "dev" in config.app.environment.lower():
+        logging.basicConfig(
+            level=logging.getLevelNamesMapping()[loglevel],
+            datefmt="%m/%d/%Y %I:%M:%S %p",
+        )
+    else:
+        log_config = LogConfigBuilder(
+            loglevel=loglevel,
+            siem_path=config.logging.siem_path,
+            access_path=config.logging.access_path,
+            stacktrace_path=config.logging.stacktrace_path,
+            public_inspect_path=config.logging.public_inspect_path,
+        ).build()
+        dictConfig(log_config)
 
 
 def setup_fastapi() -> FastAPI:
@@ -106,11 +105,14 @@ def setup_fastapi() -> FastAPI:
     for router in routers:
         fastapi.include_router(router)
 
+    @fastapi.exception_handler(Exception)
+    async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+        _logger.exception("unhandled exception", exc_info=exc)
+        return JSONResponse(status_code=500, content={"error": "internal_server_error"})
+
     if config.stats.enabled:
         fastapi.add_middleware(StatsdMiddleware, module_name=config.stats.module_name or "default")
 
     fastapi.add_middleware(RequestContextMiddleware)
-
-    fastapi.add_event_handler("shutdown", teardown_logging)
 
     return fastapi

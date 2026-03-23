@@ -1,14 +1,8 @@
 import json
 import logging
-import logging.handlers
-import queue
 import sys
-from pathlib import Path
 
-import pytest
-
-from app.logging.context import client_ip_var, client_trace_id_var, request_id_var
-from app.logging.json_formatter import JsonFormatter, LogConfigBuilder
+from app.logging.json_formatter import JsonFormatter
 
 
 def _make_record(
@@ -31,8 +25,8 @@ def _make_record(
     return record
 
 
-def _format(record: logging.LogRecord, environment: str = "test") -> dict[str, object]:
-    return json.loads(JsonFormatter(environment=environment).format(record))  # type: ignore[no-any-return]
+def _format(record: logging.LogRecord, include_traces: bool = True) -> dict[str, object]:
+    return json.loads(JsonFormatter(include_traces=include_traces).format(record))  # type: ignore
 
 
 def _exc_record() -> logging.LogRecord:
@@ -46,122 +40,87 @@ def _exc_record() -> logging.LogRecord:
 
 
 def test_formatter_required_fields() -> None:
-    result = _format(_make_record("test message"))
-    assert {"timestamp", "level", "logger", "module", "line", "message"} <= result.keys()
+    result = _format(_make_record("test message", event_id="event-0"))
+    assert {"timestamp", "level", "source", "event_description", "event_id", "message"} <= result.keys()
+    assert isinstance(result["source"], str)
+    assert ":" in str(result["source"])  # module:lineno format
+    assert isinstance(result["message"], dict)
+    assert result["event_id"] == "event-0"
 
 
 def test_formatter_message_and_level() -> None:
-    result = _format(_make_record("hello world", level=logging.WARNING))
-    assert result["message"] == "hello world"
+    result = _format(_make_record("example_descr", level=logging.WARNING))
+    assert result["event_description"] == "example_descr"
     assert result["level"] == "WARNING"
 
 
 def test_formatter_control_chars_stripped() -> None:
-    assert _format(_make_record("bad\x00msg\x1f"))["message"] == "badmsg"
+    assert _format(_make_record("bad\x00msg\x1f"))["event_description"] == "badmsg"
 
 
 def test_formatter_output_is_valid_json() -> None:
     assert isinstance(_format(_make_record()), dict)
 
 
-def test_formatter_context_vars_included_when_set() -> None:
-    token_id = request_id_var.set("req-123")
-    token_ip = client_ip_var.set("10.0.0.1")
-    token_trace = client_trace_id_var.set("trace-abc")
+def test_formatter_exception_included_when_include_traces_true() -> None:
+    result = _format(_exc_record(), include_traces=True)
+    msg = result["message"]
+    assert isinstance(msg, dict)
+    assert "exception" in msg
+    assert "ValueError" in str(msg["exception"])
+
+
+def test_formatter_exception_suppressed_when_include_traces_false() -> None:
+    result = _format(_exc_record(), include_traces=False)
+    assert "exception" not in result["message"]  # type: ignore[operator]
+
+
+def test_formatter_access_log_fields_included() -> None:
+    record = _make_record(method="GET", path="/health", status_code=200, duration_ms=42)
+    result = _format(record)
+    msg = result["message"]
+    assert msg["method"] == "GET"  # type: ignore[index]
+    assert msg["path"] == "/health"  # type: ignore[index]
+    assert msg["status_code"] == 200  # type: ignore[index]
+    assert msg["duration_ms"] == 42  # type: ignore[index]
+
+
+def test_formatter_stack_info_included_when_include_traces_true() -> None:
+    record = _make_record()
+    record.stack_info = "stack line 1\nstack line 2"
+    result = _format(record, include_traces=True)
+    assert "stack_info" in result["message"]  # type: ignore[operator]
+
+
+def test_formatter_stack_info_suppressed_when_include_traces_false() -> None:
+    record = _make_record()
+    record.stack_info = "stack line 1\nstack line 2"
+    result = _format(record, include_traces=False)
+    assert "stack_info" not in result["message"]  # type: ignore[operator]
+
+
+def test_formatter_context_vars_included() -> None:
+    from app.logging.context import client_trace_id_var, ip_var, request_id_var
+
+    t1 = request_id_var.set("req-123")
+    t2 = ip_var.set("10.0.0.1")
+    t3 = client_trace_id_var.set("trace-abc")
     try:
         result = _format(_make_record())
-        assert result["request_id"] == "req-123"
-        assert result["client_ip"] == "10.0.0.1"
-        assert result["client_trace_id"] == "trace-abc"
+        msg = result["message"]
+        assert msg["request_id"] == "req-123"  # type: ignore[index]
+        assert msg["ip"] == "10.0.0.1"  # type: ignore[index]
+        assert msg["client_trace_id"] == "trace-abc"  # type: ignore[index]
     finally:
-        request_id_var.reset(token_id)
-        client_ip_var.reset(token_ip)
-        client_trace_id_var.reset(token_trace)
+        request_id_var.reset(t1)
+        ip_var.reset(t2)
+        client_trace_id_var.reset(t3)
 
 
-def test_formatter_context_vars_omitted_when_default() -> None:
-    result = _format(_make_record())
-    assert "request_id" not in result
-    assert "client_ip" not in result
-    assert "client_trace_id" not in result
-
-
-def test_formatter_extra_fields_included() -> None:
-    result = _format(
-        _make_record(
-            event_id="094445",
-            method="GET",
-            path="/health",
-            status_code=200,
-            duration_ms=42,
-            actor="URA:12345678",
-        )
-    )
-    assert result["event_id"] == "094445"
-    assert result["method"] == "GET"
-    assert result["path"] == "/health"
-    assert result["status_code"] == 200
-    assert result["duration_ms"] == 42
-    assert result["actor"] == "URA:12345678"
-
-
-def test_formatter_exception_included_in_non_prod() -> None:
-    result = _format(_exc_record())
-    assert "exception" in result
-    assert "ValueError" in str(result["exception"])
-
-
-@pytest.mark.parametrize("env", ["proeftuin", "prod", "proeftuin-acc"])
-def test_formatter_exception_suppressed_in_prod_envs(env: str) -> None:
-    assert "exception" not in _format(_exc_record(), environment=env)
-
-
-def test_builder_no_stream_paths_returns_no_listener() -> None:
-    conf, listener = LogConfigBuilder(environment="test", stream_paths=[]).build()
-    assert listener is None
-    assert conf["version"] == 1
-    assert not conf["disable_existing_loggers"]
-
-
-def test_builder_console_handler_registered_for_all_loggers() -> None:
-    conf, _ = LogConfigBuilder(environment="test", stream_paths=[]).build()
-    assert "console" in conf["handlers"]
-    for logger in ("app", "app.access"):
-        assert "console" in conf["loggers"][logger]["handlers"]
-    assert "console" in conf["root"]["handlers"]
-
-
-def test_builder_queue_handler_added_with_stream_paths(tmp_path: Path) -> None:
-    conf, listener = LogConfigBuilder(environment="test", stream_paths=[str(tmp_path / "test.log")]).build()
-
-    assert listener is not None
-    assert "queue" in conf["handlers"]
-    for logger in ("app", "app.access"):
-        assert "queue" in conf["loggers"][logger]["handlers"]
-    assert "queue" in conf["root"]["handlers"]
-
-    listener.start()
-    listener.stop()
-
-
-def test_builder_queue_routes_records_to_file(tmp_path: Path) -> None:
-    log_file = tmp_path / "out.log"
-    conf, listener = LogConfigBuilder(environment="test", stream_paths=[str(log_file)], loglevel="DEBUG").build()
-
-    assert listener is not None
-    listener.start()
-    log_queue: queue.Queue[logging.LogRecord] = conf["handlers"]["queue"]["queue"]
-    log_queue.put_nowait(_make_record("queued message"))
-    listener.stop()
-
-    assert "queued message" in log_file.read_text()
-
-
-def test_builder_stream_handler_types(tmp_path: Path) -> None:
-    formatter = JsonFormatter(environment="test")
-    syslog_handler = LogConfigBuilder._build_stream_handler("syslog", "/dev/log", "INFO", formatter)
-    file_handler = LogConfigBuilder._build_stream_handler("file", str(tmp_path / "f.log"), "INFO", formatter)
-
-    assert isinstance(syslog_handler, logging.handlers.SysLogHandler)
-    assert isinstance(file_handler, logging.handlers.RotatingFileHandler)
-    file_handler.close()
+def test_formatter_accepted_extra_keys_included() -> None:
+    record = _make_record(client_id="my-client", scope="openid", error_reason="invalid_grant")
+    result = _format(record)
+    msg = result["message"]
+    assert msg["client_id"] == "my-client"  # type: ignore[index]
+    assert msg["scope"] == "openid"  # type: ignore[index]
+    assert msg["error_reason"] == "invalid_grant"  # type: ignore[index]

@@ -3,15 +3,14 @@ from typing import Dict
 from uuid import UUID
 
 import pytest
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.logging.context import client_ip_var, client_trace_id_var, request_id_var
+from app.logging.context import client_trace_id_var, ip_var, request_id_var
 from app.logging.middleware import (
     CLIENT_TRACE_ID_HEADER,
     REQUEST_ID_HEADER,
     RequestContextMiddleware,
-    set_request_actor,
 )
 
 
@@ -22,11 +21,6 @@ def app() -> FastAPI:
 
     @fastapi.get("/example")
     def example() -> Dict[str, bool]:
-        return {"ok": True}
-
-    @fastapi.get("/actor")
-    def with_actor(request: Request) -> Dict[str, bool]:
-        set_request_actor(request, "URA:99999999")
         return {"ok": True}
 
     return fastapi
@@ -60,13 +54,13 @@ def test_client_trace_id_truncated_to_64_chars(client: TestClient) -> None:
 
 
 def test_access_log_emitted(client: TestClient, caplog: pytest.LogCaptureFixture) -> None:
-    with caplog.at_level(logging.INFO, logger="app.access"):
+    with caplog.at_level(logging.DEBUG, logger="app.access"):
         client.get("/example")
     assert any(r.name == "app.access" for r in caplog.records)
 
 
 def test_access_log_contains_required_fields(client: TestClient, caplog: pytest.LogCaptureFixture) -> None:
-    with caplog.at_level(logging.INFO, logger="app.access"):
+    with caplog.at_level(logging.DEBUG, logger="app.access"):
         client.get("/example")
     record = next(r for r in caplog.records if r.name == "app.access")
     assert record.method == "GET"  # type: ignore
@@ -75,22 +69,8 @@ def test_access_log_contains_required_fields(client: TestClient, caplog: pytest.
     assert isinstance(record.duration_ms, int)  # type: ignore
 
 
-def test_access_log_actor_set_via_request_state(client: TestClient, caplog: pytest.LogCaptureFixture) -> None:
-    with caplog.at_level(logging.INFO, logger="app.access"):
-        client.get("/actor")
-    record = next(r for r in caplog.records if r.name == "app.access")
-    assert record.actor == "URA:99999999"  # type: ignore
-
-
-def test_access_log_actor_none_when_not_set(client: TestClient, caplog: pytest.LogCaptureFixture) -> None:
-    with caplog.at_level(logging.INFO, logger="app.access"):
-        client.get("/example")
-    record = next(r for r in caplog.records if r.name == "app.access")
-    assert record.actor is None  # type: ignore
-
-
 def test_context_vars_reset_after_request(client: TestClient) -> None:
     client.get("/example")
     assert request_id_var.get() == "-"
-    assert client_ip_var.get() == "-"
+    assert ip_var.get() == "-"
     assert client_trace_id_var.get() == "-"

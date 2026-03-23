@@ -23,8 +23,10 @@ class LogLevel(str, Enum):
 
 
 class ConfigLogging(BaseModel):
-    handler_type: str = Field(default="file")
-    stream_paths: list[str] = Field(default_factory=list)
+    siem_path: str | None = Field(default=None)
+    access_path: str | None = Field(default=None)
+    stacktrace_path: str | None = Field(default=None)
+    public_inspect_path: str | None = Field(default=None)
 
 
 class ConfigApp(BaseModel):
