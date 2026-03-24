@@ -1,6 +1,15 @@
 [app]
 # Loglevel can be one of: debug, info, warning, error, critical
 loglevel=debug
+environment=proeftuin
+
+[logging]
+# Syslog addresses in host:port format (UDP)
+# Application logs go to stdout. 
+siem_path = syslog:5514
+access_path = syslog:5515
+public_inspect_path = syslog:5516
+stacktrace_path = syslog:5517
 
 [database]
 # Dsn for database connection

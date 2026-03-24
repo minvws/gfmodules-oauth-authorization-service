@@ -30,3 +30,47 @@ for overall requirements and guidelines on logging practices.
 | **NVI-AUTH-006** | 094450 | Token issued | OAuth2 access token issued to authenticated client | `INFO` | `kvk`, `ura_number`, `source_identifier`, `token_lifetime_seconds`, `client-id` | 2, 3 |
 | **NVI-AUTH-007** | 094451 | Rate limit exceeded (HTTP 429) | Rate limit per URA/KvK/source exceeded | `WARNING` | `ura_number`, `kvk`, `endpoint`, `limit_type`, `retry_after_seconds`, `ip`, `client-id` | 2, 3 |
 <!-- markdownlint-enable MD033 MD013 -->
+
+## How to use the loggers
+
+Get a logger at the top of the module and log with `extra` containing `stream`, `event_id`, and any
+mandatory fields from the event table:
+
+```python
+import logging
+from app.logging.filters import LoggingStreams
+
+logger = logging.getLogger(__name__)
+
+logger.info(
+    "index page visited",
+    extra={
+        "event_id": "091110",
+        "stream": [LoggingStreams.APP],
+        "endpoint": "/",
+    },
+)
+```
+
+- `stream` controls which log files receive the record (see the Streams column in the event table).
+- Omit `stream` only for debug/internal messages that don't need to reach any structured handler.
+- For exceptions, use `logger.exception(...)` or `logger.error(..., exc_info=True)`, the stack trace is captured
+  automatically and routed
+  to the stack trace log without requiring `stream`.
+
+The call above produces the following JSON on stdout (the console/app handler):
+
+```json
+{
+  "event_id": "091110",
+  "timestamp": "2026-03-23T13:50:12.405107+00:00",
+  "level": "INFO",
+  "event_description": "index page visited",
+  "source": "default:27",
+  "message": {
+    "request_id": "0717558d-dd16-4367-87aa-678011f04167",
+    "ip": "172.18.0.1",
+    "endpoint": "/"
+  }
+}
+```
