@@ -10,6 +10,11 @@ class LoggingStreams(Enum):
     SIEM = 3
 
 
+class DebugFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        return getattr(record, "stream", None) is None or record.levelno == logging.DEBUG
+
+
 class AppFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         return LoggingStreams.APP in getattr(record, "stream", [])

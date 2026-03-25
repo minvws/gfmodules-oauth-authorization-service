@@ -124,3 +124,12 @@ def test_formatter_accepted_extra_keys_included() -> None:
     assert msg["client_id"] == "my-client"  # type: ignore[index]
     assert msg["scope"] == "openid"  # type: ignore[index]
     assert msg["error_reason"] == "invalid_grant"  # type: ignore[index]
+
+
+def test_formatter_accept_all_keys_includes_all_record_attrs() -> None:
+    record = _make_record(custom_key="custom_value", another_key=123)
+    formatter = JsonFormatter(include_traces=False, accept_all_keys=True)
+    result = json.loads(formatter.format(record))
+    msg = result["message"]
+    assert msg["custom_key"] == "custom_value"
+    assert msg["another_key"] == 123

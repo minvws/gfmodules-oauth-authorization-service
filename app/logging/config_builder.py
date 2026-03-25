@@ -8,17 +8,19 @@ class LogConfigBuilder:
         self,
         loglevel: str = "INFO",
         siem_path: str | None = None,
+        public_inspect_path: str | None = None,
         access_path: str | None = None,
         stacktrace_path: str | None = None,
-        public_inspect_path: str | None = None,
+        debug_path: str | None = None,
     ) -> None:
         self.loglevel = loglevel
         self.siem_path = siem_path
+        self.public_inspect_path = public_inspect_path
         self.access_path = access_path
         self.stacktrace_path = stacktrace_path
-        self.public_inspect_path = public_inspect_path
+        self.debug_path = debug_path
 
-    def _syslog_handler(self, path: str, formatter: str, filters: list[str] | None = None) -> dict[str, Any]:
+    def _syslog_handler(self, path: str, formatter: str = "json", filters: list[str] | None = None) -> dict[str, Any]:
         host, port_str = path.rsplit(":", 1)
         cfg: dict[str, Any] = {
             "class": "logging.handlers.SysLogHandler",
@@ -39,6 +41,7 @@ class LogConfigBuilder:
                 "access_filter": {"()": "app.logging.filters.AccessFilter"},
                 "stacktrace_filter": {"()": "app.logging.filters.StackTraceFilter"},
                 "public_inspect_filter": {"()": "app.logging.filters.PublicInspectFilter"},
+                "debug_filter": {"()": "app.logging.filters.DebugFilter"},
             },
             "formatters": {
                 "json": {
@@ -48,6 +51,11 @@ class LogConfigBuilder:
                 "json_traces": {
                     "()": "app.logging.json_formatter.JsonFormatter",
                     "include_traces": True,
+                },
+                "json_all": {
+                    "()": "app.logging.json_formatter.JsonFormatter",
+                    "include_traces": True,
+                    "accept_all_keys": True,
                 },
             },
             "handlers": {
@@ -96,5 +104,11 @@ class LogConfigBuilder:
                 self.public_inspect_path, formatter="json", filters=["public_inspect_filter"]
             )
             conf["loggers"]["app"]["handlers"].append("public_inspect")
+
+        if self.debug_path:
+            conf["handlers"]["debug"] = self._syslog_handler(
+                self.debug_path, formatter="json_all", filters=["debug_filter"]
+            )
+            conf["loggers"]["app"]["handlers"].append("debug")
 
         return conf

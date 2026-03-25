@@ -7,6 +7,25 @@ from typing import Any
 from app.logging.context import client_trace_id_var, ip_var, request_id_var
 
 _CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
+_EXTRA_MESSAGE_KEYS = (
+    "client_id",
+    "error_reason",
+    "token_present",
+    "endpoint",
+    "jwt_ura",
+    "cert_thumbprint_jwt",
+    "cert_thumbprint_presented",
+    "resource_ura",
+    "resource_id",
+    "ura_number",
+    "cert_thumbprint_hash",
+    "scope",
+    "kvk",
+    "source_identifier",
+    "token_lifetime_seconds",
+    "limit_type",
+    "retry_after_seconds",
+)
 
 
 def _sanitize_message(value: str) -> str:
@@ -14,9 +33,10 @@ def _sanitize_message(value: str) -> str:
 
 
 class JsonFormatter(logging.Formatter):
-    def __init__(self, include_traces: bool = True) -> None:
+    def __init__(self, include_traces: bool = True, accept_all_keys: bool = False) -> None:
         super().__init__()
         self.include_traces = include_traces
+        self.accept_all_keys = accept_all_keys
 
     def format(self, record: logging.LogRecord) -> str:
         message: dict[str, Any] = {}
@@ -39,31 +59,17 @@ class JsonFormatter(logging.Formatter):
             if (value := var.get()) != "-":
                 message[key] = value
 
-        # Include fields relevant for
-        accepted_keys = [
-            "client_id",
-            "error_reason",
-            "token_present",
-            "endpoint",
-            "jwt_ura",
-            "cert_thumbprint_jwt",
-            "cert_thumbprint_presented",
-            "resource_ura",
-            "resource_id",
-            "method",
-            "ura_number",
-            "cert_thumbprint_hash",
-            "scope",
-            "kvk",
-            "source_identifier",
-            "token_lifetime_seconds",
-            "limit_type",
-            "retry_after_seconds",
-        ]
-
-        for key in accepted_keys:
+        for key in _EXTRA_MESSAGE_KEYS:
             if hasattr(record, key):
                 message[key] = getattr(record, key)
+
+        if self.accept_all_keys:
+            for key in record.__dict__:
+                message[key] = getattr(record, key)
+        else:
+            for key in _EXTRA_MESSAGE_KEYS:
+                if hasattr(record, key):
+                    message[key] = getattr(record, key)
 
         # Fill mandatory log fields
         log_record: dict[str, Any] = {

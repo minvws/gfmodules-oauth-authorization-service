@@ -6,10 +6,14 @@ environment=proeftuin
 [logging]
 # Syslog addresses in host:port format (UDP)
 # Application logs go to stdout. 
+# Siem is for security events
 siem_path = syslog:5514
-access_path = syslog:5515
-public_inspect_path = syslog:5516
+# Logs for public inspection
+public_inspect_path = syslog:5515
+# Logs for debugging purposes
+access_path = syslog:5516
 stacktrace_path = syslog:5517
+debug_path = syslog:5518
 
 [database]
 # Dsn for database connection
