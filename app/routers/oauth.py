@@ -23,6 +23,7 @@ router = APIRouter(
 
 CLIENT_ASSERTION_TYPE = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
 
+
 def _log_token_issued(
     request: Request,
     oauth_service: OAuthService,
