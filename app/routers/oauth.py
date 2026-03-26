@@ -7,6 +7,7 @@ from starlette.responses import JSONResponse
 from uzireader.uziserver import UziServer
 
 from app import dependencies
+from app.logging.filters import LoggingStreams
 from app.models.ura import UraNumber
 from app.mtls import generate_fingerprint
 from app.services.ca import CaService
@@ -21,6 +22,24 @@ router = APIRouter(
 )
 
 CLIENT_ASSERTION_TYPE = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
+
+
+def _log_token_issued(
+    request: Request,
+    oauth_service: OAuthService,
+    ura_number: str,
+) -> None:
+    logger.info(
+        "token issued",
+        extra={
+            "event_id": "094450",
+            "stream": [LoggingStreams.APP, LoggingStreams.SIEM],
+            "endpoint": request.url.path,
+            "method": request.method,
+            "ura_number": ura_number,
+            "token_lifetime_seconds": oauth_service.config.access_token_lifetime_seconds,
+        },
+    )
 
 
 def invalid_client(msg: str = "invalid_client") -> JSONResponse:
@@ -149,6 +168,12 @@ def _process_refresh_token(
             refresh_token_entry.ura_number,
         )
 
+    _log_token_issued(
+        request,
+        oauth_service,
+        refresh_token_entry.ura_number,
+    )
+
     return JSONResponse(
         status_code=200,
         content={
@@ -240,6 +265,12 @@ def _process_client_credentials(
             status_code=500,
             content={"error": "server_error", "error_description": "Failed to generate tokens."},
         )
+
+    _log_token_issued(
+        request,
+        oauth_service,
+        str(ura_number),
+    )
 
     return JSONResponse(
         status_code=200,

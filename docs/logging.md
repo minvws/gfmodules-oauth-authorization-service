@@ -33,6 +33,17 @@ for overall requirements and guidelines on logging practices.
 
 ## How to use the loggers
 
+In app.conf Set the environment to something else than `dev` to enable structured logging. In `dev`, the loggers will output
+normal unstructured log lines. Set the logging paths to the open syslog sockets. For example:
+
+```ini
+[logging]
+siem_path = syslog:5514
+public_inspect_path = syslog:5515
+debug_path= # Leave empty to not log to a socket for this stream
+```
+
+After this you can add log lines in the code.
 Get a logger at the top of the module and log with `extra` containing `stream`, `event_id`, and any
 mandatory fields from the event table:
 

@@ -27,6 +27,7 @@ class ConfigLogging(BaseModel):
     access_path: str | None = Field(default=None)
     stacktrace_path: str | None = Field(default=None)
     public_inspect_path: str | None = Field(default=None)
+    debug_path: str | None = Field(default=None)
 
 
 class ConfigApp(BaseModel):
