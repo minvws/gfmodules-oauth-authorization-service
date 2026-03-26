@@ -1,5 +1,3 @@
-from logging import StreamHandler
-from logging.handlers import SysLogHandler
 from typing import Any
 
 from app.logging.filters import (
@@ -34,7 +32,7 @@ class LogConfigBuilder:
     def _syslog_handler(self, path: str, formatter: str = "json", filters: list[str] | None = None) -> dict[str, Any]:
         host, port_str = path.rsplit(":", 1)
         cfg: dict[str, Any] = {
-            "class": SysLogHandler,
+            "class": "logging.handlers.SysLogHandler",
             "address": (host, int(port_str)),
             "formatter": formatter,
         }
@@ -71,7 +69,7 @@ class LogConfigBuilder:
             },
             "handlers": {
                 "console": {
-                    "class": StreamHandler,
+                    "class": "logging.StreamHandler",
                     "level": self.loglevel,
                     "formatter": "json",
                     "filters": ["app_filter"],
