@@ -59,17 +59,11 @@ class JsonFormatter(logging.Formatter):
             if (value := var.get()) != "-":
                 message[key] = value
 
-        for key in _EXTRA_MESSAGE_KEYS:
+        # Include keys from the record
+        extra_keys = record.__dict__ if self.accept_all_keys else _EXTRA_MESSAGE_KEYS
+        for key in extra_keys:
             if hasattr(record, key):
                 message[key] = getattr(record, key)
-
-        if self.accept_all_keys:
-            for key in record.__dict__:
-                message[key] = getattr(record, key)
-        else:
-            for key in _EXTRA_MESSAGE_KEYS:
-                if hasattr(record, key):
-                    message[key] = getattr(record, key)
 
         # Fill mandatory log fields
         log_record: dict[str, Any] = {
