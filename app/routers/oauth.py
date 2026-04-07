@@ -107,7 +107,6 @@ def oauth_token(
             client_assertion_type,
             client_assertion,
             scope,
-            # ura_number,
             source_id,
             oauth_service,
             jwks_service,
