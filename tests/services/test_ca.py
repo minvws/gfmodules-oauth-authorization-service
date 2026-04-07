@@ -132,14 +132,17 @@ def mock_config(tmp_path, sample_ca_cert):
     # Write CA certificate to temporary files
     uzi_ca_file = tmp_path / "uzi_ca.pem"
     ldn_ca_file = tmp_path / "ldn_ca.pem"
+    oin_ca_file = tmp_path / "oin_ca.pem"
 
     ca_pem: bytes = ca_cert.public_bytes(Encoding.PEM)
     uzi_ca_file.write_bytes(ca_pem)
     ldn_ca_file.write_bytes(ca_pem)
+    oin_ca_file.write_bytes(ca_pem)
 
     config = Mock(spec=ConfigOAuth)
     config.uzi_ca_cert = str(uzi_ca_file)
     config.ldn_ca_cert = str(ldn_ca_file)
+    config.oin_ca_cert = str(oin_ca_file)
 
     return config
 
@@ -179,6 +182,7 @@ class TestCaServiceInit:
         config = Mock(spec=ConfigOAuth)
         config.uzi_ca_cert = "/non/existent/path.pem"
         config.ldn_ca_cert = "/non/existent/path2.pem"
+        config.oin_ca_cert = "/non/existent/path3.pem"
 
         with pytest.raises(Exception):  # OpenSSL will raise an error
             CaService(config)
@@ -341,13 +345,16 @@ class TestCaServiceIntegration:
         # Write CA certificates to files
         uzi_ca_file = tmp_path / "uzi_ca.pem"
         ldn_ca_file = tmp_path / "ldn_ca.pem"
+        oin_ca_file = tmp_path / "oin_ca.pem"
         uzi_ca_file.write_bytes(uzi_ca_cert.public_bytes(Encoding.PEM))
         ldn_ca_file.write_bytes(ldn_ca_cert.public_bytes(Encoding.PEM))
+        oin_ca_file.write_bytes(uzi_ca_cert.public_bytes(Encoding.PEM))
 
         # Create config
         config = Mock(spec=ConfigOAuth)
         config.uzi_ca_cert = str(uzi_ca_file)
         config.ldn_ca_cert = str(ldn_ca_file)
+        config.oin_ca_cert = str(oin_ca_file)
 
         # Create service
         service = CaService(config)

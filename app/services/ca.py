@@ -1,11 +1,13 @@
 import logging
 import os
 from typing import List
+from urllib.parse import unquote
 
 from fastapi import Request
 from OpenSSL import crypto
 
 from app.config import ConfigOAuth
+from app.models.oin import OinNumber
 
 SSL_CLIENT_CERT_HEADER_NAME = "x-forwarded-tls-client-cert"
 
@@ -27,6 +29,43 @@ class CaService:
             raise ValueError(f"CA certificate file not found: {config.ldn_ca_cert}")
         self._ldn_store = crypto.X509Store()
         self._ldn_store.load_locations(cafile=config.ldn_ca_cert)
+
+        if not os.path.exists(config.oin_ca_cert):
+            raise ValueError(f"CA certificate file not found: {config.oin_ca_cert}")
+        self._oin_store = crypto.X509Store()
+        self._oin_store.load_locations(cafile=config.oin_ca_cert)
+
+    def is_oin_certificate(self, request: Request) -> tuple[bool, OinNumber | None]:
+        """
+        Determines if the server certificate is an OIN certificate signed by the OIN CA.
+        """
+        if not self._is_server_certificate(request, self._oin_store):
+            logger.debug("server certificate not found or CA verification failed.")
+            return False, None
+
+        # Check for OIN number inside the cert
+        certs = self.get_pem_from_request(request)
+        if not certs:
+            logger.debug("client certificate not found or verification failed.")
+            return False, None
+
+        x509_certs = [crypto.load_certificate(crypto.FILETYPE_PEM, cert_pem.encode("ascii")) for cert_pem in certs]
+        leaf, *chain = x509_certs
+
+        # Fetch serialNumber from components
+        subject = leaf.get_subject()
+        serial = None
+        for key, value in subject.get_components():
+            if key == b"serialNumber":
+                serial = value.decode("ascii")
+                break
+
+        # Check if serial is 20 chars long, and contains only numbers
+        if serial is None or len(serial) != 20 or not str(serial).isdigit():
+            logger.debug("serial number %r is not a valid OIN number", serial)
+            return False, None
+
+        return True, OinNumber(serial)
 
     def is_uzi_server_certificate(self, request: Request) -> bool:
         """
@@ -71,7 +110,7 @@ class CaService:
             logger.debug("client certificate not found or verification failed.")
             return []
 
-        certs = header_value.split(",")
+        certs = unquote(header_value).split(",")
         return [CaService.fixup_cert_headers_and_footers(cert) for cert in certs]
 
     @staticmethod

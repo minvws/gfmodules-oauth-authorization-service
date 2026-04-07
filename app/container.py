@@ -8,6 +8,7 @@ from app.services.ca import CaService
 from app.services.jwks import JwksService
 from app.services.jwt import JwtService
 from app.services.oauth import OAuthService
+from app.services.oin import OinService
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +37,9 @@ def container_config(binder: inject.Binder) -> None:
 
     ca_service = CaService(config.oauth)
     binder.bind(CaService, ca_service)
+
+    oin_service = OinService(config.oin)
+    binder.bind(OinService, oin_service)
 
 
 def configure() -> None:

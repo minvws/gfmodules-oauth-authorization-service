@@ -280,7 +280,7 @@ class JwtService:
         if not x5c_list or not isinstance(x5c_list, list):
             raise JsonCertificateException("JWT header has no x5c chain")
 
-            # asn1crypto objects for the validator
+        # asn1crypto objects for the validator
         x5c_ders = [_b64decode_no_padding(c) for c in x5c_list]
         x5c_asn1 = [asn1_x509.Certificate.load(d) for d in x5c_ders]
 
