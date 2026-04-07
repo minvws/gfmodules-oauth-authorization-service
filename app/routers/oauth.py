@@ -83,7 +83,6 @@ def oauth_token(
     refresh_token: Optional[str] = Form(None),
     client_assertion_type: Optional[str] = Form(None),
     client_assertion: Optional[str] = Form(None),
-    # ura_number: Optional[str] = Form(None),
     source_id: Optional[str] = Form(None),
     oauth_service: OAuthService = Depends(dependencies.get_oauth_service),
     jwks_service: JwksService = Depends(dependencies.get_jwks_service),
