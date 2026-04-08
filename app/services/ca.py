@@ -50,7 +50,7 @@ class CaService:
             return False, None
 
         x509_certs = [crypto.load_certificate(crypto.FILETYPE_PEM, cert_pem.encode("ascii")) for cert_pem in certs]
-        leaf, *chain = x509_certs
+        leaf, _ = x509_certs
 
         # Fetch serialNumber from components
         subject = leaf.get_subject()
