@@ -9,6 +9,7 @@ from uzireader.uziserver import UziServer
 from app import dependencies
 from app.config import get_config
 from app.logging.filters import LoggingStreams
+from app.models.oin import OinNumber
 from app.models.ura import UraNumber
 from app.mtls import generate_fingerprint
 from app.services.ca import CaService
@@ -99,6 +100,8 @@ def oauth_token(
             refresh_token or "",
             oauth_service,
             jwks_service,
+            oin_service,
+            ca_service,
         )
     elif grant_type == "client_credentials":
         return _process_client_credentials(
@@ -127,10 +130,30 @@ def _process_refresh_token(
     token: str,
     oauth_service: OAuthService,
     jwks_service: JwksService,
+    oin_service: OinService,
+    ca_service: CaService,
 ) -> JSONResponse:
     """
     Processes the refresh token grant type.
     """
+    config = get_config()
+    if config.oauth.oin_enabled:
+        (is_oin_cert, oin_number) = ca_service.is_oin_certificate(request)
+        if not is_oin_cert:
+            logger.error("failed to extract OIN certificate from request.")
+            return invalid_client("Failed to extract OIN certificate from request.")
+        if not isinstance(oin_number, OinNumber):
+            logger.error("invalid OIN number extracted from certificate: %r", oin_number)
+            return invalid_client("Failed to extract valid OIN number from certificate.")
+
+        # Validate OIN is still active
+        ura_scope = oin_service.find_oin(oin_number)
+        if ura_scope is None:
+            logger.error("OIN %r is inactive.", oin_number)
+            return JSONResponse(
+                status_code=400,
+                content={"error": "invalid_grant", "error_description": "The OIN is inactive."},
+            )
     # Find the (valid) refresh token in the database
     token_hash = hashlib.sha256(token.encode("ascii")).hexdigest()
     try:
