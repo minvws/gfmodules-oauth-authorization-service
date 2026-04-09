@@ -12,14 +12,11 @@ from app.config import ConfigOAuth
 from app.db.db import Database
 from app.db.models.oauth_refresh_token import OAuthRefreshTokenEntity
 from app.db.repository.oauth_refresh_repository import OAuthRefreshRepository
+from app.models.oin import OinNumber
+from app.models.token_grants import ExtraClaims
 from app.models.ura import UraNumber
-from app.services.oauth import (
-    OAuthError,
-    OAuthInvalidClientError,
-    OAuthInvalidRequestError,
-    OAuthService,
-    generate_string,
-)
+from app.oauth_exceptions import OAuthError, OAuthInvalidClientError, OAuthInvalidRequestError
+from app.services.oauth import OAuthService, generate_string
 
 
 @pytest.fixture
@@ -230,7 +227,12 @@ class TestGenerateTokens:
             fingerprint="fp",
             kid="key1",
             private_key=private_key,
-            oin_number="00000001000000000001",
+            extra_claims=ExtraClaims(
+                oin_number=OinNumber("00000001000000000001"),
+                ura_number=UraNumber("12345678"),
+                source_id="src-id",
+                authorized_role="test-role",
+            ),
         )
         added_entity = mock_repo.add_one.call_args[0][0]
         assert added_entity.oin_number == "00000001000000000001"
@@ -244,7 +246,12 @@ class TestGenerateTokens:
             fingerprint="fp",
             kid="key1",
             private_key=private_key,
-            source_id="src-42",
+            extra_claims=ExtraClaims(
+                oin_number=OinNumber("00000001000000000001"),
+                ura_number=UraNumber("12345678"),
+                source_id="src-42",
+                authorized_role="test-role",
+            ),
         )
         added_entity = mock_repo.add_one.call_args[0][0]
         assert added_entity.source_id == "src-42"
@@ -261,7 +268,7 @@ class TestGenerateTokens:
         )
         added_entity = mock_repo.add_one.call_args[0][0]
         assert added_entity.oin_number is None
-        assert added_entity.source_id is None
+        assert added_entity.source_id == ""
 
     def test_generate_tokens_unique_jti(self, oauth_service, mock_session_and_repo, private_key):
         mock_session, mock_repo = mock_session_and_repo

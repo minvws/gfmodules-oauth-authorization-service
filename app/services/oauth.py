@@ -4,7 +4,7 @@ import secrets
 import time
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Tuple
 
 import jwt
 
@@ -12,39 +12,11 @@ from app.config import ConfigOAuth
 from app.db.db import Database
 from app.db.models.oauth_refresh_token import OAuthRefreshTokenEntity
 from app.db.repository.oauth_refresh_repository import OAuthRefreshRepository
+from app.models.token_grants import ExtraClaims
 from app.models.ura import UraNumber
+from app.oauth_exceptions import OAuthInvalidClientError
 
 logger = logging.getLogger(__name__)
-
-
-class OAuthError(Exception):
-    """
-    Raised for general OAuth2 errors.
-    """
-
-    def __init__(self, code: str, description: str, status_code: int = 400):
-        super().__init__(description)
-        self.code = code
-        self.description = description
-        self.status_code = status_code
-
-
-class OAuthInvalidClientError(OAuthError):
-    """
-    Raised when the OAuth2 client authentication fails.
-    """
-
-    def __init__(self, description: str):
-        super().__init__(code="invalid_client", description=description, status_code=401)
-
-
-class OAuthInvalidRequestError(OAuthError):
-    """
-    Raised when the OAuth2 request is invalid.
-    """
-
-    def __init__(self, description: str):
-        super().__init__(code="invalid_request", description=description, status_code=400)
 
 
 class OAuthService:
@@ -60,9 +32,7 @@ class OAuthService:
         fingerprint: str,
         kid: str,
         private_key: Any,
-        extra_claims: Optional[Dict[str, str]] = None,
-        oin_number: Optional[str] = None,
-        source_id: Optional[str] = None,
+        extra_claims: ExtraClaims | None = None,
     ) -> Tuple[str, str]:
         """
         Generate an OAuth2 access and refresh token
@@ -81,7 +51,7 @@ class OAuthService:
         }
 
         if extra_claims:
-            payload.update(extra_claims)
+            payload.update(extra_claims.model_dump())
 
         headers = {"kid": kid, "typ": "JWT"}
         access_token = jwt.encode(payload, private_key, algorithm="RS256", headers=headers)
@@ -94,8 +64,8 @@ class OAuthService:
             scopes=scopes,
             expires_at=datetime.fromtimestamp(now + self.config.refresh_token_lifetime_seconds, tz=timezone.utc),
             mtls_x5t_s256=fingerprint,
-            oin_number=oin_number,
-            source_id=source_id,
+            oin_number=str(extra_claims.oin_number) if extra_claims else None,
+            source_id=extra_claims.source_id if extra_claims else "",
         )
 
         with self.database.get_db_session() as session:

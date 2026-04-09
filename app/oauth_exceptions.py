@@ -1,0 +1,20 @@
+class OAuthError(Exception):
+    def __init__(self, code: str, description: str, status_code: int = 400):
+        super().__init__(description)
+        self.code = code
+        self.description = description
+        self.status_code = status_code
+
+
+class OAuthInvalidClientError(OAuthError):
+    def __init__(self, description: str):
+        super().__init__(code="invalid_client", description=description, status_code=401)
+
+
+class OAuthInvalidRequestError(OAuthError):
+    def __init__(self, description: str):
+        super().__init__(code="invalid_request", description=description, status_code=400)
+
+
+class OinValidationError(Exception):
+    pass

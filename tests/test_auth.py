@@ -6,7 +6,7 @@ from fastapi.security import HTTPAuthorizationCredentials
 from starlette.requests import Request
 
 from app.models.ura import UraNumber
-from app.services.oauth import OAuthError
+from app.oauth_exceptions import OAuthError
 from oauth_client.auth_context import AuthContext, get_auth_ctx
 
 

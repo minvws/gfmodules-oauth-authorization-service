@@ -6,7 +6,8 @@ from app.config import ConfigOIN
 from app.db.models.oauth_refresh_token import OAuthRefreshTokenEntity
 from app.models.oin import OinNumber
 from app.models.ura import UraNumber
-from app.services.oin import OinService, OinValidationError
+from app.oauth_exceptions import OinValidationError
+from app.services.oin import OinService
 
 _OIN = OinNumber("00000001000000000001")
 
@@ -107,6 +108,6 @@ class TestValidateRefreshOin:
         service_oin_enabled.find_oin = MagicMock(return_value=UraNumber("00000001"))  # type: ignore[method-assign]
         result = service_oin_enabled.validate_refresh_oin(MagicMock(), self._entry(source_id="src-1"))
         assert result is not None
-        assert result["oin"] == str(_OIN)
-        assert result["ura"] == "00000001"
-        assert result["source_id"] == "src-1"
+        assert result.oin_number == _OIN
+        assert result.ura_number == UraNumber("00000001")
+        assert result.source_id == "src-1"

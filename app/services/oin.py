@@ -6,15 +6,12 @@ from fastapi import Request
 from app.config import ConfigOIN
 from app.db.models.oauth_refresh_token import OAuthRefreshTokenEntity
 from app.models.oin import OinNumber
+from app.models.token_grants import ExtraClaims
 from app.models.ura import UraNumber
+from app.oauth_exceptions import OinValidationError
 from app.services.ca import CaService
 
 logger = logging.getLogger(__name__)
-
-
-class OinValidationError(Exception):
-    pass
-
 
 class OinService:
     def __init__(self, config: ConfigOIN, ca_service: CaService, oin_enabled: bool = False) -> None:
@@ -58,10 +55,10 @@ class OinService:
         self,
         request: Request,
         refresh_token_entry: OAuthRefreshTokenEntity,
-    ) -> dict[str, str] | None:
+    ) -> ExtraClaims | None:
         """
         Validates OIN for a refresh token request.
-        Returns extra_claims dict if OIN is enabled and valid, None if OIN is disabled.
+        Returns ExtraClaims class if OIN is enabled and valid, None if OIN is disabled.
         Raises OinValidationError on any validation failure.
         """
         if not self.oin_enabled:
@@ -87,9 +84,9 @@ class OinService:
             )
             raise OinValidationError("OIN mismatch.")
 
-        return {
-            "oin": refresh_token_entry.oin_number or "",
-            "ura": refresh_token_entry.ura_number,
-            "source_id": refresh_token_entry.source_id or "",
-            "authorized_role": "authorized_role",  # @TODO: needs to be implemented correctly
-        }
+        return ExtraClaims(
+            oin_number=oin_number,
+            ura_number=UraNumber(refresh_token_entry.ura_number),
+            source_id=refresh_token_entry.source_id or "",
+            authorized_role="authorized_role",  # @TODO: needs to be implemented correctly
+        )

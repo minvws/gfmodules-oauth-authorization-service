@@ -5,15 +5,22 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.dependencies import get_ca_service, get_jwks_service, get_jwt_service, get_oauth_service, get_oin_service
+from app.dependencies import (
+    get_ca_service,
+    get_default_config,
+    get_jwks_service,
+    get_jwt_service,
+    get_oauth_service,
+    get_oin_service,
+)
 from app.models.oin import OinNumber
+from app.models.token_grants import ExtraClaims
+from app.models.ura import UraNumber
+from app.oauth_exceptions import OAuthInvalidClientError, OinValidationError
 from app.services.jwt import JsonException
-from app.services.oauth import OAuthInvalidClientError
-from app.services.oin import OinValidationError
 
-UZI_SERVER_PATCH = "app.routers.oauth.UziServer"
-FINGERPRINT_PATCH = "app.routers.oauth.generate_fingerprint"
-GET_CONFIG_PATCH = "app.routers.oauth.get_config"
+UZI_SERVER_PATCH = "app.services.oauth_grants.client_credential_service.UziServer"
+FINGERPRINT_PATCH = "app.services.oauth_grants.client_credential_service.generate_fingerprint"
 _OIN = OinNumber("00000001000000000001")
 
 
@@ -56,6 +63,16 @@ def mock_oin(fastapi_app: FastAPI) -> Generator[MagicMock, None, None]:
     mock = MagicMock()
     fastapi_app.dependency_overrides[get_oin_service] = lambda: mock
     yield mock
+    fastapi_app.dependency_overrides.clear()
+
+
+@pytest.fixture()
+def oin_enabled_config(fastapi_app: FastAPI) -> Generator[MagicMock, None, None]:
+    mock_config = MagicMock()
+    mock_config.oauth.oin_enabled = True
+    mock_config.oauth.ldn_uzi_enabled = False
+    fastapi_app.dependency_overrides[get_default_config] = lambda: mock_config
+    yield mock_config.oauth
     fastapi_app.dependency_overrides.clear()
 
 
@@ -366,6 +383,7 @@ def test_token_client_credentials_uzi_success(
     mock_oauth: MagicMock,
     mock_jwks: MagicMock,
 ) -> None:
+    mock_fingerprint.return_value = "fp"
     mock_ca.is_uzi_server_certificate.return_value = True
     mock_ca.get_pem_from_request.return_value = ["cert_pem"]
     mock_jwt.validate_scope.return_value = True
@@ -425,13 +443,11 @@ def test_token_refresh_token_delete_failure(test_client, mock_oauth, mock_jwks):
         ((True, _OIN), ["p"], "s", True, None, "OIN number or Source-ID not recognized"),
     ],
 )
-@patch(GET_CONFIG_PATCH)
 @patch(FINGERPRINT_PATCH)
 def test_token_client_credentials_oin_errors(
-    mock_fp, mock_cfg, test_client, mock_ca, mock_oin, mock_jwt, cert, pem, scope, valid_scope, find_oin, msg
+    mock_fp, test_client, mock_ca, mock_oin, mock_jwt, oin_enabled_config, cert, pem, scope, valid_scope, find_oin, msg
 ):
     mock_fp.return_value = "fp"
-    mock_cfg.return_value.oauth.oin_enabled = True
     mock_ca.is_oin_certificate.return_value = cert
     mock_ca.get_pem_from_request.return_value = pem
     mock_jwt.validate_scope.return_value = valid_scope
@@ -442,19 +458,19 @@ def test_token_client_credentials_oin_errors(
     assert r.status_code == 401 and msg in r.json()["error_description"]
 
 
-@patch(GET_CONFIG_PATCH)
 @patch(FINGERPRINT_PATCH)
 def test_token_client_credentials_oin_success(
-    mock_fp, mock_cfg, test_client, mock_ca, mock_oin, mock_jwt, mock_oauth, mock_jwks
+    mock_fp, test_client, mock_ca, mock_oin, mock_jwt, mock_oauth, mock_jwks, oin_enabled_config
 ):
     mock_fp.return_value = mock_jwks.get_active_kid.return_value = "kid"
-    mock_cfg.return_value.oauth.oin_enabled = True
     mock_ca.is_oin_certificate.return_value = (True, _OIN)
     mock_ca.get_pem_from_request.return_value = ["p"]
     mock_jwt.validate_scope.return_value = True
-    mock_oin.find_oin.return_value = (MagicMock(), "scope")
+    mock_oin.find_oin.return_value = (UraNumber("12345678"), "scope")
     mock_oauth.generate_tokens.return_value = ("acc", "ref")
     r = test_client.post("/oauth/token", data={"grant_type": "client_credentials", "scope": "scope"})
     assert r.status_code == 200 and r.json()["access_token"] == "acc"
     _, kwargs = mock_oauth.generate_tokens.call_args
-    assert kwargs.get("oin_number") == str(_OIN)
+    claims = kwargs.get("extra_claims", {})
+    assert isinstance(claims, ExtraClaims)
+    assert claims.oin_number == _OIN
