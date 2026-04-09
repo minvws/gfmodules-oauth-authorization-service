@@ -61,6 +61,8 @@ class OAuthService:
         kid: str,
         private_key: Any,
         extra_claims: Optional[Dict[str, str]] = None,
+        oin_number: Optional[str] = None,
+        source_id: Optional[str] = None,
     ) -> Tuple[str, str]:
         """
         Generate an OAuth2 access and refresh token
@@ -92,6 +94,8 @@ class OAuthService:
             scopes=scopes,
             expires_at=datetime.fromtimestamp(now + self.config.refresh_token_lifetime_seconds, tz=timezone.utc),
             mtls_x5t_s256=fingerprint,
+            oin_number=oin_number,
+            source_id=source_id,
         )
 
         with self.database.get_db_session() as session:

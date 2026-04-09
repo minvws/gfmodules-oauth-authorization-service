@@ -221,6 +221,48 @@ class TestGenerateTokens:
         # Allow 5 second difference
         assert abs((added_entity.expires_at - expected_exp).total_seconds()) < 5
 
+    def test_generate_tokens_stores_oin_number(self, oauth_service, mock_session_and_repo, private_key):
+        _, mock_repo = mock_session_and_repo
+        oauth_service.generate_tokens(
+            ura_number=UraNumber("12345678"),
+            target_aud="https://api.example.com",
+            scopes="epd:read",
+            fingerprint="fp",
+            kid="key1",
+            private_key=private_key,
+            oin_number="00000001000000000001",
+        )
+        added_entity = mock_repo.add_one.call_args[0][0]
+        assert added_entity.oin_number == "00000001000000000001"
+
+    def test_generate_tokens_stores_source_id(self, oauth_service, mock_session_and_repo, private_key):
+        _, mock_repo = mock_session_and_repo
+        oauth_service.generate_tokens(
+            ura_number=UraNumber("12345678"),
+            target_aud="https://api.example.com",
+            scopes="epd:read",
+            fingerprint="fp",
+            kid="key1",
+            private_key=private_key,
+            source_id="src-42",
+        )
+        added_entity = mock_repo.add_one.call_args[0][0]
+        assert added_entity.source_id == "src-42"
+
+    def test_generate_tokens_oin_defaults_to_none(self, oauth_service, mock_session_and_repo, private_key):
+        _, mock_repo = mock_session_and_repo
+        oauth_service.generate_tokens(
+            ura_number=UraNumber("12345678"),
+            target_aud="https://api.example.com",
+            scopes="epd:read",
+            fingerprint="fp",
+            kid="key1",
+            private_key=private_key,
+        )
+        added_entity = mock_repo.add_one.call_args[0][0]
+        assert added_entity.oin_number is None
+        assert added_entity.source_id is None
+
     def test_generate_tokens_unique_jti(self, oauth_service, mock_session_and_repo, private_key):
         mock_session, mock_repo = mock_session_and_repo
 

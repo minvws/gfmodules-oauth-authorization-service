@@ -403,12 +403,40 @@ def test_token_refresh_token_oin_success(mock_cfg, test_client, mock_ca, mock_oi
     mock_cfg.return_value.oauth.oin_enabled = True
     mock_ca.is_oin_certificate.return_value = (True, _OIN)
     mock_oin.find_oin.return_value = (MagicMock(), "scope")
-    entry = MagicMock(ura_number="1", scopes="s", audience="a", mtls_x5t_s256="fp")
+    entry = MagicMock(
+        ura_number="1", scopes="s", audience="a", mtls_x5t_s256="fp", oin_number=str(_OIN), source_id=None
+    )
     mock_oauth.validate_refresh_token.return_value = entry
     mock_oauth.generate_tokens.return_value = ("acc", "ref")
     mock_jwks.get_active_kid.return_value = "kid"
     r = test_client.post("/oauth/token", data={"grant_type": "refresh_token", "refresh_token": "x"})
     assert r.status_code == 200 and r.json()["access_token"] == "acc"
+
+
+@patch(GET_CONFIG_PATCH)
+def test_token_refresh_token_oin_no_stored_oin(mock_cfg, test_client, mock_ca, mock_oin, mock_oauth):
+    """Token was issued without OIN stored — must be rejected when oin_enabled."""
+    mock_cfg.return_value.oauth.oin_enabled = True
+    mock_ca.is_oin_certificate.return_value = (True, _OIN)
+    mock_oin.find_oin.return_value = (MagicMock(), "scope")
+    entry = MagicMock(oin_number=None)
+    mock_oauth.validate_refresh_token.return_value = entry
+    r = test_client.post("/oauth/token", data={"grant_type": "refresh_token", "refresh_token": "x"})
+    assert r.status_code == 400 and r.json()["error"] == "invalid_grant"
+    assert "OIN mismatch" in r.json()["error_description"]
+
+
+@patch(GET_CONFIG_PATCH)
+def test_token_refresh_token_oin_mismatch(mock_cfg, test_client, mock_ca, mock_oin, mock_oauth):
+    """OIN in the certificate differs from OIN stored in the refresh token."""
+    mock_cfg.return_value.oauth.oin_enabled = True
+    mock_ca.is_oin_certificate.return_value = (True, _OIN)
+    mock_oin.find_oin.return_value = (MagicMock(), "scope")
+    entry = MagicMock(oin_number="99990000000000000000")
+    mock_oauth.validate_refresh_token.return_value = entry
+    r = test_client.post("/oauth/token", data={"grant_type": "refresh_token", "refresh_token": "x"})
+    assert r.status_code == 400 and r.json()["error"] == "invalid_grant"
+    assert "OIN mismatch" in r.json()["error_description"]
 
 
 def test_token_refresh_token_delete_failure(test_client, mock_oauth, mock_jwks):
@@ -463,3 +491,5 @@ def test_token_client_credentials_oin_success(
     mock_oauth.generate_tokens.return_value = ("acc", "ref")
     r = test_client.post("/oauth/token", data={"grant_type": "client_credentials", "scope": "scope"})
     assert r.status_code == 200 and r.json()["access_token"] == "acc"
+    _, kwargs = mock_oauth.generate_tokens.call_args
+    assert kwargs.get("oin_number") == str(_OIN)

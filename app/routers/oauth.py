@@ -136,7 +136,17 @@ def _process_refresh_token(
     """
     Processes the refresh token grant type.
     """
+    # Find the (valid) refresh token in the database
+    token_hash = hashlib.sha256(token.encode("ascii")).hexdigest()
+    try:
+        refresh_token_entry = oauth_service.validate_refresh_token(token_hash)
+    except OAuthInvalidClientError:
+        logger.error("invalid or expired refresh token.")
+        return invalid_client("The refresh token is invalid or expired.")
+
+    extra_claims: dict[str, str] | None = None
     config = get_config()
+
     if config.oauth.oin_enabled:
         (is_oin_cert, oin_number) = ca_service.is_oin_certificate(request)
         if not is_oin_cert:
@@ -150,20 +160,21 @@ def _process_refresh_token(
         ura_scope = oin_service.find_oin(oin_number)
         if ura_scope is None:
             logger.error("OIN %r is inactive.", oin_number)
-            return JSONResponse(
-                status_code=400,
-                content={"error": "invalid_grant", "error_description": "The OIN is inactive."},
+            return invalid_client("The OIN is inactive.")
+        if refresh_token_entry.oin_number != str(oin_number):
+            logger.error(
+                "OIN mismatch during refresh: cert %r, stored %r",
+                oin_number,
+                refresh_token_entry.oin_number,
             )
-    # Find the (valid) refresh token in the database
-    token_hash = hashlib.sha256(token.encode("ascii")).hexdigest()
-    try:
-        refresh_token_entry = oauth_service.validate_refresh_token(token_hash)
-    except OAuthInvalidClientError:
-        logger.error("invalid or expired refresh token.")
-        return JSONResponse(
-            status_code=400,
-            content={"error": "invalid_grant", "error_description": "The refresh token is invalid or expired."},
-        )
+            return invalid_client("OIN mismatch.")
+        extra_claims = {
+            "oin": refresh_token_entry.oin_number or "",
+            "ura": refresh_token_entry.ura_number,
+            "source_id": refresh_token_entry.source_id or "",
+            "authorized_role": "authorized_role",  # @TODO: needs to be implemented correctly
+        }
+        logger.debug("adding OIN claims to refresh token: %r", extra_claims)
 
     logger.debug(
         "refreshing access token with scopes: %r",
@@ -180,6 +191,9 @@ def _process_refresh_token(
             refresh_token_entry.mtls_x5t_s256,
             kid,
             private_key,
+            extra_claims=extra_claims,
+            oin_number=refresh_token_entry.oin_number,
+            source_id=refresh_token_entry.source_id,
         )
     except Exception:
         logger.exception("failed to generate tokens during refresh token grant.")
@@ -237,6 +251,8 @@ def _process_client_credentials(
     """
     config = get_config()
     extra_claims: dict[str, str] | None = None
+    token_oin_number: str | None = None
+    token_source_id: str | None = None
 
     if config.oauth.oin_enabled:
         (is_oin_cert, oin_number) = ca_service.is_oin_certificate(request)
@@ -271,8 +287,10 @@ def _process_client_credentials(
         ura_number = res[0]
         granted_scope = res[1]
 
+        token_oin_number = str(oin_number)
+        token_source_id = str(source_id) if source_id else None
         extra_claims = {
-            "oin": str(oin_number),
+            "oin": token_oin_number,
             "ura": str(ura_number),
             "source_id": str(source_id),
             "authorized_role": "authorized_role",  # @TODO: needs to be implemented correctly
@@ -332,7 +350,15 @@ def _process_client_credentials(
         kid = jwks_service.get_active_kid()
         private_key = jwks_service.get_private_key(kid)
         (access_token, new_refresh_token) = oauth_service.generate_tokens(
-            ura_number, target_audience or "", granted_scope, fingerprint, kid, private_key, extra_claims=extra_claims
+            ura_number,
+            target_audience or "",
+            granted_scope,
+            fingerprint,
+            kid,
+            private_key,
+            extra_claims=extra_claims,
+            oin_number=token_oin_number,
+            source_id=token_source_id,
         )
     except Exception:
         logger.exception("failed to generate tokens during client credentials grant.")
