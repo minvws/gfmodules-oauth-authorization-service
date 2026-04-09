@@ -5,12 +5,15 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.dependencies import get_ca_service, get_jwks_service, get_jwt_service, get_oauth_service
+from app.dependencies import get_ca_service, get_jwks_service, get_jwt_service, get_oauth_service, get_oin_service
+from app.models.oin import OinNumber
 from app.services.jwt import JsonException
 from app.services.oauth import OAuthInvalidClientError
 
 UZI_SERVER_PATCH = "app.routers.oauth.UziServer"
 FINGERPRINT_PATCH = "app.routers.oauth.generate_fingerprint"
+GET_CONFIG_PATCH = "app.routers.oauth.get_config"
+_OIN = OinNumber("00000001000000000001")
 
 
 @pytest.fixture()
@@ -43,6 +46,14 @@ def mock_jwt(fastapi_app: FastAPI) -> Generator[MagicMock, None, None]:
 def mock_oauth(fastapi_app: FastAPI) -> Generator[MagicMock, None, None]:
     mock = MagicMock()
     fastapi_app.dependency_overrides[get_oauth_service] = lambda: mock
+    yield mock
+    fastapi_app.dependency_overrides.clear()
+
+
+@pytest.fixture()
+def mock_oin(fastapi_app: FastAPI) -> Generator[MagicMock, None, None]:
+    mock = MagicMock()
+    fastapi_app.dependency_overrides[get_oin_service] = lambda: mock
     yield mock
     fastapi_app.dependency_overrides.clear()
 
@@ -368,3 +379,87 @@ def test_token_client_credentials_uzi_success(
     assert response.status_code == 200
     assert response.json()["access_token"] == "uzi_access"
     assert response.json()["refresh_token"] == "uzi_refresh"
+
+
+@pytest.mark.parametrize(
+    "cert,find_oin,status,key,val",
+    [
+        ((False, None), None, 401, "error_description", "Failed to extract OIN certificate"),
+        ((True, "bad"), None, 401, "error_description", "Failed to extract valid OIN number"),
+        ((True, _OIN), None, 400, "error", "invalid_grant"),
+    ],
+)
+@patch(GET_CONFIG_PATCH)
+def test_token_refresh_token_oin_errors(mock_cfg, test_client, mock_ca, mock_oin, cert, find_oin, status, key, val):
+    mock_cfg.return_value.oauth.oin_enabled = True
+    mock_ca.is_oin_certificate.return_value = cert
+    mock_oin.find_oin.return_value = find_oin
+    r = test_client.post("/oauth/token", data={"grant_type": "refresh_token", "refresh_token": "x"})
+    assert r.status_code == status and val in r.json()[key]
+
+
+@patch(GET_CONFIG_PATCH)
+def test_token_refresh_token_oin_success(mock_cfg, test_client, mock_ca, mock_oin, mock_oauth, mock_jwks):
+    mock_cfg.return_value.oauth.oin_enabled = True
+    mock_ca.is_oin_certificate.return_value = (True, _OIN)
+    mock_oin.find_oin.return_value = (MagicMock(), "scope")
+    entry = MagicMock(ura_number="1", scopes="s", audience="a", mtls_x5t_s256="fp")
+    mock_oauth.validate_refresh_token.return_value = entry
+    mock_oauth.generate_tokens.return_value = ("acc", "ref")
+    mock_jwks.get_active_kid.return_value = "kid"
+    r = test_client.post("/oauth/token", data={"grant_type": "refresh_token", "refresh_token": "x"})
+    assert r.status_code == 200 and r.json()["access_token"] == "acc"
+
+
+def test_token_refresh_token_delete_failure(test_client, mock_oauth, mock_jwks):
+    entry = MagicMock(ura_number="1", scopes="s", audience="a", mtls_x5t_s256="fp")
+    mock_oauth.validate_refresh_token.return_value = entry
+    mock_oauth.generate_tokens.return_value = ("acc", "ref")
+    mock_oauth.delete_refresh_token.side_effect = Exception("fail")
+    mock_jwks.get_active_kid.return_value = "kid"
+    r = test_client.post("/oauth/token", data={"grant_type": "refresh_token", "refresh_token": "x"})
+    assert r.status_code == 200
+
+
+@pytest.mark.parametrize(
+    "cert,pem,scope,valid_scope,find_oin,msg",
+    [
+        ((False, None), [], None, True, None, "Failed to extract OIN certificate"),
+        ((True, _OIN), [], None, True, None, "Failed to extract OIN certificate"),
+        ((True, _OIN), ["p"], None, True, None, "Scope is required"),
+        ((True, _OIN), ["p"], "s", False, None, "Scope not recognized"),
+        ((True, None), ["p"], "s", True, None, "oin_number is required"),
+        ((True, _OIN), ["p"], "s", True, None, "OIN number not recognized"),
+    ],
+)
+@patch(GET_CONFIG_PATCH)
+@patch(FINGERPRINT_PATCH)
+def test_token_client_credentials_oin_errors(
+    mock_fp, mock_cfg, test_client, mock_ca, mock_oin, mock_jwt, cert, pem, scope, valid_scope, find_oin, msg
+):
+    mock_fp.return_value = "fp"
+    mock_cfg.return_value.oauth.oin_enabled = True
+    mock_ca.is_oin_certificate.return_value = cert
+    mock_ca.get_pem_from_request.return_value = pem
+    mock_jwt.validate_scope.return_value = valid_scope
+    mock_oin.find_oin.return_value = find_oin
+    r = test_client.post(
+        "/oauth/token", data={"grant_type": "client_credentials", **({"scope": scope} if scope else {})}
+    )
+    assert r.status_code == 401 and msg in r.json()["error_description"]
+
+
+@patch(GET_CONFIG_PATCH)
+@patch(FINGERPRINT_PATCH)
+def test_token_client_credentials_oin_success(
+    mock_fp, mock_cfg, test_client, mock_ca, mock_oin, mock_jwt, mock_oauth, mock_jwks
+):
+    mock_fp.return_value = mock_jwks.get_active_kid.return_value = "kid"
+    mock_cfg.return_value.oauth.oin_enabled = True
+    mock_ca.is_oin_certificate.return_value = (True, _OIN)
+    mock_ca.get_pem_from_request.return_value = ["p"]
+    mock_jwt.validate_scope.return_value = True
+    mock_oin.find_oin.return_value = (MagicMock(), "scope")
+    mock_oauth.generate_tokens.return_value = ("acc", "ref")
+    r = test_client.post("/oauth/token", data={"grant_type": "client_credentials", "scope": "scope"})
+    assert r.status_code == 200 and r.json()["access_token"] == "acc"
