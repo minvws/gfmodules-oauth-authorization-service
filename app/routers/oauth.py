@@ -82,7 +82,7 @@ def oauth_token(
     jwt_service: Annotated[JwtService, Depends(dependencies.get_jwt_service)],
     ca_service: Annotated[CaService, Depends(dependencies.get_ca_service)],
     oin_service: Annotated[OinService, Depends(dependencies.get_oin_service)],
-    grant_type: Annotated[str, Form(...)],
+    grant_type: Annotated[str, Form()],
     target_audience: Annotated[Optional[str], Form()] = None,
     scope: Annotated[Optional[str], Form()] = None,
     refresh_token: Annotated[Optional[str], Form()] = None,
