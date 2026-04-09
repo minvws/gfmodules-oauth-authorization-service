@@ -89,8 +89,8 @@ def test_token_refresh_token_invalid(
         data={"grant_type": "refresh_token", "refresh_token": "dummy"},
     )
 
-    assert response.status_code == 400
-    assert response.json()["error"] == "invalid_grant"
+    assert response.status_code == 401
+    assert response.json()["error"] == "invalid_client"
 
 
 def test_token_refresh_token_generate_error(
@@ -386,14 +386,17 @@ def test_token_client_credentials_uzi_success(
     [
         ((False, None), None, 401, "error_description", "Failed to extract OIN certificate"),
         ((True, "bad"), None, 401, "error_description", "Failed to extract valid OIN number"),
-        ((True, _OIN), None, 400, "error", "invalid_grant"),
+        ((True, _OIN), None, 401, "error_description", "OIN is inactive"),
     ],
 )
 @patch(GET_CONFIG_PATCH)
-def test_token_refresh_token_oin_errors(mock_cfg, test_client, mock_ca, mock_oin, cert, find_oin, status, key, val):
+def test_token_refresh_token_oin_errors(
+    mock_cfg, test_client, mock_ca, mock_oin, mock_oauth, cert, find_oin, status, key, val
+):
     mock_cfg.return_value.oauth.oin_enabled = True
     mock_ca.is_oin_certificate.return_value = cert
     mock_oin.find_oin.return_value = find_oin
+    mock_oauth.validate_refresh_token.return_value = MagicMock()
     r = test_client.post("/oauth/token", data={"grant_type": "refresh_token", "refresh_token": "x"})
     assert r.status_code == status and val in r.json()[key]
 
@@ -422,7 +425,7 @@ def test_token_refresh_token_oin_no_stored_oin(mock_cfg, test_client, mock_ca, m
     entry = MagicMock(oin_number=None)
     mock_oauth.validate_refresh_token.return_value = entry
     r = test_client.post("/oauth/token", data={"grant_type": "refresh_token", "refresh_token": "x"})
-    assert r.status_code == 400 and r.json()["error"] == "invalid_grant"
+    assert r.status_code == 401 and r.json()["error"] == "invalid_client"
     assert "OIN mismatch" in r.json()["error_description"]
 
 
@@ -435,7 +438,7 @@ def test_token_refresh_token_oin_mismatch(mock_cfg, test_client, mock_ca, mock_o
     entry = MagicMock(oin_number="99990000000000000000")
     mock_oauth.validate_refresh_token.return_value = entry
     r = test_client.post("/oauth/token", data={"grant_type": "refresh_token", "refresh_token": "x"})
-    assert r.status_code == 400 and r.json()["error"] == "invalid_grant"
+    assert r.status_code == 401 and r.json()["error"] == "invalid_client"
     assert "OIN mismatch" in r.json()["error_description"]
 
 
