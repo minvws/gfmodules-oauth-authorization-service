@@ -89,15 +89,21 @@ def mock_oauth_config(tmp_path: Any, sample_ca_cert: Any) -> ConfigOAuth:
     uzi_ca_file = tmp_path / "uzi_ca.pem"
     ldn_ca_file = tmp_path / "ldn_ca.pem"
 
+    oin_ca_file = tmp_path / "oin_ca.pem"
+
     ca_pem: bytes = ca_cert.public_bytes(Encoding.PEM)
     uzi_ca_file.write_bytes(ca_pem)
     ldn_ca_file.write_bytes(ca_pem)
+    oin_ca_file.write_bytes(ca_pem)
 
     return ConfigOAuth(
+        ldn_uzi_enabled=True,
+        oin_enabled=False,
         x5c_ca_certs="/test/secrets/ca.crt",
         access_token_lifetime_seconds=30,
         ldn_ca_cert=str(ldn_ca_file),
         uzi_ca_cert=str(uzi_ca_file),
+        oin_ca_cert=str(oin_ca_file),
         allowed_scopes=["scope1", "scope2"],
         allowed_audiences=["audience1", "audience2"],
     )

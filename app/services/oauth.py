@@ -4,7 +4,7 @@ import secrets
 import time
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 import jwt
 
@@ -60,6 +60,7 @@ class OAuthService:
         fingerprint: str,
         kid: str,
         private_key: Any,
+        extra_claims: Optional[Dict[str, str]] = None,
     ) -> Tuple[str, str]:
         """
         Generate an OAuth2 access and refresh token
@@ -76,6 +77,9 @@ class OAuthService:
             "exp": now + self.config.access_token_lifetime_seconds,
             "jti": str(uuid.uuid4()),
         }
+
+        if extra_claims:
+            payload.update(extra_claims)
 
         headers = {"kid": kid, "typ": "JWT"}
         access_token = jwt.encode(payload, private_key, algorithm="RS256", headers=headers)

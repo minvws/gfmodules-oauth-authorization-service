@@ -6,6 +6,7 @@ from app.services.ca import CaService
 from app.services.jwks import JwksService
 from app.services.jwt import JwtService
 from app.services.oauth import OAuthService
+from app.services.oin import OinService
 from oauth_client.service import ClientOAuthService
 
 
@@ -35,3 +36,7 @@ def get_client_oauth_service() -> ClientOAuthService:
 
 def get_ca_service() -> CaService:
     return inject.instance(CaService)
+
+
+def get_oin_service() -> OinService:
+    return inject.instance(OinService)

@@ -74,7 +74,13 @@ class ConfigStats(BaseModel):
     module_name: str | None
 
 
+class ConfigOIN(BaseModel):
+    mock_enabled: bool = True
+
+
 class ConfigOAuth(BaseModel):
+    ldn_uzi_enabled: bool
+    oin_enabled: bool
     base_url: str = Field(default="http://localhost")
     access_token_lifetime_seconds: int = Field(default=3600, gt=0)
     refresh_token_lifetime_seconds: int = Field(default=864000, gt=0)
@@ -82,6 +88,7 @@ class ConfigOAuth(BaseModel):
     x5c_ca_certs: str | None = Field(default=None)
     ldn_ca_cert: str
     uzi_ca_cert: str
+    oin_ca_cert: str
     allowed_scopes: list[str] | None = Field(default=None)
     allowed_audiences: list[str] | None = Field(default=None)
 
@@ -108,6 +115,7 @@ class Config(BaseModel):
     oauth: ConfigOAuth
     jwks: ConfigJwks
     uvicorn: ConfigUvicorn
+    oin: ConfigOIN
 
 
 def read_ini_file(path: str) -> Any:
@@ -157,7 +165,11 @@ def get_config(path: str | None = None) -> Config:
             # convert the string to a list of floats
             ini_data["database"]["retry_backoff"] = [float(i) for i in ini_data["database"]["retry_backoff"].split(",")]
         # Convert logging.stream_paths to a list of strings
-        if "stream_paths" in ini_data["logging"] and isinstance(ini_data["logging"]["stream_paths"], str):
+        if (
+            "logging" in ini_data
+            and "stream_paths" in ini_data["logging"]
+            and isinstance(ini_data["logging"]["stream_paths"], str)
+        ):
             ini_data["logging"]["stream_paths"] = [i.strip() for i in ini_data["logging"]["stream_paths"].split(",")]
 
         _CONFIG = Config.model_validate(ini_data)
