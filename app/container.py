@@ -38,7 +38,7 @@ def container_config(binder: inject.Binder) -> None:
     ca_service = CaService(config.oauth)
     binder.bind(CaService, ca_service)
 
-    oin_service = OinService(config.oin)
+    oin_service = OinService(config.oin, ca_service, oin_enabled=config.oauth.oin_enabled)
     binder.bind(OinService, oin_service)
 
 

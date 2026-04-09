@@ -9,14 +9,13 @@ from uzireader.uziserver import UziServer
 from app import dependencies
 from app.config import get_config
 from app.logging.filters import LoggingStreams
-from app.models.oin import OinNumber
 from app.models.ura import UraNumber
 from app.mtls import generate_fingerprint
 from app.services.ca import CaService
 from app.services.jwks import JwksService
 from app.services.jwt import JsonException, JwtService
 from app.services.oauth import OAuthInvalidClientError, OAuthService
-from app.services.oin import OinService
+from app.services.oin import OinService, OinValidationError
 
 logger = logging.getLogger(__name__)
 router = APIRouter(
@@ -101,7 +100,6 @@ def oauth_token(
             oauth_service,
             jwks_service,
             oin_service,
-            ca_service,
         )
     elif grant_type == "client_credentials":
         return _process_client_credentials(
@@ -131,7 +129,6 @@ def _process_refresh_token(
     oauth_service: OAuthService,
     jwks_service: JwksService,
     oin_service: OinService,
-    ca_service: CaService,
 ) -> JSONResponse:
     """
     Processes the refresh token grant type.
@@ -144,37 +141,11 @@ def _process_refresh_token(
         logger.error("invalid or expired refresh token.")
         return invalid_client("The refresh token is invalid or expired.")
 
-    extra_claims: dict[str, str] | None = None
-    config = get_config()
-
-    if config.oauth.oin_enabled:
-        (is_oin_cert, oin_number) = ca_service.is_oin_certificate(request)
-        if not is_oin_cert:
-            logger.error("failed to extract OIN certificate from request.")
-            return invalid_client("Failed to extract OIN certificate from request.")
-        if not isinstance(oin_number, OinNumber):
-            logger.error("invalid OIN number extracted from certificate: %r", oin_number)
-            return invalid_client("Failed to extract valid OIN number from certificate.")
-
-        # Validate OIN is still active
-        ura_scope = oin_service.find_oin(oin_number)
-        if ura_scope is None:
-            logger.error("OIN %r is inactive.", oin_number)
-            return invalid_client("The OIN is inactive.")
-        if refresh_token_entry.oin_number != str(oin_number):
-            logger.error(
-                "OIN mismatch during refresh: cert %r, stored %r",
-                oin_number,
-                refresh_token_entry.oin_number,
-            )
-            return invalid_client("OIN mismatch.")
-        extra_claims = {
-            "oin": refresh_token_entry.oin_number or "",
-            "ura": refresh_token_entry.ura_number,
-            "source_id": refresh_token_entry.source_id or "",
-            "authorized_role": "authorized_role",  # @TODO: needs to be implemented correctly
-        }
-        logger.debug("adding OIN claims to refresh token: %r", extra_claims)
+    try:
+        extra_claims = oin_service.validate_refresh_oin(request, refresh_token_entry)
+    except OinValidationError as e:
+        logger.error("OIN validation failed during refresh: %s", e)
+        return invalid_client(str(e))
 
     logger.debug(
         "refreshing access token with scopes: %r",
