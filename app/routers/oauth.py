@@ -15,7 +15,7 @@ from app.services.ca import CaService
 from app.services.jwks import JwksService
 from app.services.jwt import JsonException, JwtService
 from app.services.oauth import OAuthInvalidClientError, OAuthService
-from app.services.oin import OinService
+from app.services.oin import OinService, OinValidationError
 
 logger = logging.getLogger(__name__)
 router = APIRouter(
@@ -99,6 +99,7 @@ def oauth_token(
             refresh_token or "",
             oauth_service,
             jwks_service,
+            oin_service,
         )
     elif grant_type == "client_credentials":
         return _process_client_credentials(
@@ -127,6 +128,7 @@ def _process_refresh_token(
     token: str,
     oauth_service: OAuthService,
     jwks_service: JwksService,
+    oin_service: OinService,
 ) -> JSONResponse:
     """
     Processes the refresh token grant type.
@@ -137,10 +139,13 @@ def _process_refresh_token(
         refresh_token_entry = oauth_service.validate_refresh_token(token_hash)
     except OAuthInvalidClientError:
         logger.error("invalid or expired refresh token.")
-        return JSONResponse(
-            status_code=400,
-            content={"error": "invalid_grant", "error_description": "The refresh token is invalid or expired."},
-        )
+        return invalid_client("The refresh token is invalid or expired.")
+
+    try:
+        extra_claims = oin_service.validate_refresh_oin(request, refresh_token_entry)
+    except OinValidationError as e:
+        logger.error("OIN validation failed during refresh: %s", e)
+        return invalid_client(str(e))
 
     logger.debug(
         "refreshing access token with scopes: %r",
@@ -157,6 +162,9 @@ def _process_refresh_token(
             refresh_token_entry.mtls_x5t_s256,
             kid,
             private_key,
+            extra_claims=extra_claims,
+            oin_number=refresh_token_entry.oin_number,
+            source_id=refresh_token_entry.source_id,
         )
     except Exception:
         logger.exception("failed to generate tokens during refresh token grant.")
@@ -214,6 +222,8 @@ def _process_client_credentials(
     """
     config = get_config()
     extra_claims: dict[str, str] | None = None
+    token_oin_number: str | None = None
+    token_source_id: str | None = None
 
     if config.oauth.oin_enabled:
         (is_oin_cert, oin_number) = ca_service.is_oin_certificate(request)
@@ -248,8 +258,10 @@ def _process_client_credentials(
         ura_number = res[0]
         granted_scope = res[1]
 
+        token_oin_number = str(oin_number)
+        token_source_id = str(source_id) if source_id else None
         extra_claims = {
-            "oin": str(oin_number),
+            "oin": token_oin_number,
             "ura": str(ura_number),
             "source_id": str(source_id),
             "authorized_role": "authorized_role",  # @TODO: needs to be implemented correctly
@@ -309,7 +321,15 @@ def _process_client_credentials(
         kid = jwks_service.get_active_kid()
         private_key = jwks_service.get_private_key(kid)
         (access_token, new_refresh_token) = oauth_service.generate_tokens(
-            ura_number, target_audience or "", granted_scope, fingerprint, kid, private_key, extra_claims=extra_claims
+            ura_number,
+            target_audience or "",
+            granted_scope,
+            fingerprint,
+            kid,
+            private_key,
+            extra_claims=extra_claims,
+            oin_number=token_oin_number,
+            source_id=token_source_id,
         )
     except Exception:
         logger.exception("failed to generate tokens during client credentials grant.")

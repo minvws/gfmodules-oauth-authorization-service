@@ -24,6 +24,8 @@ class OAuthRefreshTokenEntity(Base):
     audience: Mapped[str] = mapped_column(String, nullable=False)
     # Scopes associated with the refresh token
     scopes: Mapped[str] = mapped_column(String, nullable=False, default="", server_default=text("''"))
+    oin_number: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    source_id: Mapped[Optional[str]] = mapped_column(String, nullable=True)
     # Expiration time of the refresh token
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     # Revocation status of the refresh token (True means the token is revoked and cannot be used for further access)
