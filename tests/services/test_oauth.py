@@ -235,7 +235,7 @@ class TestGenerateTokens:
             ),
         )
         added_entity = mock_repo.add_one.call_args[0][0]
-        assert added_entity.oin_number == "00000001000000000001"
+        assert added_entity.extra_claims["oin_number"] == "00000001000000000001"
 
     def test_generate_tokens_stores_source_id(self, oauth_service, mock_session_and_repo, private_key):
         _, mock_repo = mock_session_and_repo
@@ -254,7 +254,7 @@ class TestGenerateTokens:
             ),
         )
         added_entity = mock_repo.add_one.call_args[0][0]
-        assert added_entity.source_id == "src-42"
+        assert added_entity.extra_claims["source_id"] == "src-42"
 
     def test_generate_tokens_oin_defaults_to_none(self, oauth_service, mock_session_and_repo, private_key):
         _, mock_repo = mock_session_and_repo
@@ -267,8 +267,7 @@ class TestGenerateTokens:
             private_key=private_key,
         )
         added_entity = mock_repo.add_one.call_args[0][0]
-        assert added_entity.oin_number is None
-        assert added_entity.source_id == ""
+        assert added_entity.extra_claims is None
 
     def test_generate_tokens_unique_jti(self, oauth_service, mock_session_and_repo, private_key):
         mock_session, mock_repo = mock_session_and_repo

@@ -76,17 +76,19 @@ class OinService:
             logger.error("OIN %r is inactive.", oin_number)
             raise OinValidationError("The OIN is inactive.")
 
-        if refresh_token_entry.oin_number != str(oin_number):
+        stored_claims = refresh_token_entry.extra_claims or {}
+        if stored_claims.get("oin_number") != str(oin_number):
             logger.error(
                 "OIN mismatch during refresh: cert %r, stored %r",
                 oin_number,
-                refresh_token_entry.oin_number,
+                stored_claims.get("oin_number"),
             )
             raise OinValidationError("OIN mismatch.")
 
         return ExtraClaims(
             oin_number=oin_number,
             ura_number=UraNumber(refresh_token_entry.ura_number),
-            source_id=refresh_token_entry.source_id or "",
-            authorized_role="authorized_role",  # @TODO: needs to be implemented correctly
+            source_id=stored_claims.get("source_id") or "",
+            authorized_role=stored_claims.get("authorized_role")
+            or "authorized_role",  # @TODO: needs to be implemented correctly
         )

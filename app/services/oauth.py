@@ -64,8 +64,7 @@ class OAuthService:
             scopes=scopes,
             expires_at=datetime.fromtimestamp(now + self.config.refresh_token_lifetime_seconds, tz=timezone.utc),
             mtls_x5t_s256=fingerprint,
-            oin_number=str(extra_claims.oin_number) if extra_claims else None,
-            source_id=extra_claims.source_id if extra_claims else "",
+            extra_claims=extra_claims.model_dump() if extra_claims else None,
         )
 
         with self.database.get_db_session() as session:

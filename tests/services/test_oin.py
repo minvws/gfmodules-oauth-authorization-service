@@ -66,9 +66,8 @@ def test_unknown_oin_returns_none(service: OinService) -> None:
 class TestValidateRefreshOin:
     def _entry(self, oin_number: str | None = str(_OIN), source_id: str | None = None) -> MagicMock:
         entry = MagicMock(spec=OAuthRefreshTokenEntity)
-        entry.oin_number = oin_number
+        entry.extra_claims = {"oin_number": oin_number, "source_id": source_id} if oin_number is not None else {}
         entry.ura_number = "00000001"
-        entry.source_id = source_id
         return entry
 
     def test_returns_none_when_disabled(self, service: OinService) -> None:
