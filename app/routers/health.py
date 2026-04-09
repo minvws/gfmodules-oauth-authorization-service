@@ -2,6 +2,7 @@ import logging
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
+from typing_extensions import Annotated
 
 from app import dependencies
 from app.db.db import Database
@@ -15,7 +16,7 @@ def ok_or_error(value: bool) -> str:
 
 
 @router.get("/health")
-def health(db: Database = Depends(dependencies.get_database)) -> JSONResponse:
+def health(db: Annotated[Database, Depends(dependencies.get_database)]) -> JSONResponse:
     logger.info("Checking database health")
 
     components = {

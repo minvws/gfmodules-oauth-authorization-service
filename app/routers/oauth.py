@@ -1,6 +1,6 @@
 import hashlib
 import logging
-from typing import Optional
+from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, Form, Request
 from starlette.responses import JSONResponse
@@ -61,7 +61,7 @@ def invalid_client(msg: str = "invalid_client") -> JSONResponse:
     response_model=None,
 )
 def oauth_jwks(
-    jwks_service: JwksService = Depends(dependencies.get_jwks_service),
+    jwks_service: Annotated[JwksService, Depends(dependencies.get_jwks_service)],
 ) -> JSONResponse:
     """
     OAuth2 JSON Web Key Set endpoint.
@@ -77,18 +77,18 @@ def oauth_jwks(
 )
 def oauth_token(
     request: Request,
-    grant_type: str = Form(...),
-    target_audience: Optional[str] = Form(None),
-    scope: Optional[str] = Form(None),
-    refresh_token: Optional[str] = Form(None),
-    client_assertion_type: Optional[str] = Form(None),
-    client_assertion: Optional[str] = Form(None),
-    source_id: Optional[str] = Form(None),
-    oauth_service: OAuthService = Depends(dependencies.get_oauth_service),
-    jwks_service: JwksService = Depends(dependencies.get_jwks_service),
-    jwt_service: JwtService = Depends(dependencies.get_jwt_service),
-    ca_service: CaService = Depends(dependencies.get_ca_service),
-    oin_service: OinService = Depends(dependencies.get_oin_service),
+    oauth_service: Annotated[OAuthService, Depends(dependencies.get_oauth_service)],
+    jwks_service: Annotated[JwksService, Depends(dependencies.get_jwks_service)],
+    jwt_service: Annotated[JwtService, Depends(dependencies.get_jwt_service)],
+    ca_service: Annotated[CaService, Depends(dependencies.get_ca_service)],
+    oin_service: Annotated[OinService, Depends(dependencies.get_oin_service)],
+    grant_type: Annotated[str, Form()],
+    target_audience: Annotated[Optional[str], Form()] = None,
+    scope: Annotated[Optional[str], Form()] = None,
+    refresh_token: Annotated[Optional[str], Form()] = None,
+    client_assertion_type: Annotated[Optional[str], Form()] = None,
+    client_assertion: Annotated[Optional[str], Form()] = None,
+    source_id: Annotated[Optional[str], Form()] = None,
 ) -> JSONResponse:
     """
     OAuth2 token endpoint. Validates OAuth client and generates access and refresh tokens.

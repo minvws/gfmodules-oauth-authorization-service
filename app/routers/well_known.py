@@ -2,6 +2,7 @@ import logging
 
 from fastapi import APIRouter, Depends
 from starlette.responses import JSONResponse
+from typing_extensions import Annotated
 
 from app import dependencies
 from app.services.oauth import OAuthService
@@ -18,7 +19,7 @@ router = APIRouter(
     response_model=None,
 )
 def oauth_well_known(
-    oauth_service: OAuthService = Depends(dependencies.get_oauth_service),
+    oauth_service: Annotated[OAuthService, Depends(dependencies.get_oauth_service)],
 ) -> JSONResponse:
     """
     OAuth2 Authorization Server Metadata endpoint.
