@@ -10,7 +10,7 @@ packages = [{ include = "app" }]
 
 [tool.poetry.dependencies]
 python = "^3.11"
-uvicorn = "0.42.0"
+uvicorn = "0.44.0"
 fastapi = "^0.135"
 mypy = "^1.20.0"
 pydantic-settings = "^2.13.1"
@@ -29,17 +29,17 @@ statsd = "^4.0.1"
 puzi = { git = "https://github.com/minvws/puzi-python" }
 pyjwt = "^2.12.1"
 jwcrypto = "^1.5.6"
-python-multipart = "^0.0.22"
+python-multipart = "^0.0.26"
 cryptography = "^46.0.7"
 pyopenssl = "^26.0.0"
 pyhanko-certvalidator = "^0.30.2"
 
 [tool.poetry.group.dev.dependencies]
-pytest = "^9.0.2"
+pytest = "^9.0.3"
 pytest-cov = "^7.1.0"
 pytest-mock = "^3.15.0"
 httpx = "^0.28.1"
-ruff = "0.15.9"
+ruff = "0.15.10"
 codespell = "^2.4.2"
 pip-audit = "^2.10.0"
 
