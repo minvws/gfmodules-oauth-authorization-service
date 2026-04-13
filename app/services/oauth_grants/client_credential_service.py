@@ -101,12 +101,10 @@ class ClientCredentialsGrantService:
             logger.error("oin_number is required for OIN certificates.")
             raise OAuthInvalidClientError("oin_number is required for OIN certificates.")
 
-        res = self.oin_service.find_oin(oin_number)
-        if res is None:
+        ura = self.oin_service.find_oin(oin_number, source_id)
+        if ura is None:
             logger.error("failed to find OIN number: %r", oin_number)
-            raise OAuthInvalidClientError("OIN number not recognized")
-
-        ura_number, granted_scope = res[0], res[1]
+            raise OAuthInvalidClientError("OIN number or Source-ID not recognized")
 
         extra_claims = ExtraClaims(
             oin_number=oin_number,
@@ -115,9 +113,9 @@ class ClientCredentialsGrantService:
         )
 
         return CertCredentials(
-            ura_number=ura_number,
+            ura_number=ura,
             fingerprint=fingerprint,
-            granted_scope=granted_scope,
+            granted_scope=scope,
             extra_claims=extra_claims,
         )
 

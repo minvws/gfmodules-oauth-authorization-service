@@ -70,11 +70,12 @@ class OinService:
             logger.error("invalid OIN number extracted from certificate: %r", oin_number)
             raise OinValidationError("Failed to extract valid OIN number from certificate.")
 
-        if self.find_oin(oin_number) is None:
+        stored_claims = refresh_token_entry.extra_claims
+        source_id_stored = stored_claims.get("source_id")
+        if self.find_oin(oin_number, source_id_stored) is None:
             logger.error("OIN %r is inactive.", str(oin_number))
             raise OinValidationError("The OIN is inactive.")
 
-        stored_claims = refresh_token_entry.extra_claims
         oin_stored = stored_claims.get("oin_number")
         if oin_stored is None:
             logger.error("OIN not found in stored claims.")

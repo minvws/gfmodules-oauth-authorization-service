@@ -64,45 +64,63 @@ def test_unknown_oin_returns_none(service: OinService) -> None:
     assert result is None
 
 
-class TestValidateRefreshOin:
-    def _entry(self, oin_number: str | None = str(_OIN), source_id: str | None = None) -> MagicMock:
-        entry = MagicMock(spec=OAuthRefreshTokenEntity)
-        entry.extra_claims = {"oin_number": oin_number, "source_id": source_id} if oin_number is not None else {}
-        entry.ura_number = "00000001"
-        return entry
+def test_all_mock_entries_are_resolvable(service: OinService) -> None:
+    for oin_value in _MOCK_OIN_MAP:
+        oin = OinNumber(oin_value)
+        result = service.find_oin(oin)
+        assert result is not None, f"OIN {oin_value} should resolve but returned None"
 
-    def test_no_raise_when_disabled(self, service: OinService) -> None:
-        service.validate_refresh_oin(MagicMock(), self._entry())
 
-    def test_raises_when_no_oin_cert(self, service_oin_enabled: OinService, mock_ca: MagicMock) -> None:
-        mock_ca.is_oin_certificate.return_value = (False, None)
-        with pytest.raises(OinValidationError, match="Failed to extract OIN certificate"):
-            service_oin_enabled.validate_refresh_oin(MagicMock(), self._entry())
+def test_all_mock_entries_return_valid_ura(service: OinService) -> None:
+    for oin_value, entries in _MOCK_OIN_MAP.items():
+        expected_ura, _ = entries[0]
+        oin = OinNumber(oin_value)
+        result = service.find_oin(oin)
+        assert result == expected_ura
 
-    def test_raises_when_bad_oin_number(self, service_oin_enabled: OinService, mock_ca: MagicMock) -> None:
-        mock_ca.is_oin_certificate.return_value = (True, "not-an-oin-object")
-        with pytest.raises(OinValidationError, match="Failed to extract valid OIN number"):
-            service_oin_enabled.validate_refresh_oin(MagicMock(), self._entry())
 
-    def test_raises_when_oin_inactive(self, service_oin_enabled: OinService, mock_ca: MagicMock) -> None:
-        mock_ca.is_oin_certificate.return_value = (True, _OIN)
-        service_oin_enabled.find_oin = MagicMock(return_value=None)  # type: ignore[method-assign]
-        with pytest.raises(OinValidationError, match="OIN is inactive"):
-            service_oin_enabled.validate_refresh_oin(MagicMock(), self._entry())
+def _entry(oin_number: str | None = str(_OIN), source_id: str | None = None) -> MagicMock:
+    entry = MagicMock(spec=OAuthRefreshTokenEntity)
+    entry.extra_claims = {"oin_number": oin_number, "source_id": source_id} if oin_number is not None else {}
+    entry.ura_number = "00000001"
+    return entry
 
-    def test_raises_when_no_stored_oin(self, service_oin_enabled: OinService, mock_ca: MagicMock) -> None:
-        mock_ca.is_oin_certificate.return_value = (True, _OIN)
-        service_oin_enabled.find_oin = MagicMock(return_value=UraNumber("00000001"))  # type: ignore[method-assign]
-        with pytest.raises(OinValidationError, match="OIN mismatch"):
-            service_oin_enabled.validate_refresh_oin(MagicMock(), self._entry(oin_number=None))
 
-    def test_raises_on_mismatch(self, service_oin_enabled: OinService, mock_ca: MagicMock) -> None:
-        mock_ca.is_oin_certificate.return_value = (True, _OIN)
-        service_oin_enabled.find_oin = MagicMock(return_value=UraNumber("00000001"))  # type: ignore[method-assign]
-        with pytest.raises(OinValidationError, match="OIN mismatch"):
-            service_oin_enabled.validate_refresh_oin(MagicMock(), self._entry(oin_number="99990000000000000000"))
+def test_no_raise_when_disabled(service: OinService) -> None:
+    service.validate_refresh_oin(MagicMock(), _entry())
 
-    def test_no_raise_on_success(self, service_oin_enabled: OinService, mock_ca: MagicMock) -> None:
-        mock_ca.is_oin_certificate.return_value = (True, _OIN)
-        service_oin_enabled.find_oin = MagicMock(return_value=UraNumber("00000001"))  # type: ignore[method-assign]
-        service_oin_enabled.validate_refresh_oin(MagicMock(), self._entry(source_id="src-1"))
+
+def test_raises_when_no_oin_cert(service_oin_enabled: OinService, mock_ca: MagicMock) -> None:
+    mock_ca.is_oin_certificate.return_value = (False, None)
+    with pytest.raises(OinValidationError, match="Failed to extract OIN certificate"):
+        service_oin_enabled.validate_refresh_oin(MagicMock(), _entry())
+
+
+def test_raises_when_bad_oin_number(service_oin_enabled: OinService, mock_ca: MagicMock) -> None:
+    mock_ca.is_oin_certificate.return_value = (True, "not-an-oin-object")
+    with pytest.raises(OinValidationError, match="Failed to extract valid OIN number"):
+        service_oin_enabled.validate_refresh_oin(MagicMock(), _entry())
+
+
+def test_raises_when_oin_inactive(service_oin_enabled: OinService, mock_ca: MagicMock) -> None:
+    mock_ca.is_oin_certificate.return_value = (True, _OIN)
+    service_oin_enabled.find_oin = MagicMock(return_value=None)  # type: ignore[method-assign]
+    with pytest.raises(OinValidationError, match="OIN is inactive"):
+        service_oin_enabled.validate_refresh_oin(MagicMock(), _entry())
+
+
+def test_raises_when_no_stored_oin(service_oin_enabled: OinService, mock_ca: MagicMock) -> None:
+    mock_ca.is_oin_certificate.return_value = (True, _OIN)
+    with pytest.raises(OinValidationError, match="OIN not found in stored claims."):
+        service_oin_enabled.validate_refresh_oin(MagicMock(), _entry(oin_number=None))
+
+
+def test_raises_on_mismatch(service_oin_enabled: OinService, mock_ca: MagicMock) -> None:
+    mock_ca.is_oin_certificate.return_value = (True, _OIN)
+    with pytest.raises(OinValidationError, match="OIN mismatch"):
+        service_oin_enabled.validate_refresh_oin(MagicMock(), _entry(oin_number="99990000000000000000"))
+
+
+def test_no_raise_on_success(service_oin_enabled: OinService, mock_ca: MagicMock) -> None:
+    mock_ca.is_oin_certificate.return_value = (True, _OIN)
+    service_oin_enabled.validate_refresh_oin(MagicMock(), _entry())

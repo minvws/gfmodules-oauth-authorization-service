@@ -476,7 +476,7 @@ def test_token_client_credentials_oin_success(
     mock_ca.is_oin_certificate.return_value = (True, _OIN)
     mock_ca.get_pem_from_request.return_value = ["p"]
     mock_jwt.validate_scope.return_value = True
-    mock_oin.find_oin.return_value = (UraNumber("12345678"), "scope")
+    mock_oin.find_oin.return_value = UraNumber("12345678")
     mock_oauth.generate_tokens.return_value = ("acc", "ref")
     r = test_client.post("/oauth/token", data={"grant_type": "client_credentials", "scope": "scope"})
     assert r.status_code == 200 and r.json()["access_token"] == "acc"
