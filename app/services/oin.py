@@ -71,7 +71,7 @@ class OinService:
             raise OinValidationError("Failed to extract valid OIN number from certificate.")
 
         if self.find_oin(oin_number) is None:
-            logger.error("OIN %r is inactive.", oin_number)
+            logger.error("OIN %r is inactive.", str(oin_number))
             raise OinValidationError("The OIN is inactive.")
 
         stored_claims = refresh_token_entry.extra_claims
@@ -82,7 +82,7 @@ class OinService:
         if oin_stored != str(oin_number):
             logger.error(
                 "OIN mismatch during refresh: cert %r, stored %r",
-                oin_number,
+                str(oin_number),
                 oin_stored,
             )
             raise OinValidationError("OIN mismatch.")
