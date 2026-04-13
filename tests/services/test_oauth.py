@@ -229,7 +229,6 @@ class TestGenerateTokens:
             private_key=private_key,
             extra_claims=ExtraClaims(
                 oin_number=OinNumber("00000001000000000001"),
-                ura_number=UraNumber("12345678"),
                 source_id="src-id",
                 authorized_role="test-role",
             ),
@@ -248,7 +247,6 @@ class TestGenerateTokens:
             private_key=private_key,
             extra_claims=ExtraClaims(
                 oin_number=OinNumber("00000001000000000001"),
-                ura_number=UraNumber("12345678"),
                 source_id="src-42",
                 authorized_role="test-role",
             ),
@@ -267,7 +265,7 @@ class TestGenerateTokens:
             private_key=private_key,
         )
         added_entity = mock_repo.add_one.call_args[0][0]
-        assert added_entity.extra_claims is None
+        assert added_entity.extra_claims == {}
 
     def test_generate_tokens_unique_jti(self, oauth_service, mock_session_and_repo, private_key):
         mock_session, mock_repo = mock_session_and_repo

@@ -9,7 +9,7 @@ from app.dependencies import (
     get_oauth_service,
     get_oin_service,
 )
-from app.models.token_grants import TokenResult
+from app.models.token_grants import ExtraClaims, TokenResult
 from app.models.ura import UraNumber
 from app.oauth_exceptions import OAuthInvalidClientError, OinValidationError
 from app.services.jwks import JwksService
@@ -45,7 +45,7 @@ class RefreshTokenGrantService:
             raise OAuthInvalidClientError("The refresh token is invalid or expired.")
 
         try:
-            extra_claims = self.oin_service.validate_refresh_oin(request, refresh_token_entry)
+            self.oin_service.validate_refresh_oin(request, refresh_token_entry)
         except OinValidationError as e:
             logger.error("OIN validation failed during refresh: %s", e)
             raise OAuthInvalidClientError(str(e))
@@ -61,7 +61,7 @@ class RefreshTokenGrantService:
             refresh_token_entry.mtls_x5t_s256,
             kid,
             private_key,
-            extra_claims=extra_claims,
+            extra_claims=ExtraClaims(**refresh_token_entry.extra_claims),
         )
 
         # Delete old refresh token only after new tokens are successfully generated

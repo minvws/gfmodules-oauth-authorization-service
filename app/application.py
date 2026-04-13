@@ -64,7 +64,7 @@ def setup_logging() -> None:
     if loglevel not in logging.getLevelNamesMapping():
         raise ValueError(f"Invalid loglevel {loglevel}")
 
-    if "dev" in config.app.environment.lower():
+    if any(env in config.app.environment.lower() for env in ["dev", "test"]):
         logging.basicConfig(
             level=logging.getLevelNamesMapping()[loglevel],
             datefmt="%m/%d/%Y %I:%M:%S %p",

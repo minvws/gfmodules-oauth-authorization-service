@@ -1,3 +1,4 @@
+from unittest import result
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -70,9 +71,8 @@ class TestValidateRefreshOin:
         entry.ura_number = "00000001"
         return entry
 
-    def test_returns_none_when_disabled(self, service: OinService) -> None:
-        result = service.validate_refresh_oin(MagicMock(), self._entry())
-        assert result is None
+    def test_no_raise_when_disabled(self, service: OinService) -> None:
+        service.validate_refresh_oin(MagicMock(), self._entry())
 
     def test_raises_when_no_oin_cert(self, service_oin_enabled: OinService, mock_ca: MagicMock) -> None:
         mock_ca.is_oin_certificate.return_value = (False, None)
@@ -102,11 +102,7 @@ class TestValidateRefreshOin:
         with pytest.raises(OinValidationError, match="OIN mismatch"):
             service_oin_enabled.validate_refresh_oin(MagicMock(), self._entry(oin_number="99990000000000000000"))
 
-    def test_returns_claims_on_success(self, service_oin_enabled: OinService, mock_ca: MagicMock) -> None:
+    def test_no_raise_on_success(self, service_oin_enabled: OinService, mock_ca: MagicMock) -> None:
         mock_ca.is_oin_certificate.return_value = (True, _OIN)
         service_oin_enabled.find_oin = MagicMock(return_value=UraNumber("00000001"))  # type: ignore[method-assign]
-        result = service_oin_enabled.validate_refresh_oin(MagicMock(), self._entry(source_id="src-1"))
-        assert result is not None
-        assert result.oin_number == _OIN
-        assert result.ura_number == UraNumber("00000001")
-        assert result.source_id == "src-1"
+        service_oin_enabled.validate_refresh_oin(MagicMock(), self._entry(source_id="src-1"))

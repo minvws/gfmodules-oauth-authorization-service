@@ -110,8 +110,7 @@ class ClientCredentialsGrantService:
 
         extra_claims = ExtraClaims(
             oin_number=oin_number,
-            ura_number=ura_number,
-            source_id=source_id or "",
+            source_id=source_id or None,
             authorized_role="authorized_role",  # @TODO: needs to be implemented correctly
         )
 

@@ -137,6 +137,7 @@ def test_token_refresh_token_success(
     refresh_entry.scopes = "test_scope"
     refresh_entry.audience = "test_audience"
     refresh_entry.mtls_x5t_s256 = "fingerprint"
+    refresh_entry.extra_claims = {"source_id": "source", "authorized_role": "role"}
     mock_oauth.validate_refresh_token.return_value = refresh_entry
     mock_oauth.generate_tokens.return_value = ("new_access", "new_refresh")
 
@@ -410,10 +411,13 @@ def test_token_refresh_token_oin_error(test_client, mock_oin, mock_oauth):
 
 
 def test_token_refresh_token_oin_success(test_client, mock_oin, mock_oauth, mock_jwks):
-    claims = {"oin": str(_OIN), "ura": "1", "source_id": "", "authorized_role": "authorized_role"}
-    mock_oin.validate_refresh_oin.return_value = claims
+    mock_oin.validate_refresh_oin.return_value = _OIN
     entry = MagicMock(
-        ura_number="1", scopes="s", audience="a", mtls_x5t_s256="fp", oin_number=str(_OIN), source_id=None
+        ura_number="1",
+        scopes="s",
+        audience="a",
+        mtls_x5t_s256="fp",
+        extra_claims={"source_id": "source", "authorized_role": "role"},
     )
     mock_oauth.validate_refresh_token.return_value = entry
     mock_oauth.generate_tokens.return_value = ("acc", "ref")
@@ -423,7 +427,13 @@ def test_token_refresh_token_oin_success(test_client, mock_oin, mock_oauth, mock
 
 
 def test_token_refresh_token_delete_failure(test_client, mock_oauth, mock_jwks):
-    entry = MagicMock(ura_number="1", scopes="s", audience="a", mtls_x5t_s256="fp")
+    entry = MagicMock(
+        ura_number="1",
+        scopes="s",
+        audience="a",
+        mtls_x5t_s256="fp",
+        extra_claims={"source_id": "source", "authorized_role": "role"},
+    )
     mock_oauth.validate_refresh_token.return_value = entry
     mock_oauth.generate_tokens.return_value = ("acc", "ref")
     mock_oauth.delete_refresh_token.side_effect = Exception("fail")

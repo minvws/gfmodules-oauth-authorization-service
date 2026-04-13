@@ -24,7 +24,9 @@ class OAuthRefreshTokenEntity(Base):
     audience: Mapped[str] = mapped_column(String, nullable=False)
     # Scopes associated with the refresh token
     scopes: Mapped[str] = mapped_column(String, nullable=False, default="", server_default=text("''"))
-    extra_claims: Mapped[Dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    extra_claims: Mapped[Dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
     # Expiration time of the refresh token
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     # Revocation status of the refresh token (True means the token is revoked and cannot be used for further access)

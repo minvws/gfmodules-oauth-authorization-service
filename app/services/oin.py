@@ -6,7 +6,6 @@ from fastapi import Request
 from app.config import ConfigOIN
 from app.db.models.oauth_refresh_token import OAuthRefreshTokenEntity
 from app.models.oin import OinNumber
-from app.models.token_grants import ExtraClaims
 from app.models.ura import UraNumber
 from app.oauth_exceptions import OinValidationError
 from app.services.ca import CaService
@@ -55,14 +54,13 @@ class OinService:
         self,
         request: Request,
         refresh_token_entry: OAuthRefreshTokenEntity,
-    ) -> ExtraClaims | None:
+    ) -> None:
         """
         Validates OIN for a refresh token request.
-        Returns ExtraClaims class if OIN is enabled and valid, None if OIN is disabled.
         Raises OinValidationError on any validation failure.
         """
         if not self.oin_enabled:
-            return None
+            return  # OIN validation is disabled, skip checks
 
         (is_oin_cert, oin_number) = self.ca_service.is_oin_certificate(request)
         if not is_oin_cert:
@@ -76,19 +74,15 @@ class OinService:
             logger.error("OIN %r is inactive.", oin_number)
             raise OinValidationError("The OIN is inactive.")
 
-        stored_claims = refresh_token_entry.extra_claims or {}
-        if stored_claims.get("oin_number") != str(oin_number):
+        stored_claims = refresh_token_entry.extra_claims
+        oin_stored = stored_claims.get("oin_number")
+        if oin_stored is None:
+            logger.error("OIN not found in stored claims.")
+            raise OinValidationError("OIN not found in stored claims.")
+        if oin_stored != str(oin_number):
             logger.error(
                 "OIN mismatch during refresh: cert %r, stored %r",
                 oin_number,
-                stored_claims.get("oin_number"),
+                oin_stored,
             )
             raise OinValidationError("OIN mismatch.")
-
-        return ExtraClaims(
-            oin_number=oin_number,
-            ura_number=UraNumber(refresh_token_entry.ura_number),
-            source_id=stored_claims.get("source_id") or "",
-            authorized_role=stored_claims.get("authorized_role")
-            or "authorized_role",  # @TODO: needs to be implemented correctly
-        )

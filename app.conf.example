@@ -69,6 +69,9 @@ ssl_base_dir = secrets/ssl
 ssl_cert_file = server.cert
 ssl_key_file = server.key
 
+[oin]
+mock_enabled = True
+
 [oauth]
 # Base URL of the OAuth server
 base_url = http://localhost:8532
@@ -90,6 +93,12 @@ uzi_ca_cert = secrets/uzi-server-ca.crt
 allowed_scopes = epd:read epd:write
 # Allowed audiences for client applications, space separated
 allowed_audiences = service.nvi service.other
+# boolean ldn and uzi enabled
+ldn_uzi_enabled = True
+# boolean oin enabled
+oin_enabled = True
+# oin CA cert
+oin_ca_cert = secrets/oin-server-ca.crt
 
 [jwks]
 # Directory where the JWKS certs are stored
