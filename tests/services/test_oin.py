@@ -31,30 +31,16 @@ def service_oin_enabled(config: ConfigOIN, mock_ca: MagicMock) -> OinService:
     return OinService(config=config, ca_service=mock_ca, oin_enabled=True)
 
 
-def test_known_oin_returns_ura_and_scope(service: OinService) -> None:
+def test_known_oin_returns_ura(service: OinService) -> None:
     oin = OinNumber("00000001000000000001")
     result = service.find_oin(oin)
-    assert result is not None
-    ura, scope = result
-    assert isinstance(ura, UraNumber)
-    assert isinstance(scope, str)
-    assert len(scope) > 0
+    assert isinstance(result, UraNumber)
 
 
 def test_known_oin_returns_correct_ura(service: OinService) -> None:
     oin = OinNumber("00000001000000000001")
     result = service.find_oin(oin)
-    assert result is not None
-    ura, _ = result
-    assert ura == UraNumber("00000001")
-
-
-def test_known_oin_returns_correct_scope(service: OinService) -> None:
-    oin = OinNumber("00000001000000000001")
-    result = service.find_oin(oin)
-    assert result is not None
-    _, scope = result
-    assert scope == "system"
+    assert result == UraNumber("00000001")
 
 
 def test_unknown_oin_returns_none(service: OinService) -> None:
@@ -71,21 +57,11 @@ def test_all_mock_entries_are_resolvable(service: OinService) -> None:
 
 
 def test_all_mock_entries_return_valid_ura(service: OinService) -> None:
-    for oin_value, (expected_ura, _) in _MOCK_OIN_MAP.items():
+    for oin_value, entries in _MOCK_OIN_MAP.items():
+        expected_ura, _ = entries[0]
         oin = OinNumber(oin_value)
         result = service.find_oin(oin)
-        assert result is not None
-        ura, _ = result
-        assert ura == expected_ura
-
-
-def test_all_mock_entries_return_valid_scope(service: OinService) -> None:
-    for oin_value, (_, expected_scope) in _MOCK_OIN_MAP.items():
-        oin = OinNumber(oin_value)
-        result = service.find_oin(oin)
-        assert result is not None
-        _, scope = result
-        assert scope == expected_scope
+        assert result == expected_ura
 
 
 class TestValidateRefreshOin:

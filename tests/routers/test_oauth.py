@@ -422,7 +422,7 @@ def test_token_refresh_token_delete_failure(test_client, mock_oauth, mock_jwks):
         ((True, _OIN), ["p"], None, True, None, "Scope is required"),
         ((True, _OIN), ["p"], "s", False, None, "Scope not recognized"),
         ((True, None), ["p"], "s", True, None, "oin_number is required"),
-        ((True, _OIN), ["p"], "s", True, None, "OIN number not recognized"),
+        ((True, _OIN), ["p"], "s", True, None, "OIN number or Source-ID not recognized"),
     ],
 )
 @patch(GET_CONFIG_PATCH)

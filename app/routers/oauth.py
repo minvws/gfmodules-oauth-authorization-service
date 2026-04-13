@@ -241,6 +241,7 @@ def _process_client_credentials(
         if scope is None:
             logger.error("scope is required for OIN certificates.")
             return invalid_client("Scope is required for OIN certificates.")
+        granted_scope = scope
 
         if not jwt_service.validate_scope(scope):
             logger.error("scope %r not in allowed scopes", scope)
@@ -250,13 +251,10 @@ def _process_client_credentials(
             logger.error("oin_number is required for OIN certificates.")
             return invalid_client("oin_number is required for OIN certificates.")
 
-        res = oin_service.find_oin(oin_number)
-        if res is None:
+        ura_number = oin_service.find_oin(oin_number, source_id)
+        if ura_number is None:
             logger.error("failed to find OIN number: %r", oin_number)
-            return invalid_client("OIN number not recognized")
-
-        ura_number = res[0]
-        granted_scope = res[1]
+            return invalid_client("OIN number or Source-ID not recognized")
 
         token_oin_number = str(oin_number)
         token_source_id = str(source_id) if source_id else None
