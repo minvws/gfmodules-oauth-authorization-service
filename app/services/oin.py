@@ -33,7 +33,12 @@ class OinService:
         Find ura number based on OIN number and source.
         Returns a UraNumber, or None if not found.
         """
-        r = requests.get(f"{self.oin_base_url}/healthcare-providers", timeout=5, cert=self.oin_cert)
+        r = requests.get(
+            f"{self.oin_base_url}/healthcare-providers",
+            params={"oin": str(oin), "source_id": source_id} if source_id else {"oin": str(oin)},
+            timeout=5,
+            cert=self.oin_cert,
+        )
         r.raise_for_status()
 
         entries = r.json()
