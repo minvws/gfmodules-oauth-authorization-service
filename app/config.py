@@ -75,7 +75,9 @@ class ConfigStats(BaseModel):
 
 
 class ConfigOIN(BaseModel):
-    mock_enabled: bool = True
+    base_url: str = Field(default="http://localhost")
+    client_cert: str | None = Field(default=None)
+    client_key: str | None = Field(default=None)
 
 
 class ConfigOAuth(BaseModel):
