@@ -75,4 +75,4 @@ class JsonFormatter(logging.Formatter):
         }
         log_record["message"] = message
 
-        return json.dumps(log_record)
+        return json.dumps(log_record, default=str)

@@ -133,3 +133,18 @@ def test_formatter_accept_all_keys_includes_all_record_attrs() -> None:
     msg = result["message"]
     assert msg["custom_key"] == "custom_value"
     assert msg["another_key"] == 123
+
+
+def test_formatter_accept_all_keys_serializes_non_json_types_in_args() -> None:
+    class DummyValue:
+        def __str__(self) -> str:
+            return "dummy"
+
+    record = _make_record("value=%s")
+    record.args = (DummyValue(),)
+
+    formatter = JsonFormatter(include_traces=False, accept_all_keys=True)
+    result = json.loads(formatter.format(record))
+
+    assert result["event_description"] == "value=dummy"
+    assert result["message"]["args"] == ["dummy"]
