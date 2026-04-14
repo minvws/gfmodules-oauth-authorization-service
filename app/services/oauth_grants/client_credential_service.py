@@ -33,12 +33,12 @@ CLIENT_ASSERTION_TYPE = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
 class ClientCredentialsGrantService:
     def __init__(
         self,
-        oauth_service: Annotated[OAuthService, Depends(get_oauth_service)],
-        jwks_service: Annotated[JwksService, Depends(get_jwks_service)],
-        jwt_service: Annotated[JwtService, Depends(get_jwt_service)],
-        ca_service: Annotated[CaService, Depends(get_ca_service)],
-        oin_service: Annotated[OinService, Depends(get_oin_service)],
-        config: Annotated[Config, Depends(get_default_config)],
+        oauth_service: OAuthService,
+        jwks_service: JwksService,,
+        jwt_service: JwtService,
+        ca_service: CaService,
+        oin_service: OinService,
+        config: Config,
     ) -> None:
         self.oauth_service = oauth_service
         self.jwks_service = jwks_service
