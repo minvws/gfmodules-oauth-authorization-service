@@ -1,9 +1,9 @@
 import uuid
 from datetime import datetime
-from typing import Optional
+from typing import Any, Dict, Optional
 
 from sqlalchemy import Boolean, DateTime, String, func, text
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.models.base import Base
@@ -24,8 +24,9 @@ class OAuthRefreshTokenEntity(Base):
     audience: Mapped[str] = mapped_column(String, nullable=False)
     # Scopes associated with the refresh token
     scopes: Mapped[str] = mapped_column(String, nullable=False, default="", server_default=text("''"))
-    oin_number: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
-    source_id: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    extra_claims: Mapped[Dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
     # Expiration time of the refresh token
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     # Revocation status of the refresh token (True means the token is revoked and cannot be used for further access)

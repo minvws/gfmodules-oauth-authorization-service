@@ -8,6 +8,8 @@ from app.services.ca import CaService
 from app.services.jwks import JwksService
 from app.services.jwt import JwtService
 from app.services.oauth import OAuthService
+from app.services.oauth_grants.client_credential_service import ClientCredentialsGrantService
+from app.services.oauth_grants.refresh_grant_service import RefreshTokenGrantService
 from app.services.oin import OinService
 
 logger = logging.getLogger(__name__)
@@ -40,6 +42,23 @@ def container_config(binder: inject.Binder) -> None:
 
     oin_service = OinService(config.oin, ca_service, oin_enabled=config.oauth.oin_enabled)
     binder.bind(OinService, oin_service)
+
+    client_credentials_grant_service = ClientCredentialsGrantService(
+        oauth_service=oauth_service,
+        jwks_service=jwks_service,
+        jwt_service=jwt_service,
+        ca_service=ca_service,
+        oin_service=oin_service,
+        oauth_config=config.oauth,
+    )
+    binder.bind(ClientCredentialsGrantService, client_credentials_grant_service)
+
+    refresh_token_grant_service = RefreshTokenGrantService(
+        oauth_service=oauth_service,
+        jwks_service=jwks_service,
+        oin_service=oin_service,
+    )
+    binder.bind(RefreshTokenGrantService, refresh_token_grant_service)
 
 
 def configure() -> None:

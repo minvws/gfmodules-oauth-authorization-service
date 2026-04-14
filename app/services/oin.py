@@ -7,13 +7,10 @@ from app.config import ConfigOIN
 from app.db.models.oauth_refresh_token import OAuthRefreshTokenEntity
 from app.models.oin import OinNumber
 from app.models.ura import UraNumber
+from app.oauth_exceptions import OinValidationError
 from app.services.ca import CaService
 
 logger = logging.getLogger(__name__)
-
-
-class OinValidationError(Exception):
-    pass
 
 
 class OinService:
@@ -58,14 +55,13 @@ class OinService:
         self,
         request: Request,
         refresh_token_entry: OAuthRefreshTokenEntity,
-    ) -> dict[str, str] | None:
+    ) -> None:
         """
         Validates OIN for a refresh token request.
-        Returns extra_claims dict if OIN is enabled and valid, None if OIN is disabled.
         Raises OinValidationError on any validation failure.
         """
         if not self.oin_enabled:
-            return None
+            return  # OIN validation is disabled, skip checks
 
         (is_oin_cert, oin_number) = self.ca_service.is_oin_certificate(request)
         if not is_oin_cert:
@@ -75,21 +71,20 @@ class OinService:
             logger.error("invalid OIN number extracted from certificate: %r", oin_number)
             raise OinValidationError("Failed to extract valid OIN number from certificate.")
 
-        if self.find_oin(oin_number) is None:
-            logger.error("OIN %r is inactive.", oin_number)
+        stored_claims = refresh_token_entry.extra_claims
+        source_id_stored = stored_claims.get("source_id")
+        if self.find_oin(oin_number, source_id_stored) is None:
+            logger.error("OIN %r is inactive.", str(oin_number))
             raise OinValidationError("The OIN is inactive.")
 
-        if refresh_token_entry.oin_number != str(oin_number):
+        oin_stored = stored_claims.get("oin_number")
+        if oin_stored is None:
+            logger.error("OIN not found in stored claims.")
+            raise OinValidationError("OIN not found in stored claims.")
+        if oin_stored != str(oin_number):
             logger.error(
                 "OIN mismatch during refresh: cert %r, stored %r",
-                oin_number,
-                refresh_token_entry.oin_number,
+                str(oin_number),
+                oin_stored,
             )
             raise OinValidationError("OIN mismatch.")
-
-        return {
-            "oin": refresh_token_entry.oin_number or "",
-            "ura": refresh_token_entry.ura_number,
-            "source_id": refresh_token_entry.source_id or "",
-            "authorized_role": "authorized_role",  # @TODO: needs to be implemented correctly
-        }

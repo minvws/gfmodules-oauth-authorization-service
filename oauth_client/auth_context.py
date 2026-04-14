@@ -9,7 +9,7 @@ from starlette.requests import Request
 from app import dependencies
 from app.models.ura import UraNumber
 from oauth_client.service import ClientOAuthService
-from app.services.oauth import OAuthError
+from app.oauth_exceptions import OAuthError
 
 logger = logging.getLogger(__name__)
 

@@ -9,6 +9,7 @@ set -e
 #
 
 URA_NUMBER=${1:-12345678}
+OIN_NUMBER="00000001000000000001"
 SECRET_DIR=secrets
 
 echo "Creating test flow certificates."
@@ -56,6 +57,7 @@ sign_cert() {
 # Generate a CA certificates
 create_ca "uzi-server-ca"
 create_ca "ldn-server-ca"
+create_ca "oin-server-ca"
 
 for n in 1 2 3; do
   create_jwks "oauth-issuer-2026-0$n"
@@ -85,8 +87,21 @@ openssl req \
    2>/dev/null
 sign_cert dummy-ldn ldn-server-ca
 
-rm "$SECRET_DIR"/*.csr
-rm "$SECRET_DIR"/*.srl
+# Generate a dummy server certificate signed by the OIN CA
+openssl req \
+  -nodes \
+  -keyout "$SECRET_DIR"/dummy-oin.key \
+  -newkey rsa:2048 \
+  -out "$SECRET_DIR"/dummy-oin.csr \
+  -subj "/C=NL/O=MockTest Cert/CN=test.example.org/serialNumber=$OIN_NUMBER" \
+  -addext "keyUsage=critical,digitalSignature,keyEncipherment" \
+  -addext "basicConstraints=critical,CA:FALSE" \
+  -addext "extendedKeyUsage=serverAuth,clientAuth" \
+   2>/dev/null
+sign_cert dummy-oin oin-server-ca
+
+rm -f "$SECRET_DIR"/*.csr || true
+rm -f "$SECRET_DIR"/*.srl || true
 
 echo "Test certificates generated in $SECRET_DIR"
 echo "Generated certificates:"
