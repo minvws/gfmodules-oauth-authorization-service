@@ -25,9 +25,9 @@ CLIENT_ASSERTION_TYPE = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
 class RefreshTokenGrantService:
     def __init__(
         self,
-        oauth_service: Annotated[OAuthService, Depends(get_oauth_service)],
-        jwks_service: Annotated[JwksService, Depends(get_jwks_service)],
-        oin_service: Annotated[OinService, Depends(get_oin_service)],
+        oauth_service: OAuthService,
+        jwks_service: JwksService,
+        oin_service: OinService,
     ) -> None:
         self.oauth_service = oauth_service
         self.jwks_service = jwks_service
