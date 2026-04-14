@@ -5,9 +5,9 @@ from pydantic import BaseModel
 
 class TokenRequest(BaseModel):
     grant_type: str
-    target_audience: Optional[str] = None
-    scope: Optional[str] = None
-    refresh_token: Optional[str] = None
-    client_assertion_type: Optional[str] = None
-    client_assertion: Optional[str] = None
-    source_id: Optional[str] = None
+    target_audience: str | None = None
+    scope: str | None = None
+    refresh_token: str | None = None
+    client_assertion_type: str | None = None
+    client_assertion: str | None = None
+    source_id: str | None = None
