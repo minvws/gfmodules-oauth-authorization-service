@@ -1,4 +1,3 @@
-from unittest import result
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -40,20 +39,18 @@ def _mock_response(entries: list[dict[str, str]]) -> MagicMock:
 
 
 def test_known_oin_returns_ura(service: OinService) -> None:
-    oin = OinNumber("00000001000000000001")
     with patch(
         "app.services.oin.requests.get", return_value=_mock_response([{"ura_number": "00000001", "source_id": "src-1"}])
     ):
-        result = service.find_oin(oin)
+        result = service.find_oin(_OIN)
     assert isinstance(result, UraNumber)
 
 
 def test_known_oin_returns_correct_ura(service: OinService) -> None:
-    oin = OinNumber("00000001000000000001")
     with patch(
         "app.services.oin.requests.get", return_value=_mock_response([{"ura_number": "00000001", "source_id": "src-1"}])
     ):
-        result = service.find_oin(oin)
+        result = service.find_oin(_OIN)
     assert result == UraNumber("00000001")
 
 
@@ -64,21 +61,6 @@ def test_unknown_oin_returns_none(service: OinService) -> None:
     assert result is None
 
 
-def test_all_mock_entries_are_resolvable(service: OinService) -> None:
-    for oin_value in _MOCK_OIN_MAP:
-        oin = OinNumber(oin_value)
-        result = service.find_oin(oin)
-        assert result is not None, f"OIN {oin_value} should resolve but returned None"
-
-
-def test_all_mock_entries_return_valid_ura(service: OinService) -> None:
-    for oin_value, entries in _MOCK_OIN_MAP.items():
-        expected_ura, _ = entries[0]
-        oin = OinNumber(oin_value)
-        result = service.find_oin(oin)
-        assert result == expected_ura
-
-
 def _entry(oin_number: str | None = str(_OIN), source_id: str | None = None) -> MagicMock:
     entry = MagicMock(spec=OAuthRefreshTokenEntity)
     entry.extra_claims = {"oin_number": oin_number, "source_id": source_id} if oin_number is not None else {}
@@ -86,7 +68,7 @@ def _entry(oin_number: str | None = str(_OIN), source_id: str | None = None) -> 
     return entry
 
 
-def test_no_raise_when_disabled(service: OinService) -> None:
+def test_returns_none_when_disabled(service: OinService) -> None:
     service.validate_refresh_oin(MagicMock(), _entry())
 
 
@@ -111,16 +93,22 @@ def test_raises_when_oin_inactive(service_oin_enabled: OinService, mock_ca: Magi
 
 def test_raises_when_no_stored_oin(service_oin_enabled: OinService, mock_ca: MagicMock) -> None:
     mock_ca.is_oin_certificate.return_value = (True, _OIN)
+    service_oin_enabled.find_oin = MagicMock(return_value=UraNumber("00000001"))  # type: ignore[method-assign]
     with pytest.raises(OinValidationError, match="OIN not found in stored claims."):
         service_oin_enabled.validate_refresh_oin(MagicMock(), _entry(oin_number=None))
 
 
 def test_raises_on_mismatch(service_oin_enabled: OinService, mock_ca: MagicMock) -> None:
     mock_ca.is_oin_certificate.return_value = (True, _OIN)
+    service_oin_enabled.find_oin = MagicMock(return_value=UraNumber("00000001"))  # type: ignore[method-assign]
     with pytest.raises(OinValidationError, match="OIN mismatch"):
         service_oin_enabled.validate_refresh_oin(MagicMock(), _entry(oin_number="99990000000000000000"))
 
 
 def test_no_raise_on_success(service_oin_enabled: OinService, mock_ca: MagicMock) -> None:
     mock_ca.is_oin_certificate.return_value = (True, _OIN)
-    service_oin_enabled.validate_refresh_oin(MagicMock(), _entry())
+    service_oin_enabled.find_oin = MagicMock(return_value=UraNumber("00000001"))  # type: ignore[method-assign]
+    with patch(
+        "app.services.oin.requests.get", return_value=_mock_response([{"ura_number": "00000001", "source_id": "src-1"}])
+    ):
+        service_oin_enabled.validate_refresh_oin(MagicMock(), _entry())

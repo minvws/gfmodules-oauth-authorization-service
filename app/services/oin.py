@@ -12,6 +12,7 @@ from app.services.ca import CaService
 
 logger = logging.getLogger(__name__)
 
+
 class OinService:
     def __init__(self, config: ConfigOIN, ca_service: CaService, oin_enabled: bool = False) -> None:
         self.config = config
