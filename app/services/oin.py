@@ -1,6 +1,6 @@
 import logging
-from typing import List, Tuple
 
+import requests
 from fastapi import Request
 
 from app.config import ConfigOIN
@@ -12,14 +12,6 @@ from app.services.ca import CaService
 logger = logging.getLogger(__name__)
 
 
-# Mock mapping: OIN value -> (UraNumber)
-_MOCK_OIN_MAP: dict[str, List[Tuple[UraNumber, str]]] = {
-    "00000001000000000001": [(UraNumber("00000001"), "foo")],
-    "00000002000000000002": [(UraNumber("00000002"), "bar")],
-    "00000009111122220000": [(UraNumber("90000555"), "my-source"), (UraNumber("90000666"), "second-source")],
-}
-
-
 class OinValidationError(Exception):
     pass
 
@@ -29,6 +21,8 @@ class OinService:
         self.config = config
         self.ca_service = ca_service
         self.oin_enabled = oin_enabled
+        self.oin_base_url = config.base_url
+        self.oin_cert = (config.client_cert, config.client_key) if config.client_cert and config.client_key else None
 
     def find_oin(
         self,
@@ -39,16 +33,18 @@ class OinService:
         Find ura number based on OIN number and source.
         Returns a UraNumber, or None if not found.
         """
-        entries = _MOCK_OIN_MAP.get(oin.value)
+        r = requests.get(f"{self.oin_base_url}/healthcare-providers", timeout=5, cert=self.oin_cert)
+        r.raise_for_status()
+
+        entries = r.json()
         if entries is None:
-            logger.debug("OIN %s not found in mock map", oin)
+            logger.debug("OIN %s not found in oin database", oin)
             return None
 
         for entry in entries:
-            ura_number, entry_source_id = entry
-            if source_id is None or source_id == entry_source_id:
-                logger.debug("OIN %s/%s resolved to URA %s", oin, source_id, ura_number)
-                return ura_number
+            if source_id is None or source_id == entry["source_id"]:
+                logger.debug("OIN %s/%s resolved to URA %s", oin, source_id, entry["ura_number"])
+                return UraNumber(entry["ura_number"])
 
         logger.debug("No source-id entry found for OIN number %s/%s", oin, source_id)
         return None

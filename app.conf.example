@@ -5,7 +5,7 @@ environment=proeftuin
 
 [logging]
 # Syslog addresses in host:port format (UDP)
-# Application logs go to stdout. 
+# Application logs go to stdout.
 # Siem is for security events
 siem_path = syslog:5514
 # Logs for public inspection
@@ -98,3 +98,11 @@ cert_dir = secrets/jwks
 kid_list = oauth-issuer-2026-01 oauth-issuer-2026-02 oauth-issuer-2026-03
 # Currently active KID which is used for signing tokens
 active_kid = oauth-issuer-2026-03
+
+
+[oin]
+# OIN base URL for fetching provider information
+base_url = http://oin:8000
+# mTLS client certificate for OIN communication
+client_cert = secrets/oin-client.crt
+client_key = secrets/oin-client.key
