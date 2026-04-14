@@ -1,18 +1,9 @@
 import logging
-from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import Request
 from uzireader.uziserver import UziServer
 
 from app.config import Config
-from app.dependencies import (
-    get_ca_service,
-    get_default_config,
-    get_jwks_service,
-    get_jwt_service,
-    get_oauth_service,
-    get_oin_service,
-)
 from app.models.token_grants import CertCredentials, ExtraClaims, TokenResult
 from app.models.token_request import TokenRequest
 from app.models.ura import UraNumber
@@ -34,7 +25,7 @@ class ClientCredentialsGrantService:
     def __init__(
         self,
         oauth_service: OAuthService,
-        jwks_service: JwksService,,
+        jwks_service: JwksService,
         jwt_service: JwtService,
         ca_service: CaService,
         oin_service: OinService,

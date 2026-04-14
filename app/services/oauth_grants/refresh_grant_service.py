@@ -1,14 +1,8 @@
 import hashlib
 import logging
-from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import Request
 
-from app.dependencies import (
-    get_jwks_service,
-    get_oauth_service,
-    get_oin_service,
-)
 from app.models.token_grants import ExtraClaims, TokenResult
 from app.models.ura import UraNumber
 from app.oauth_exceptions import OAuthInvalidClientError, OinValidationError
