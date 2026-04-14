@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Form, Request
 from starlette.responses import JSONResponse
 
-from app.dependencies import get_jwks_service
+from app.dependencies import get_client_credentials_grant_service, get_jwks_service, get_refresh_token_grant_service
 from app.models.token_request import GrantType, TokenRequest
 from app.oauth_exceptions import OAuthInvalidClientError
 from app.services.jwks import JwksService
@@ -51,8 +51,8 @@ def oauth_jwks(
 )
 def oauth_token(
     request: Request,
-    refresh_grant: Annotated[RefreshTokenGrantService, Depends()],
-    credentials_grant: Annotated[ClientCredentialsGrantService, Depends()],
+    refresh_grant: Annotated[RefreshTokenGrantService, Depends(get_refresh_token_grant_service)],
+    credentials_grant: Annotated[ClientCredentialsGrantService, Depends(get_client_credentials_grant_service)],
     form: Annotated[TokenRequest, Form()],
 ) -> JSONResponse:
     """

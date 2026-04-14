@@ -3,7 +3,7 @@ import logging
 from fastapi import Request
 from uzireader.uziserver import UziServer
 
-from app.config import Config
+from app.config import ConfigOAuth
 from app.models.token_grants import CertCredentials, ExtraClaims, TokenResult
 from app.models.token_request import TokenRequest
 from app.models.ura import UraNumber
@@ -29,14 +29,14 @@ class ClientCredentialsGrantService:
         jwt_service: JwtService,
         ca_service: CaService,
         oin_service: OinService,
-        config: Config,
+        oauth_config: ConfigOAuth,
     ) -> None:
         self.oauth_service = oauth_service
         self.jwks_service = jwks_service
         self.jwt_service = jwt_service
         self.ca_service = ca_service
         self.oin_service = oin_service
-        self.config = config.oauth
+        self.config = oauth_config
 
     def process(self, request: Request, form: TokenRequest) -> TokenResult:
         """
