@@ -1,5 +1,5 @@
 import logging
-from typing import Annotated, Optional
+from typing import Annotated
 
 from fastapi import Depends, Request
 from uzireader.uziserver import UziServer
@@ -14,6 +14,7 @@ from app.dependencies import (
     get_oin_service,
 )
 from app.models.token_grants import CertCredentials, ExtraClaims, TokenResult
+from app.models.token_request import TokenRequest
 from app.models.ura import UraNumber
 from app.mtls import generate_fingerprint
 from app.oauth_exceptions import OAuthInvalidClientError
@@ -46,26 +47,18 @@ class ClientCredentialsGrantService:
         self.oin_service = oin_service
         self.config = config.oauth
 
-    def process(
-        self,
-        request: Request,
-        target_audience: Optional[str],
-        client_assertion_type: Optional[str],
-        client_assertion: Optional[str],
-        scope: Optional[str],
-        source_id: Optional[str],
-    ) -> TokenResult:
+    def process(self, request: Request, form: TokenRequest) -> TokenResult:
         """
         Process a client_credentials grant. Dispatches to the appropriate handler based on
         the certificate type (OIN, UZI server, or LDN server).
         Raises OAuthInvalidClientError on auth failure.
         """
         if self.config.oin_enabled:
-            creds = self._process_oin_cert(request, scope, source_id)
+            creds = self._process_oin_cert(request, form.scope, form.source_id)
         elif self.config.ldn_uzi_enabled and self.ca_service.is_uzi_server_certificate(request):
-            creds = self._process_uzi_cert(request, scope, target_audience)
+            creds = self._process_uzi_cert(request, form.scope, form.target_audience)
         elif self.config.ldn_uzi_enabled and self.ca_service.is_ldn_server_certificate(request):
-            creds = self._process_ldn_cert(request, client_assertion_type, client_assertion)
+            creds = self._process_ldn_cert(request, form.client_assertion_type, form.client_assertion)
         else:
             logger.error("unknown client certificate authority.")
             raise OAuthInvalidClientError("Unknown client certificate authority.")
@@ -75,8 +68,8 @@ class ClientCredentialsGrantService:
     def _process_oin_cert(
         self,
         request: Request,
-        scope: Optional[str],
-        source_id: Optional[str],
+        scope: str | None,
+        source_id: str | None,
     ) -> CertCredentials:
         (is_oin_cert, oin_number) = self.ca_service.is_oin_certificate(request)
         if not is_oin_cert:
@@ -122,8 +115,8 @@ class ClientCredentialsGrantService:
     def _process_uzi_cert(
         self,
         request: Request,
-        scope: Optional[str],
-        target_audience: Optional[str],
+        scope: str | None,
+        target_audience: str | None,
     ) -> CertCredentials:
         certs = self.ca_service.get_pem_from_request(request)
         if not certs:
@@ -157,8 +150,8 @@ class ClientCredentialsGrantService:
     def _process_ldn_cert(
         self,
         request: Request,
-        client_assertion_type: Optional[str],
-        client_assertion: Optional[str],
+        client_assertion_type: str | None,
+        client_assertion: str | None,
     ) -> CertCredentials:
         if client_assertion_type != CLIENT_ASSERTION_TYPE:
             logger.error("missing or unsupported client_assertion_type")
@@ -195,7 +188,7 @@ class ClientCredentialsGrantService:
             extra_claims=creds.extra_claims,
         )
 
-        log_token_issued(request, self.oauth_service, str(creds.ura_number))
+        log_token_issued(logger, request, self.oauth_service, str(creds.ura_number))
 
         return TokenResult(
             access_token=access_token,

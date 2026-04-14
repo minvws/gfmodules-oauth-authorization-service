@@ -1,14 +1,12 @@
-import logging
+from logging import Logger
 
 from fastapi import Request
 
 from app.logging.filters import LoggingStreams
 from app.services.oauth import OAuthService
 
-logger = logging.getLogger(__name__)
 
-
-def log_token_issued(request: Request, oauth_service: OAuthService, ura_number: str) -> None:
+def log_token_issued(logger: Logger, request: Request, oauth_service: OAuthService, ura_number: str) -> None:
     logger.info(
         "token issued",
         extra={

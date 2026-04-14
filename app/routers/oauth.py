@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from starlette.responses import JSONResponse
 
 from app.dependencies import get_jwks_service
-from app.models.token_request import TokenRequest
+from app.models.token_request import GrantType, TokenRequest
 from app.oauth_exceptions import OAuthInvalidClientError
 from app.services.jwks import JwksService
 from app.services.oauth_grants.client_credential_service import ClientCredentialsGrantService
@@ -59,23 +59,20 @@ def oauth_token(
     OAuth2 token endpoint. Validates OAuth client and generates access and refresh tokens.
     """
     try:
-        if form.grant_type == "refresh_token":
-            result = refresh_grant.process(request, form.refresh_token or "")
-        elif form.grant_type == "client_credentials":
-            result = credentials_grant.process(
-                request,
-                form.target_audience,
-                form.client_assertion_type,
-                form.client_assertion,
-                form.scope,
-                form.source_id,
-            )
-        else:
-            logger.error("unsupported grant type: %r", form.grant_type)
-            return JSONResponse(
-                status_code=400,
-                content={"error": "unsupported_grant_type", "error_description": "The grant type is not supported."},
-            )
+        match form.grant_type:
+            case GrantType.REFRESH_TOKEN:
+                result = refresh_grant.process(request, form.refresh_token or "")
+            case GrantType.CLIENT_CREDENTIALS:
+                result = credentials_grant.process(request, form)
+            case _:
+                logger.error("unsupported grant type: %r", form.grant_type)
+                return JSONResponse(
+                    status_code=400,
+                    content={
+                        "error": "unsupported_grant_type",
+                        "error_description": "The grant type is not supported.",
+                    },
+                )
     except OAuthInvalidClientError as e:
         return invalid_client(e.description)
     except Exception:

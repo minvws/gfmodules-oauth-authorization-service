@@ -73,7 +73,7 @@ class RefreshTokenGrantService:
                 refresh_token_entry.ura_number,
             )
 
-        log_token_issued(request, self.oauth_service, refresh_token_entry.ura_number)
+        log_token_issued(logger, request, self.oauth_service, refresh_token_entry.ura_number)
 
         return TokenResult(
             access_token=access_token,
