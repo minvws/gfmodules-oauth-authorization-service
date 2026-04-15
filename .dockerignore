@@ -6,6 +6,7 @@
 !app/
 !sql/
 !tools/
+!oauth_client/
 !app.conf.example
 
 # Init scripts (copied from docker/ into /usr/local/bin by Dockerfile)
