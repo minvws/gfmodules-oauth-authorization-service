@@ -64,7 +64,17 @@ FROM base AS final
 # Copy only the virtualenv — no pip, no poetry, no build tools
 COPY --from=builder --chown=${APP_USER}:${APP_GROUP} /src/.venv /src/.venv
 
-COPY --chown=${APP_USER}:${APP_GROUP} . /src
+# Copy only what the app needs at runtime (no tests, docs, CI artifacts, etc.)
+COPY --chown=${APP_USER}:${APP_GROUP} app/ /src/app/
+COPY --chown=${APP_USER}:${APP_GROUP} sql/ /src/sql/
+COPY --chown=${APP_USER}:${APP_GROUP} tools/ /src/tools/
+COPY --chown=${APP_USER}:${APP_GROUP} app.conf.example /src/
+
+# version.json is generated from build args so CI workspace artifacts never leak in
+ARG RELEASE_VERSION=dev
+ARG GIT_SHA=unknown
+RUN echo "{\"version\": \"${RELEASE_VERSION}\", \"git_ref\": \"${GIT_SHA}\"}" > /src/version.json \
+    && chown ${APP_USER}:${APP_GROUP} /src/version.json
 
 COPY ./docker/init-standalone.sh /usr/local/bin/
 COPY ./docker/init.sh /usr/local/bin/
