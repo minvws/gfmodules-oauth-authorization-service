@@ -44,7 +44,11 @@ class ClientCredentialsGrantService:
         the certificate type (OIN, UZI server, or LDN server).
         Raises OAuthInvalidClientError on auth failure.
         """
+        oin_match = False
         if self.config.oin_enabled:
+            oin_match, _ = self.ca_service.is_oin_certificate(request)
+
+        if oin_match:
             creds = self._process_oin_cert(request, form.scope, form.source_id)
         elif self.config.ldn_uzi_enabled and self.ca_service.is_uzi_server_certificate(request):
             creds = self._process_uzi_cert(request, form.scope, form.target_audience)
