@@ -176,11 +176,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Create version.json
+      - name: Set release version
         run: |
           RELEASE_VERSION="${GITHUB_REF#refs/*/}"
           echo "RELEASE_VERSION=$RELEASE_VERSION" >> $GITHUB_ENV
-          echo "{ \"version\": \"${RELEASE_VERSION}\", \"git_ref\": \"$GITHUB_SHA\"}" > version.json
 
       - name: Extract metadata (tags, labels) for Docker
         id: meta
@@ -204,6 +203,8 @@ jobs:
             NEW_UID=${{ env.NEW_UID }}
             NEW_GID=${{ env.NEW_GID }}
             standalone=true
+            RELEASE_VERSION=${{ env.RELEASE_VERSION }}
+            GIT_SHA=${{ github.sha }}
 
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@0.35.0
@@ -249,3 +250,5 @@ jobs:
             NEW_UID=${{ env.NEW_UID }}
             NEW_GID=${{ env.NEW_GID }}
             standalone=true
+            RELEASE_VERSION=${{ env.RELEASE_VERSION }}
+            GIT_SHA=${{ github.sha }}
