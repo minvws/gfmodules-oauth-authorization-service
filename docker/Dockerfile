@@ -12,9 +12,7 @@ ARG NEW_UID
 ARG NEW_GID
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    POETRY_CACHE_DIR=/tmp/poetry-cache \
-    POETRY_VIRTUALENVS_CREATE=false
+    PYTHONUNBUFFERED=1
 
 # Create a non-privileged user that the app will run under.
 RUN groupadd --system ${APP_GROUP} --gid=${NEW_GID} && \
@@ -25,41 +23,51 @@ RUN groupadd --system ${APP_GROUP} --gid=${NEW_GID} && \
         --gid ${NEW_GID} \
         ${APP_USER}
 
-RUN apt update && \
-    apt install -y \
+# Runtime-only system dependencies
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        postgresql-client \
+        libssl3 \
+        libsodium23 \
+        gettext-base \
+        curl \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR ${PROJECT_DIR}
+
+# builder: install build tools + compile deps into a virtualenv
+FROM base AS builder
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
         git \
         gnupg2 \
-        make \
-        postgresql-client \
-        postgresql-client-common \
-        curl \
         pkg-config \
-        openssl \
         libssl-dev \
         libsodium-dev \
         build-essential \
-        gettext-base
+    && rm -rf /var/lib/apt/lists/*
+
+ENV POETRY_CACHE_DIR=/tmp/poetry-cache \
+    POETRY_VIRTUALENVS_CREATE=true \
+    POETRY_VIRTUALENVS_IN_PROJECT=true
 
 RUN pip3 install --upgrade pip && \
     pip3 install poetry --no-cache-dir
 
-RUN chown -R ${APP_USER}:${APP_GROUP} /usr/local/lib/python3.14/site-packages/packaging*
-
-WORKDIR ${PROJECT_DIR}
-
-FROM base AS builder
-
 COPY ./pyproject.toml ./poetry.lock ./
-RUN --mount=type=cache,target=${POETRY_CACHE_DIR} poetry install --no-root --no-interaction
+RUN --mount=type=cache,target=${POETRY_CACHE_DIR} poetry install --no-root --no-interaction --only main
 
+# final: lean runtime image
 FROM base AS final
 
-COPY --from=builder /usr/local /usr/local
-RUN chown -R ${APP_USER}:${APP_GROUP} /usr/local/lib/python3.14
-COPY . /src
+# Copy only the virtualenv — no pip, no poetry, no build tools
+COPY --from=builder --chown=${APP_USER}:${APP_GROUP} /src/.venv /src/.venv
 
-COPY ./docker/init-standalone.sh /usr/local/bin
-COPY ./docker/init.sh /usr/local/bin
+COPY --chown=${APP_USER}:${APP_GROUP} . /src
+
+COPY ./docker/init-standalone.sh /usr/local/bin/
+COPY ./docker/init.sh /usr/local/bin/
 
 ARG standalone=false
 
@@ -74,6 +82,8 @@ USER ${APP_USER}
 EXPOSE 8532
 WORKDIR ${PROJECT_DIR}
 
-ENV PYTHONPATH=${PROJECT_DIR}
+ENV PYTHONPATH=${PROJECT_DIR} \
+    VIRTUAL_ENV=/src/.venv \
+    PATH="/src/.venv/bin:$PATH"
 
 CMD ["/docker-entrypoint.sh"]
