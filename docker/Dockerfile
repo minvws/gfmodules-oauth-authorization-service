@@ -68,6 +68,7 @@ COPY --from=builder --chown=${APP_USER}:${APP_GROUP} /src/.venv /src/.venv
 COPY --chown=${APP_USER}:${APP_GROUP} app/ /src/app/
 COPY --chown=${APP_USER}:${APP_GROUP} sql/ /src/sql/
 COPY --chown=${APP_USER}:${APP_GROUP} tools/ /src/tools/
+COPY --chown=${APP_USER}:${APP_GROUP} oauth_client/ /src/oauth_client/
 COPY --chown=${APP_USER}:${APP_GROUP} app.conf.example /src/
 
 # version.json is generated from build args so CI workspace artifacts never leak in
