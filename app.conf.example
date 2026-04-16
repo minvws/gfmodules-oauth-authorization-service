@@ -69,9 +69,6 @@ ssl_base_dir = secrets/ssl
 ssl_cert_file = server.cert
 ssl_key_file = server.key
 
-[oin]
-mock_enabled = True
-
 [oauth]
 # Base URL of the OAuth server
 base_url = http://localhost:8532
@@ -110,6 +107,7 @@ active_kid = oauth-issuer-2026-03
 
 
 [oin]
+mock_enabled = True
 # OIN base URL for fetching provider information
 base_url = http://oin:8000
 # mTLS client certificate for OIN communication
