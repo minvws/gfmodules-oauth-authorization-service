@@ -49,7 +49,7 @@ class ClientCredentialsGrantService:
             oin_match, _ = self.ca_service.is_oin_certificate(request)
 
         if oin_match:
-            creds = self._process_oin_cert(request, form.scope, form.source_id)
+            creds = self._process_oin_cert(request, form.scope, form.source_id, form.target_audience)
         elif self.config.ldn_uzi_enabled and self.ca_service.is_uzi_server_certificate(request):
             creds = self._process_uzi_cert(request, form.scope, form.target_audience)
         elif self.config.ldn_uzi_enabled and self.ca_service.is_ldn_server_certificate(request):
@@ -65,6 +65,7 @@ class ClientCredentialsGrantService:
         request: Request,
         scope: str | None,
         source_id: str | None,
+        target_audience: str | None,
     ) -> CertCredentials:
         (is_oin_cert, oin_number) = self.ca_service.is_oin_certificate(request)
         if not is_oin_cert:
@@ -89,6 +90,10 @@ class ClientCredentialsGrantService:
             logger.error("oin_number is required for OIN certificates.")
             raise OAuthInvalidClientError("oin_number is required for OIN certificates.")
 
+        if target_audience is None:
+            logger.error("target audience is required for OIN certificates.")
+            raise OAuthInvalidClientError("Target audience is required for OIN certificates.")
+
         ura = self.oin_service.find_oin(oin_number, source_id)
         if ura is None:
             logger.error("failed to find OIN number: %r", oin_number)
@@ -105,6 +110,7 @@ class ClientCredentialsGrantService:
             fingerprint=fingerprint,
             granted_scope=scope,
             extra_claims=extra_claims,
+            target_audience=target_audience,
         )
 
     def _process_uzi_cert(
