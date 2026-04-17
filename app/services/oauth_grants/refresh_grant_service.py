@@ -8,7 +8,6 @@ from app.models.token_grants import ExtraClaims, TokenResult
 from app.models.ura import UraNumber
 from app.oauth_exceptions import OAuthInvalidClientError
 from app.services.client_certificate import ClientCertificateService
-from app.services.jwks import JwksService
 from app.services.oauth import OAuthService
 from app.services.oauth_grants.utils import log_token_issued
 
@@ -21,11 +20,9 @@ class RefreshTokenGrantService:
     def __init__(
         self,
         oauth_service: OAuthService,
-        jwks_service: JwksService,
         client_certificate_service: ClientCertificateService,
     ) -> None:
         self.oauth_service = oauth_service
-        self.jwks_service = jwks_service
         self.client_certificate_service = client_certificate_service
 
     def process(self, request: Request, token: str) -> TokenResult:
@@ -52,15 +49,11 @@ class RefreshTokenGrantService:
 
         logger.debug("refreshing access token with scopes: %r", refresh_token_entry.scopes)
 
-        kid = self.jwks_service.get_active_kid()
-        private_key = self.jwks_service.get_private_key(kid)
         (access_token, new_refresh_token) = self.oauth_service.generate_tokens(
             UraNumber(refresh_token_entry.ura_number),
             refresh_token_entry.audience,
             refresh_token_entry.scopes,
             stored_fingerprint,
-            kid,
-            private_key,
             extra_claims=ExtraClaims(**refresh_token_entry.extra_claims),
         )
 

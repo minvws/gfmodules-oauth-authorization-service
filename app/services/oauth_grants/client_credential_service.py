@@ -8,7 +8,6 @@ from app.models.token_request import TokenRequest
 from app.models.ura import UraNumber
 from app.oauth_exceptions import OAuthInvalidClientError
 from app.services.client_certificate import ClientCertificateInfo, ClientCertificateService
-from app.services.jwks import JwksService
 from app.services.jwt import JsonException, JwtService
 from app.services.oauth import OAuthService
 from app.services.oauth_grants.utils import log_token_issued
@@ -23,13 +22,11 @@ class ClientCredentialsGrantService:
     def __init__(
         self,
         oauth_service: OAuthService,
-        jwks_service: JwksService,
         jwt_service: JwtService,
         client_certificate_service: ClientCertificateService,
         oin_service: OinService,
     ) -> None:
         self.oauth_service = oauth_service
-        self.jwks_service = jwks_service
         self.jwt_service = jwt_service
         self.client_certificate_service = client_certificate_service
         self.oin_service = oin_service
@@ -156,15 +153,11 @@ class ClientCredentialsGrantService:
     def _issue_tokens(self, request: Request, creds: CertCredentials) -> TokenResult:
         logger.debug("generating access token with scopes: %r", creds.granted_scope)
 
-        kid = self.jwks_service.get_active_kid()
-        private_key = self.jwks_service.get_private_key(kid)
         access_token, new_refresh_token = self.oauth_service.generate_tokens(
             creds.ura_number,
             creds.target_audience or "",
             creds.granted_scope,
             creds.fingerprint,
-            kid,
-            private_key,
             extra_claims=creds.extra_claims,
         )
 

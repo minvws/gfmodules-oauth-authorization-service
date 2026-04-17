@@ -24,11 +24,11 @@ def container_config(binder: inject.Binder) -> None:
     db = Database(config_database=config.database)
     binder.bind(Database, db)
 
-    oauth_service = OAuthService(db, config.oauth)
-    binder.bind(OAuthService, oauth_service)
-
     jwks_service = JwksService(config.jwks)
     binder.bind(JwksService, jwks_service)
+
+    oauth_service = OAuthService(db, config.oauth, jwks_service)
+    binder.bind(OAuthService, oauth_service)
 
     jwt_service = JwtService(
         expected_audience=config.oauth.expected_audience or config.oauth.base_url + "/oauth/token",
@@ -49,7 +49,6 @@ def container_config(binder: inject.Binder) -> None:
 
     client_credentials_grant_service = ClientCredentialsGrantService(
         oauth_service=oauth_service,
-        jwks_service=jwks_service,
         jwt_service=jwt_service,
         client_certificate_service=client_certificate_service,
         oin_service=oin_service,
@@ -58,7 +57,6 @@ def container_config(binder: inject.Binder) -> None:
 
     refresh_token_grant_service = RefreshTokenGrantService(
         oauth_service=oauth_service,
-        jwks_service=jwks_service,
         client_certificate_service=client_certificate_service,
     )
     binder.bind(RefreshTokenGrantService, refresh_token_grant_service)
