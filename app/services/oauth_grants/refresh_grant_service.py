@@ -1,15 +1,16 @@
 import hashlib
+import hmac
 import logging
 
 from fastapi import Request
 
 from app.models.token_grants import ExtraClaims, TokenResult
 from app.models.ura import UraNumber
-from app.oauth_exceptions import OAuthInvalidClientError, OinValidationError
+from app.oauth_exceptions import OAuthInvalidClientError
+from app.services.client_certificate import ClientCertificateService
 from app.services.jwks import JwksService
 from app.services.oauth import OAuthService
 from app.services.oauth_grants.utils import log_token_issued
-from app.services.oin import OinService
 
 logger = logging.getLogger(__name__)
 
@@ -21,11 +22,11 @@ class RefreshTokenGrantService:
         self,
         oauth_service: OAuthService,
         jwks_service: JwksService,
-        oin_service: OinService,
+        client_certificate_service: ClientCertificateService,
     ) -> None:
         self.oauth_service = oauth_service
         self.jwks_service = jwks_service
-        self.oin_service = oin_service
+        self.client_certificate_service = client_certificate_service
 
     def process(self, request: Request, token: str) -> TokenResult:
         """
@@ -38,11 +39,16 @@ class RefreshTokenGrantService:
             logger.error("invalid or expired refresh token.")
             raise OAuthInvalidClientError("The refresh token is invalid or expired.")
 
-        try:
-            self.oin_service.validate_refresh_oin(request, refresh_token_entry)
-        except OinValidationError as e:
-            logger.error("OIN validation failed during refresh: %s", e)
-            raise OAuthInvalidClientError(str(e))
+        cert_info = self.client_certificate_service.resolve(request)
+
+        if not refresh_token_entry.mtls_x5t_s256:
+            logger.error("missing stored mTLS certificate fingerprint on refresh token.")
+            raise OAuthInvalidClientError("mTLS certificate fingerprint mismatch.")
+
+        stored_fingerprint = refresh_token_entry.mtls_x5t_s256
+        if not hmac.compare_digest(stored_fingerprint, cert_info.fingerprint):
+            logger.error("mTLS certificate fingerprint mismatch during refresh.")
+            raise OAuthInvalidClientError("mTLS certificate fingerprint mismatch.")
 
         logger.debug("refreshing access token with scopes: %r", refresh_token_entry.scopes)
 
@@ -52,7 +58,7 @@ class RefreshTokenGrantService:
             UraNumber(refresh_token_entry.ura_number),
             refresh_token_entry.audience,
             refresh_token_entry.scopes,
-            refresh_token_entry.mtls_x5t_s256,
+            stored_fingerprint,
             kid,
             private_key,
             extra_claims=ExtraClaims(**refresh_token_entry.extra_claims),

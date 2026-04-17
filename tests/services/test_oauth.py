@@ -12,7 +12,7 @@ from app.config import ConfigOAuth
 from app.db.db import Database
 from app.db.models.oauth_refresh_token import OAuthRefreshTokenEntity
 from app.db.repository.oauth_refresh_repository import OAuthRefreshRepository
-from app.models.oin import OinNumber
+from app.models.oin import Oin
 from app.models.token_grants import ExtraClaims
 from app.models.ura import UraNumber
 from app.oauth_exceptions import OAuthError, OAuthInvalidClientError, OAuthInvalidRequestError
@@ -218,7 +218,7 @@ class TestGenerateTokens:
         # Allow 5 second difference
         assert abs((added_entity.expires_at - expected_exp).total_seconds()) < 5
 
-    def test_generate_tokens_stores_oin_number(self, oauth_service, mock_session_and_repo, private_key):
+    def test_generate_tokens_stores_oin(self, oauth_service, mock_session_and_repo, private_key):
         _, mock_repo = mock_session_and_repo
         oauth_service.generate_tokens(
             ura_number=UraNumber("12345678"),
@@ -228,13 +228,13 @@ class TestGenerateTokens:
             kid="key1",
             private_key=private_key,
             extra_claims=ExtraClaims(
-                oin_number=OinNumber("00000001000000000001"),
+                oin=Oin("00000001000000000001"),
                 source_id="src-id",
                 authorized_role="test-role",
             ),
         )
         added_entity = mock_repo.add_one.call_args[0][0]
-        assert added_entity.extra_claims["oin_number"] == "00000001000000000001"
+        assert added_entity.extra_claims["oin"] == "00000001000000000001"
 
     def test_generate_tokens_stores_source_id(self, oauth_service, mock_session_and_repo, private_key):
         _, mock_repo = mock_session_and_repo
@@ -246,7 +246,7 @@ class TestGenerateTokens:
             kid="key1",
             private_key=private_key,
             extra_claims=ExtraClaims(
-                oin_number=OinNumber("00000001000000000001"),
+                oin=Oin("00000001000000000001"),
                 source_id="src-42",
                 authorized_role="test-role",
             ),

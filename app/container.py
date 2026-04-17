@@ -5,6 +5,7 @@ import inject
 from app.config import Config, get_config
 from app.db.db import Database
 from app.services.ca import CaService
+from app.services.client_certificate import ClientCertificateService
 from app.services.jwks import JwksService
 from app.services.jwt import JwtService
 from app.services.oauth import OAuthService
@@ -40,6 +41,9 @@ def container_config(binder: inject.Binder) -> None:
     ca_service = CaService(config.oauth)
     binder.bind(CaService, ca_service)
 
+    client_certificate_service = ClientCertificateService(config.oauth, ca_service)
+    binder.bind(ClientCertificateService, client_certificate_service)
+
     oin_service = OinService(config.oin, ca_service, oin_enabled=config.oauth.oin_enabled)
     binder.bind(OinService, oin_service)
 
@@ -47,16 +51,15 @@ def container_config(binder: inject.Binder) -> None:
         oauth_service=oauth_service,
         jwks_service=jwks_service,
         jwt_service=jwt_service,
-        ca_service=ca_service,
+        client_certificate_service=client_certificate_service,
         oin_service=oin_service,
-        oauth_config=config.oauth,
     )
     binder.bind(ClientCredentialsGrantService, client_credentials_grant_service)
 
     refresh_token_grant_service = RefreshTokenGrantService(
         oauth_service=oauth_service,
         jwks_service=jwks_service,
-        oin_service=oin_service,
+        client_certificate_service=client_certificate_service,
     )
     binder.bind(RefreshTokenGrantService, refresh_token_grant_service)
 

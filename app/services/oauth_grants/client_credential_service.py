@@ -3,13 +3,11 @@ import logging
 from fastapi import Request
 from uzireader.uziserver import UziServer
 
-from app.config import ConfigOAuth
 from app.models.token_grants import CertCredentials, ExtraClaims, TokenResult
 from app.models.token_request import TokenRequest
 from app.models.ura import UraNumber
-from app.mtls import generate_fingerprint
 from app.oauth_exceptions import OAuthInvalidClientError
-from app.services.ca import CaService
+from app.services.client_certificate import ClientCertificateInfo, ClientCertificateService
 from app.services.jwks import JwksService
 from app.services.jwt import JsonException, JwtService
 from app.services.oauth import OAuthService
@@ -27,16 +25,14 @@ class ClientCredentialsGrantService:
         oauth_service: OAuthService,
         jwks_service: JwksService,
         jwt_service: JwtService,
-        ca_service: CaService,
+        client_certificate_service: ClientCertificateService,
         oin_service: OinService,
-        oauth_config: ConfigOAuth,
     ) -> None:
         self.oauth_service = oauth_service
         self.jwks_service = jwks_service
         self.jwt_service = jwt_service
-        self.ca_service = ca_service
+        self.client_certificate_service = client_certificate_service
         self.oin_service = oin_service
-        self.config = oauth_config
 
     def process(self, request: Request, form: TokenRequest) -> TokenResult:
         """
@@ -44,15 +40,14 @@ class ClientCredentialsGrantService:
         the certificate type (OIN, UZI server, or LDN server).
         Raises OAuthInvalidClientError on auth failure.
         """
-        oin_match = False
-        if self.config.oin_enabled:
-            oin_match, _ = self.ca_service.is_oin_certificate(request)
+        cert_info = self.client_certificate_service.resolve(request)
+        cert_type = cert_info.cert_type
 
-        if oin_match:
-            creds = self._process_oin_cert(request, form.scope, form.source_id, form.target_audience)
-        elif self.config.ldn_uzi_enabled and self.ca_service.is_uzi_server_certificate(request):
-            creds = self._process_uzi_cert(request, form.scope, form.target_audience)
-        elif self.config.ldn_uzi_enabled and self.ca_service.is_ldn_server_certificate(request):
+        if cert_type == "oin":
+            creds = self._process_oin_cert(cert_info, form.scope, form.source_id, form.target_audience)
+        elif cert_type == "uzi":
+            creds = self._process_uzi_cert(cert_info, form.scope, form.target_audience)
+        elif cert_type == "ldn":
             creds = self._process_ldn_cert(request, form.client_assertion_type, form.client_assertion)
         else:
             logger.error("unknown client certificate authority.")
@@ -62,21 +57,12 @@ class ClientCredentialsGrantService:
 
     def _process_oin_cert(
         self,
-        request: Request,
+        cert_info: ClientCertificateInfo,
         scope: str | None,
         source_id: str | None,
         target_audience: str | None,
     ) -> CertCredentials:
-        (is_oin_cert, oin_number) = self.ca_service.is_oin_certificate(request)
-        if not is_oin_cert:
-            raise OAuthInvalidClientError("Failed to extract OIN certificate from request.")
-
-        certs = self.ca_service.get_pem_from_request(request)
-        if not certs:
-            logger.error("failed to extract OIN certificate from request.")
-            raise OAuthInvalidClientError("Failed to extract OIN certificate from request.")
-
-        fingerprint = generate_fingerprint(certs[0].encode("ascii"))
+        oin = cert_info.oin
 
         if scope is None:
             logger.error("scope is required for OIN certificates.")
@@ -86,28 +72,28 @@ class ClientCredentialsGrantService:
             logger.error("scope %r not in allowed scopes", scope)
             raise OAuthInvalidClientError("Scope not recognized")
 
-        if oin_number is None:
-            logger.error("oin_number is required for OIN certificates.")
-            raise OAuthInvalidClientError("oin_number is required for OIN certificates.")
+        if oin is None:
+            logger.error("oin is required for OIN certificates.")
+            raise OAuthInvalidClientError("oin is required for OIN certificates.")
 
         if target_audience is None:
             logger.error("target audience is required for OIN certificates.")
             raise OAuthInvalidClientError("Target audience is required for OIN certificates.")
 
-        ura = self.oin_service.find_oin(oin_number, source_id)
+        ura = self.oin_service.find_oin(oin, source_id)
         if ura is None:
-            logger.error("failed to find OIN number: %r", oin_number)
-            raise OAuthInvalidClientError("OIN number or Source-ID not recognized")
+            logger.error("failed to find OIN: %r", oin)
+            raise OAuthInvalidClientError("OIN or Source-ID not recognized")
 
         extra_claims = ExtraClaims(
-            oin_number=oin_number,
+            oin=oin,
             source_id=source_id or None,
             authorized_role="authorized_role",  # @TODO: needs to be implemented correctly
         )
 
         return CertCredentials(
             ura_number=ura,
-            fingerprint=fingerprint,
+            fingerprint=cert_info.fingerprint,
             granted_scope=scope,
             extra_claims=extra_claims,
             target_audience=target_audience,
@@ -115,19 +101,12 @@ class ClientCredentialsGrantService:
 
     def _process_uzi_cert(
         self,
-        request: Request,
+        cert_info: ClientCertificateInfo,
         scope: str | None,
         target_audience: str | None,
     ) -> CertCredentials:
-        certs = self.ca_service.get_pem_from_request(request)
-        if not certs:
-            logger.error("failed to extract UZI server certificate from request.")
-            raise OAuthInvalidClientError("Failed to extract UZI server certificate from request.")
-
-        cert_pem = certs[0]
-        uzi_data = UziServer(verify="SUCCESS", cert=cert_pem)
+        uzi_data = UziServer(verify="SUCCESS", cert=cert_info.cert_pem)
         ura_number = UraNumber(uzi_data["SubscriberNumber"])
-        fingerprint = generate_fingerprint(cert_pem.encode("ascii"))
 
         if scope is None:
             logger.error("scope is required for UZI server certificates.")
@@ -143,7 +122,7 @@ class ClientCredentialsGrantService:
 
         return CertCredentials(
             ura_number=ura_number,
-            fingerprint=fingerprint,
+            fingerprint=cert_info.fingerprint,
             granted_scope=scope,
             target_audience=target_audience,
         )

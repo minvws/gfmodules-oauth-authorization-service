@@ -11,13 +11,13 @@ from app.dependencies import (
     get_jwks_service,
     get_refresh_token_grant_service,
 )
-from app.models.oin import OinNumber
+from app.models.oin import Oin
 from app.models.token_grants import TokenResult
 from app.oauth_exceptions import OAuthInvalidClientError
 from app.services.oauth_grants.client_credential_service import ClientCredentialsGrantService
 from app.services.oauth_grants.refresh_grant_service import RefreshTokenGrantService
 
-_OIN = OinNumber("00000001000000000001")
+_OIN = Oin("00000001000000000001")
 
 
 @pytest.fixture()
@@ -367,8 +367,8 @@ def test_token_refresh_token_delete_failure(test_client, mock_refresh_grant):
         "Failed to extract OIN certificate",
         "Scope is required",
         "Scope not recognized",
-        "oin_number is required",
-        "OIN number or Source-ID not recognized",
+        "oin is required",
+        "OIN or Source-ID not recognized",
     ],
 )
 def test_token_client_credentials_oin_errors(test_client, mock_client_credentials_grant, msg):
