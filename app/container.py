@@ -58,6 +58,7 @@ def container_config(binder: inject.Binder) -> None:
     refresh_token_grant_service = RefreshTokenGrantService(
         oauth_service=oauth_service,
         client_certificate_service=client_certificate_service,
+        oin_service=oin_service,
     )
     binder.bind(RefreshTokenGrantService, refresh_token_grant_service)
 

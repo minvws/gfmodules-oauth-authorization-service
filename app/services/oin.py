@@ -1,8 +1,6 @@
 import logging
-import warnings
 
 import requests
-from fastapi import Request
 
 from app.config import ConfigOIN
 from app.db.models.oauth_refresh_token import OAuthRefreshTokenEntity
@@ -10,6 +8,7 @@ from app.models.oin import Oin
 from app.models.ura import UraNumber
 from app.oauth_exceptions import OinValidationError
 from app.services.ca import CaService
+from app.services.client_certificate import ClientCertificateInfo
 
 logger = logging.getLogger(__name__)
 
@@ -54,28 +53,17 @@ class OinService:
 
     def validate_refresh_oin(
         self,
-        request: Request,
+        cert_info: ClientCertificateInfo,
         refresh_token_entry: OAuthRefreshTokenEntity,
     ) -> None:
         """
-        Deprecated: refresh validation now relies on mTLS certificate thumbprint matching.
-
         Validates OIN for a refresh token request.
         Raises OinValidationError on any validation failure.
         """
-        warnings.warn(
-            "OinService.validate_refresh_oin is deprecated; refresh validation now uses certificate thumbprint matching.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-
         if not self.oin_enabled:
-            return  # OIN validation is disabled, skip checks
+            return
 
-        (is_oin_cert, oin) = self.ca_service.is_oin_certificate(request)
-        if not is_oin_cert:
-            logger.error("failed to extract OIN certificate from request.")
-            raise OinValidationError("Failed to extract OIN certificate from request.")
+        oin = cert_info.oin
         if not isinstance(oin, Oin):
             logger.error("invalid OIN extracted from certificate: %r", oin)
             raise OinValidationError("Failed to extract valid OIN from certificate.")
