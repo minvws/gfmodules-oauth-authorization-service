@@ -76,6 +76,26 @@ class OAuthService:
 
         return access_token, refresh_token
 
+    def rotate_tokens(self, refresh_token_entry: OAuthRefreshTokenEntity) -> Tuple[str, str]:
+        access_token, refresh_token = self.generate_tokens(
+            UraNumber(refresh_token_entry.ura_number),
+            refresh_token_entry.audience,
+            refresh_token_entry.scopes,
+            refresh_token_entry.mtls_x5t_s256,
+            extra_claims=ExtraClaims(**refresh_token_entry.extra_claims),
+        )
+
+        try:
+            self._delete_refresh_token(refresh_token_entry)
+        except Exception:
+            # TODO: Maybe we should not ignore this as the old refresh token will still be valid until expiry.
+            logger.exception(
+                "failed to delete old refresh token for URA number: %r. Token may still be valid.",
+                refresh_token_entry.ura_number,
+            )
+
+        return access_token, refresh_token
+
     def get_well_known_metadata(self) -> Dict[str, Any]:
         base_url = self.config.base_url or ""
 
@@ -89,7 +109,7 @@ class OAuthService:
             "tls_client_certificate_bound_access_tokens": True,
         }
 
-    def delete_refresh_token(self, entity: OAuthRefreshTokenEntity) -> None:
+    def _delete_refresh_token(self, entity: OAuthRefreshTokenEntity) -> None:
         """
         Delete a refresh token by its ID.
         """

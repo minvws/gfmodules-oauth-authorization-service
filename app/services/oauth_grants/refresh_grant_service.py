@@ -4,8 +4,7 @@ import logging
 
 from fastapi import Request
 
-from app.models.token_grants import ExtraClaims, TokenResult
-from app.models.ura import UraNumber
+from app.models.token_grants import TokenResult
 from app.oauth_exceptions import OAuthInvalidClientError
 from app.services.client_certificate import ClientCertificateService
 from app.services.oauth import OAuthService
@@ -49,28 +48,13 @@ class RefreshTokenGrantService:
 
         logger.debug("refreshing access token with scopes: %r", refresh_token_entry.scopes)
 
-        (access_token, new_refresh_token) = self.oauth_service.generate_tokens(
-            UraNumber(refresh_token_entry.ura_number),
-            refresh_token_entry.audience,
-            refresh_token_entry.scopes,
-            stored_fingerprint,
-            extra_claims=ExtraClaims(**refresh_token_entry.extra_claims),
-        )
-
-        # Delete old refresh token only after new tokens are successfully generated
-        try:
-            self.oauth_service.delete_refresh_token(refresh_token_entry)
-        except Exception:
-            logger.exception(
-                "failed to delete old refresh token for URA number: %r. Token may still be valid.",
-                refresh_token_entry.ura_number,
-            )
+        access_token, refresh_token = self.oauth_service.rotate_tokens(refresh_token_entry)
 
         log_token_issued(logger, request, self.oauth_service, refresh_token_entry.ura_number)
 
         return TokenResult(
             access_token=access_token,
-            refresh_token=new_refresh_token,
+            refresh_token=refresh_token,
             scope=refresh_token_entry.scopes,
             ura_number=refresh_token_entry.ura_number,
         )

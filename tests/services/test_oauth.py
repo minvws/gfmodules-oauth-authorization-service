@@ -444,7 +444,7 @@ class TestDeleteRefreshToken:
             mtls_x5t_s256="fp",
         )
 
-        oauth_service.delete_refresh_token(entity)
+        oauth_service._delete_refresh_token(entity)
         mock_repo.delete_one.assert_called_once_with(entity)
 
     def test_delete_refresh_token_uses_session(self, oauth_service, mock_database):
@@ -457,7 +457,7 @@ class TestDeleteRefreshToken:
             mtls_x5t_s256="fp",
         )
 
-        oauth_service.delete_refresh_token(entity)
+        oauth_service._delete_refresh_token(entity)
         mock_database.get_db_session.assert_called_once()
 
 
@@ -499,6 +499,55 @@ class TestValidateRefreshToken:
             pass
 
         mock_database.get_db_session.assert_called_once()
+
+
+class TestRotateRefreshToken:
+    def test_rotate_tokens_maps_fields_and_deletes(self, oauth_service):
+        refresh_entry = OAuthRefreshTokenEntity(
+            ura_number="12345678",
+            token_sha256="hash",
+            audience="https://api.example.com",
+            scopes="epd:read",
+            expires_at=datetime.now(timezone.utc),
+            mtls_x5t_s256="fp",
+            extra_claims={"oin": "00000001000000000001", "source_id": "src-1"},
+        )
+
+        oauth_service.generate_tokens = Mock(return_value=("access", "refresh"))
+        oauth_service._delete_refresh_token = Mock()
+
+        result = oauth_service.rotate_tokens(refresh_entry)
+
+        assert result == ("access", "refresh")
+        oauth_service.generate_tokens.assert_called_once()
+        args, kwargs = oauth_service.generate_tokens.call_args
+        assert args[0] == UraNumber("12345678")
+        assert args[1] == "https://api.example.com"
+        assert args[2] == "epd:read"
+        assert args[3] == "fp"
+        assert kwargs["extra_claims"] == ExtraClaims(oin=Oin("00000001000000000001"), source_id="src-1")
+        oauth_service._delete_refresh_token.assert_called_once_with(refresh_entry)
+
+    def test_rotate_tokens_continues_when_delete_fails(self, oauth_service):
+        # TODO: We should not allow this to fail as the refresh token stays valid, but test it for now.
+        refresh_entry = OAuthRefreshTokenEntity(
+            ura_number="12345678",
+            token_sha256="hash",
+            audience="https://api.example.com",
+            scopes="epd:read",
+            expires_at=datetime.now(timezone.utc),
+            mtls_x5t_s256="fp",
+            extra_claims={},
+        )
+
+        oauth_service.generate_tokens = Mock(return_value=("access", "refresh"))
+        oauth_service._delete_refresh_token = Mock(side_effect=RuntimeError("db down"))
+
+        result = oauth_service.rotate_tokens(refresh_entry)
+
+        assert result == ("access", "refresh")
+        oauth_service.generate_tokens.assert_called_once()
+        oauth_service._delete_refresh_token.assert_called_once_with(refresh_entry)
 
 
 class TestGenerateString:

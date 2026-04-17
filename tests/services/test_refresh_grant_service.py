@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 from types import SimpleNamespace
-from unittest.mock import ANY, Mock
+from unittest.mock import Mock
 
 import pytest
 
@@ -43,8 +43,7 @@ def test_process_raises_on_fingerprint_mismatch(
         grant_service.process(Mock(), "raw-refresh-token")
 
     assert "mTLS certificate fingerprint mismatch." in str(exc_info.value)
-    oauth_service.generate_tokens.assert_not_called()
-    oauth_service.delete_refresh_token.assert_not_called()
+    oauth_service.rotate_tokens.assert_not_called()
 
 
 def test_process_raises_when_stored_fingerprint_missing(
@@ -60,7 +59,7 @@ def test_process_raises_when_stored_fingerprint_missing(
         grant_service.process(Mock(), "raw-refresh-token")
 
     assert "mTLS certificate fingerprint mismatch." in str(exc_info.value)
-    oauth_service.generate_tokens.assert_not_called()
+    oauth_service.rotate_tokens.assert_not_called()
 
 
 def test_process_uses_stored_fingerprint_on_success(
@@ -69,7 +68,7 @@ def test_process_uses_stored_fingerprint_on_success(
 ) -> None:
     grant_service, oauth_service, cert_service = service
     oauth_service.validate_refresh_token.return_value = refresh_entry
-    oauth_service.generate_tokens.return_value = ("access", "refresh")
+    oauth_service.rotate_tokens.return_value = ("access", "refresh")
     cert_service.resolve.return_value = SimpleNamespace(fingerprint="stored-fingerprint")
 
     result = grant_service.process(Mock(), "raw-refresh-token")
@@ -79,11 +78,4 @@ def test_process_uses_stored_fingerprint_on_success(
     assert result.scope == "epd:read"
     assert result.ura_number == "12345678"
 
-    oauth_service.generate_tokens.assert_called_once_with(
-        ANY,
-        "https://api.example.com",
-        "epd:read",
-        "stored-fingerprint",
-        extra_claims=ANY,
-    )
-    oauth_service.delete_refresh_token.assert_called_once_with(refresh_entry)
+    oauth_service.rotate_tokens.assert_called_once_with(refresh_entry)
