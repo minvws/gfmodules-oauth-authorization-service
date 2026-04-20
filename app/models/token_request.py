@@ -16,3 +16,4 @@ class TokenRequest(BaseModel):
     client_assertion_type: str | None = None
     client_assertion: str | None = None
     source_id: str | None = None
+    authorized_role: str | None = None
