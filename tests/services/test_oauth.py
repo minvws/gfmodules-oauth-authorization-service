@@ -528,8 +528,7 @@ class TestRotateRefreshToken:
         assert kwargs["extra_claims"] == ExtraClaims(oin=Oin("00000001000000000001"), source_id="src-1")
         oauth_service._delete_refresh_token.assert_called_once_with(refresh_entry)
 
-    def test_rotate_tokens_continues_when_delete_fails(self, oauth_service):
-        # TODO: We should not allow this to fail as the refresh token stays valid, but test it for now.
+    def test_rotate_tokens_raises_when_delete_fails(self, oauth_service):
         refresh_entry = OAuthRefreshTokenEntity(
             ura_number="12345678",
             token_sha256="hash",
@@ -543,10 +542,10 @@ class TestRotateRefreshToken:
         oauth_service.generate_tokens = Mock(return_value=("access", "refresh"))
         oauth_service._delete_refresh_token = Mock(side_effect=RuntimeError("db down"))
 
-        result = oauth_service.rotate_tokens(refresh_entry)
+        with pytest.raises(RuntimeError, match="db down"):
+            oauth_service.rotate_tokens(refresh_entry)
 
-        assert result == ("access", "refresh")
-        oauth_service.generate_tokens.assert_called_once()
+        oauth_service.generate_tokens.assert_not_called()
         oauth_service._delete_refresh_token.assert_called_once_with(refresh_entry)
 
 

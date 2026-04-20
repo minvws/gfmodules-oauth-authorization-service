@@ -77,6 +77,11 @@ class OAuthService:
         return access_token, refresh_token
 
     def rotate_tokens(self, refresh_token_entry: OAuthRefreshTokenEntity) -> Tuple[str, str]:
+        """
+        Delete refresh token and generate new OAuth2 access and refresh token
+        """
+        self._delete_refresh_token(refresh_token_entry)
+
         access_token, refresh_token = self.generate_tokens(
             UraNumber(refresh_token_entry.ura_number),
             refresh_token_entry.audience,
@@ -84,15 +89,6 @@ class OAuthService:
             refresh_token_entry.mtls_x5t_s256,
             extra_claims=ExtraClaims(**refresh_token_entry.extra_claims),
         )
-
-        try:
-            self._delete_refresh_token(refresh_token_entry)
-        except Exception:
-            # TODO: Maybe we should not ignore this as the old refresh token will still be valid until expiry.
-            logger.exception(
-                "failed to delete old refresh token for URA number: %r. Token may still be valid.",
-                refresh_token_entry.ura_number,
-            )
 
         return access_token, refresh_token
 
