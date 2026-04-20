@@ -15,14 +15,16 @@ from app.db.repository.oauth_refresh_repository import OAuthRefreshRepository
 from app.models.token_grants import ExtraClaims
 from app.models.ura import UraNumber
 from app.oauth_exceptions import OAuthInvalidClientError
+from app.services.jwks import JwksService
 
 logger = logging.getLogger(__name__)
 
 
 class OAuthService:
-    def __init__(self, database: Database, config: ConfigOAuth) -> None:
+    def __init__(self, database: Database, config: ConfigOAuth, jwks_service: JwksService) -> None:
         self.config = config
         self.database = database
+        self.jwks_service = jwks_service
 
     def generate_tokens(
         self,
@@ -30,14 +32,15 @@ class OAuthService:
         target_aud: str,
         scopes: str,
         fingerprint: str,
-        kid: str,
-        private_key: Any,
         extra_claims: ExtraClaims | None = None,
     ) -> Tuple[str, str]:
         """
         Generate an OAuth2 access and refresh token
         """
         now = int(time.time())
+        kid = self.jwks_service.get_active_kid()
+        private_key = self.jwks_service.get_private_key(kid)
+
         payload: Dict[str, Any] = {
             "iss": self.config.base_url,
             "aud": target_aud,
@@ -73,6 +76,22 @@ class OAuthService:
 
         return access_token, refresh_token
 
+    def rotate_tokens(self, refresh_token_entry: OAuthRefreshTokenEntity) -> Tuple[str, str]:
+        """
+        Delete refresh token and generate new OAuth2 access and refresh token
+        """
+        self._delete_refresh_token(refresh_token_entry)
+
+        access_token, refresh_token = self.generate_tokens(
+            UraNumber(refresh_token_entry.ura_number),
+            refresh_token_entry.audience,
+            refresh_token_entry.scopes,
+            refresh_token_entry.mtls_x5t_s256,
+            extra_claims=ExtraClaims(**refresh_token_entry.extra_claims),
+        )
+
+        return access_token, refresh_token
+
     def get_well_known_metadata(self) -> Dict[str, Any]:
         base_url = self.config.base_url or ""
 
@@ -86,7 +105,7 @@ class OAuthService:
             "tls_client_certificate_bound_access_tokens": True,
         }
 
-    def delete_refresh_token(self, entity: OAuthRefreshTokenEntity) -> None:
+    def _delete_refresh_token(self, entity: OAuthRefreshTokenEntity) -> None:
         """
         Delete a refresh token by its ID.
         """
@@ -105,7 +124,7 @@ class OAuthService:
                 logger.debug("invalid or expired refresh token")
                 raise OAuthInvalidClientError("Invalid or expired refresh token")
 
-            # Expiry and revokation already checked during retrieval
+            # Expiry and revocation already checked during retrieval
             session.expunge(refresh_token)
             return refresh_token
 

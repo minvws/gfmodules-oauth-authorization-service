@@ -1,7 +1,7 @@
 from typing import Any
 
 
-class OinNumber:
+class Oin:
     """
     Representation of an OIN (Organisatie-identificatienummer), consisting of:
       - prefix: 8 digits identifying the issuing authority
@@ -15,19 +15,19 @@ class OinNumber:
 
     def __init__(self, value: Any) -> None:
         if not isinstance(value, (int, str)):
-            raise ValueError(f"OIN number must be a string or integer, got {type(value).__name__}")
+            raise ValueError(f"OIN must be a string or integer, got {type(value).__name__}")
 
         if isinstance(value, int) and value < 0:
-            raise ValueError("OIN number must be a positive integer")
+            raise ValueError("OIN must be a positive integer")
 
         str_value = str(value)
 
         if not str_value.isdigit():
-            raise ValueError("OIN number must contain digits only")
+            raise ValueError("OIN must contain digits only")
 
         if len(str_value) != self.TOTAL_LENGTH:
             raise ValueError(
-                f"OIN number must be exactly {self.TOTAL_LENGTH} digits "
+                f"OIN must be exactly {self.TOTAL_LENGTH} digits "
                 f"({self.PREFIX_LENGTH} prefix + {self.NUMBER_LENGTH} number), got {len(str_value)}"
             )
 
@@ -42,10 +42,10 @@ class OinNumber:
         return self.value
 
     def __repr__(self) -> str:
-        return f"OinNumber({self.prefix}, {self.number})"
+        return f"Oin({self.prefix}, {self.number})"
 
     def __eq__(self, other: Any) -> bool:
-        if isinstance(other, OinNumber):
+        if isinstance(other, Oin):
             return self.value == other.value
         return False
 

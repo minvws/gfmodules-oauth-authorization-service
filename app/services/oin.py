@@ -1,14 +1,14 @@
 import logging
 
 import requests
-from fastapi import Request
 
 from app.config import ConfigOIN
 from app.db.models.oauth_refresh_token import OAuthRefreshTokenEntity
-from app.models.oin import OinNumber
+from app.models.oin import Oin
 from app.models.ura import UraNumber
 from app.oauth_exceptions import OinValidationError
 from app.services.ca import CaService
+from app.services.client_certificate import ClientCertificateInfo
 
 logger = logging.getLogger(__name__)
 
@@ -23,11 +23,11 @@ class OinService:
 
     def find_oin(
         self,
-        oin: OinNumber,
+        oin: Oin,
         source_id: str | None = None,
     ) -> UraNumber | None:
         """
-        Find ura number based on OIN number and source.
+        Find ura number based on OIN and source.
         Returns a UraNumber, or None if not found.
         """
         r = requests.get(
@@ -48,12 +48,12 @@ class OinService:
                 logger.debug("OIN %s/%s resolved to URA %s", oin, source_id, entry["ura_number"])
                 return UraNumber(entry["ura_number"])
 
-        logger.debug("No source-id entry found for OIN number %s/%s", oin, source_id)
+        logger.debug("No source-id entry found for OIN %s/%s", oin, source_id)
         return None
 
     def validate_refresh_oin(
         self,
-        request: Request,
+        cert_info: ClientCertificateInfo,
         refresh_token_entry: OAuthRefreshTokenEntity,
     ) -> None:
         """
@@ -61,30 +61,27 @@ class OinService:
         Raises OinValidationError on any validation failure.
         """
         if not self.oin_enabled:
-            return  # OIN validation is disabled, skip checks
+            return
 
-        (is_oin_cert, oin_number) = self.ca_service.is_oin_certificate(request)
-        if not is_oin_cert:
-            logger.error("failed to extract OIN certificate from request.")
-            raise OinValidationError("Failed to extract OIN certificate from request.")
-        if not isinstance(oin_number, OinNumber):
-            logger.error("invalid OIN number extracted from certificate: %r", oin_number)
-            raise OinValidationError("Failed to extract valid OIN number from certificate.")
+        oin = cert_info.oin
+        if not isinstance(oin, Oin):
+            logger.error("invalid OIN extracted from certificate: %r", oin)
+            raise OinValidationError("Failed to extract valid OIN from certificate.")
 
         stored_claims = refresh_token_entry.extra_claims
         source_id_stored = stored_claims.get("source_id")
-        if self.find_oin(oin_number, source_id_stored) is None:
-            logger.error("OIN %r is inactive.", str(oin_number))
+        if self.find_oin(oin, source_id_stored) is None:
+            logger.error("OIN %r is inactive.", str(oin))
             raise OinValidationError("The OIN is inactive.")
 
-        oin_stored = stored_claims.get("oin_number")
+        oin_stored = stored_claims.get("oin")
         if oin_stored is None:
             logger.error("OIN not found in stored claims.")
             raise OinValidationError("OIN not found in stored claims.")
-        if oin_stored != str(oin_number):
+        if oin_stored != str(oin):
             logger.error(
                 "OIN mismatch during refresh: cert %r, stored %r",
-                str(oin_number),
+                str(oin),
                 oin_stored,
             )
             raise OinValidationError("OIN mismatch.")

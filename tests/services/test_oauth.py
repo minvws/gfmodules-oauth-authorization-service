@@ -12,10 +12,11 @@ from app.config import ConfigOAuth
 from app.db.db import Database
 from app.db.models.oauth_refresh_token import OAuthRefreshTokenEntity
 from app.db.repository.oauth_refresh_repository import OAuthRefreshRepository
-from app.models.oin import OinNumber
+from app.models.oin import Oin
 from app.models.token_grants import ExtraClaims
 from app.models.ura import UraNumber
 from app.oauth_exceptions import OAuthError, OAuthInvalidClientError, OAuthInvalidRequestError
+from app.services.jwks import JwksService
 from app.services.oauth import OAuthService, generate_string
 
 
@@ -47,8 +48,16 @@ def mock_config():
 
 
 @pytest.fixture
-def oauth_service(mock_database, mock_config):
-    return OAuthService(mock_database, mock_config)
+def mock_jwks_service(private_key):
+    jwks_service = Mock(spec=JwksService)
+    jwks_service.get_active_kid.return_value = "key1"
+    jwks_service.get_private_key.return_value = private_key
+    return jwks_service
+
+
+@pytest.fixture
+def oauth_service(mock_database, mock_config, mock_jwks_service):
+    return OAuthService(mock_database, mock_config, mock_jwks_service)
 
 
 @pytest.fixture
@@ -62,32 +71,32 @@ def mock_session_and_repo(mock_database):
 
 
 class TestOAuthServiceInit:
-    def test_init_stores_database(self, mock_database, mock_config):
-        service = OAuthService(mock_database, mock_config)
+    def test_init_stores_database(self, mock_database, mock_config, mock_jwks_service):
+        service = OAuthService(mock_database, mock_config, mock_jwks_service)
         assert service.database == mock_database
 
-    def test_init_stores_config(self, mock_database, mock_config):
-        service = OAuthService(mock_database, mock_config)
+    def test_init_stores_config(self, mock_database, mock_config, mock_jwks_service):
+        service = OAuthService(mock_database, mock_config, mock_jwks_service)
         assert service.config == mock_config
+
+    def test_init_stores_jwks_service(self, mock_database, mock_config, mock_jwks_service):
+        service = OAuthService(mock_database, mock_config, mock_jwks_service)
+        assert service.jwks_service is mock_jwks_service
 
 
 class TestGenerateTokens:
-    def test_generate_tokens_success(self, oauth_service, mock_session_and_repo, private_key):
+    def test_generate_tokens_success(self, oauth_service, mock_session_and_repo):
         mock_session, mock_repo = mock_session_and_repo
 
         ura_number = UraNumber("12345678")
         target_aud = "https://api.example.com"
         scopes = "epd:read epd:write"
         fingerprint = "test-fingerprint-123"
-        kid = "key1"
-
         access_token, refresh_token = oauth_service.generate_tokens(
             ura_number=ura_number,
             target_aud=target_aud,
             scopes=scopes,
             fingerprint=fingerprint,
-            kid=kid,
-            private_key=private_key,
         )
 
         # Verify access token
@@ -104,22 +113,18 @@ class TestGenerateTokens:
         added_entity = mock_repo.add_one.call_args[0][0]
         assert isinstance(added_entity, OAuthRefreshTokenEntity)
 
-    def test_generate_tokens_access_token_claims(self, oauth_service, mock_session_and_repo, private_key):
+    def test_generate_tokens_access_token_claims(self, oauth_service, mock_session_and_repo):
         mock_session, mock_repo = mock_session_and_repo
 
         ura_number = UraNumber("87654321")
         target_aud = "https://api.example.com"
         scopes = "prs:read"
         fingerprint = "fp-value"
-        kid = "key2"
-
         access_token, _ = oauth_service.generate_tokens(
             ura_number=ura_number,
             target_aud=target_aud,
             scopes=scopes,
             fingerprint=fingerprint,
-            kid=kid,
-            private_key=private_key,
         )
 
         # Decode without verification to check claims
@@ -135,7 +140,7 @@ class TestGenerateTokens:
         assert "exp" in decoded
         assert "jti" in decoded
 
-    def test_generate_tokens_access_token_expiry(self, oauth_service, mock_session_and_repo, private_key):
+    def test_generate_tokens_access_token_expiry(self, oauth_service, mock_session_and_repo):
         mock_session, mock_repo = mock_session_and_repo
 
         now = int(time.time())
@@ -145,8 +150,6 @@ class TestGenerateTokens:
             target_aud="https://api.example.com",
             scopes="epd:read",
             fingerprint="fp",
-            kid="key1",
-            private_key=private_key,
         )
 
         decoded = jwt.decode(access_token, options={"verify_signature": False})
@@ -159,28 +162,91 @@ class TestGenerateTokens:
         assert abs(decoded["iat"] - now) < 5
         assert abs(decoded["nbf"] - now) < 5
 
-    def test_generate_tokens_access_token_header(self, oauth_service, mock_session_and_repo, private_key):
+    def test_generate_tokens_access_token_header(self, oauth_service, mock_session_and_repo):
         mock_session, mock_repo = mock_session_and_repo
-
-        kid = "test-kid-123"
+        oauth_service.jwks_service.get_active_kid.return_value = "test-kid-123"
 
         access_token, _ = oauth_service.generate_tokens(
             ura_number=UraNumber("12345678"),
             target_aud="https://api.example.com",
             scopes="epd:read",
             fingerprint="fp",
-            kid=kid,
-            private_key=private_key,
         )
 
         # Get unverified header
         header = jwt.get_unverified_header(access_token)
 
-        assert header["kid"] == kid
+        assert header["kid"] == "test-kid-123"
         assert header["typ"] == "JWT"
         assert header["alg"] == "RS256"
 
-    def test_generate_tokens_refresh_token_entity(self, oauth_service, mock_session_and_repo, private_key):
+    def test_generate_tokens_uses_key_returned_for_active_kid(self, oauth_service, mock_session_and_repo):
+        mock_session, mock_repo = mock_session_and_repo
+        key2 = rsa.generate_private_key(public_exponent=65537, key_size=2048, backend=default_backend())
+
+        oauth_service.jwks_service.get_active_kid.return_value = "key2"
+        oauth_service.jwks_service.get_private_key.return_value = key2
+
+        access_token, _ = oauth_service.generate_tokens(
+            ura_number=UraNumber("12345678"),
+            target_aud="https://api.example.com",
+            scopes="epd:read",
+            fingerprint="fp",
+        )
+
+        header = jwt.get_unverified_header(access_token)
+        assert header["kid"] == "key2"
+        oauth_service.jwks_service.get_private_key.assert_called_once_with("key2")
+
+        decoded = jwt.decode(
+            access_token,
+            key2.public_key(),
+            algorithms=["RS256"],
+            audience="https://api.example.com",
+            issuer=oauth_service.config.base_url,
+        )
+        assert decoded["sub"] == "12345678"
+
+    def test_generate_tokens_raises_when_no_key_for_active_kid(self, oauth_service, mock_session_and_repo):
+        mock_session, mock_repo = mock_session_and_repo
+        oauth_service.jwks_service.get_active_kid.return_value = "missing-kid"
+        oauth_service.jwks_service.get_private_key.side_effect = KeyError("missing-kid")
+
+        with pytest.raises(KeyError, match="missing-kid"):
+            oauth_service.generate_tokens(
+                ura_number=UraNumber("12345678"),
+                target_aud="https://api.example.com",
+                scopes="epd:read",
+                fingerprint="fp",
+            )
+
+        mock_repo.add_one.assert_not_called()
+
+    def test_generate_tokens_fails_signature_verification_with_wrong_key(
+        self,
+        oauth_service,
+        mock_session_and_repo,
+    ):
+        mock_session, mock_repo = mock_session_and_repo
+        wrong_key = rsa.generate_private_key(public_exponent=65537, key_size=2048, backend=default_backend())
+
+        access_token, _ = oauth_service.generate_tokens(
+            ura_number=UraNumber("12345678"),
+            target_aud="https://api.example.com",
+            scopes="epd:read",
+            fingerprint="fp",
+        )
+
+        with pytest.raises(jwt.InvalidSignatureError):
+            jwt.decode(
+                access_token,
+                wrong_key.public_key(),
+                algorithms=["RS256"],
+                audience="https://api.example.com",
+                issuer=oauth_service.config.base_url,
+            )
+
+    def test_generate_tokens_refresh_token_entity(self, oauth_service, mock_session_and_repo):
         mock_session, mock_repo = mock_session_and_repo
 
         ura_number = UraNumber("99887766")
@@ -195,8 +261,6 @@ class TestGenerateTokens:
             target_aud=target_aud,
             scopes=scopes,
             fingerprint=fingerprint,
-            kid="key1",
-            private_key=private_key,
         )
 
         # Get the entity that was added
@@ -218,35 +282,31 @@ class TestGenerateTokens:
         # Allow 5 second difference
         assert abs((added_entity.expires_at - expected_exp).total_seconds()) < 5
 
-    def test_generate_tokens_stores_oin_number(self, oauth_service, mock_session_and_repo, private_key):
+    def test_generate_tokens_stores_oin(self, oauth_service, mock_session_and_repo):
         _, mock_repo = mock_session_and_repo
         oauth_service.generate_tokens(
             ura_number=UraNumber("12345678"),
             target_aud="https://api.example.com",
             scopes="epd:read",
             fingerprint="fp",
-            kid="key1",
-            private_key=private_key,
             extra_claims=ExtraClaims(
-                oin_number=OinNumber("00000001000000000001"),
+                oin=Oin("00000001000000000001"),
                 source_id="src-id",
                 authorized_role="test-role",
             ),
         )
         added_entity = mock_repo.add_one.call_args[0][0]
-        assert added_entity.extra_claims["oin_number"] == "00000001000000000001"
+        assert added_entity.extra_claims["oin"] == "00000001000000000001"
 
-    def test_generate_tokens_stores_source_id(self, oauth_service, mock_session_and_repo, private_key):
+    def test_generate_tokens_stores_source_id(self, oauth_service, mock_session_and_repo):
         _, mock_repo = mock_session_and_repo
         oauth_service.generate_tokens(
             ura_number=UraNumber("12345678"),
             target_aud="https://api.example.com",
             scopes="epd:read",
             fingerprint="fp",
-            kid="key1",
-            private_key=private_key,
             extra_claims=ExtraClaims(
-                oin_number=OinNumber("00000001000000000001"),
+                oin=Oin("00000001000000000001"),
                 source_id="src-42",
                 authorized_role="test-role",
             ),
@@ -254,20 +314,18 @@ class TestGenerateTokens:
         added_entity = mock_repo.add_one.call_args[0][0]
         assert added_entity.extra_claims["source_id"] == "src-42"
 
-    def test_generate_tokens_oin_defaults_to_none(self, oauth_service, mock_session_and_repo, private_key):
+    def test_generate_tokens_oin_defaults_to_none(self, oauth_service, mock_session_and_repo):
         _, mock_repo = mock_session_and_repo
         oauth_service.generate_tokens(
             ura_number=UraNumber("12345678"),
             target_aud="https://api.example.com",
             scopes="epd:read",
             fingerprint="fp",
-            kid="key1",
-            private_key=private_key,
         )
         added_entity = mock_repo.add_one.call_args[0][0]
         assert added_entity.extra_claims == {}
 
-    def test_generate_tokens_unique_jti(self, oauth_service, mock_session_and_repo, private_key):
+    def test_generate_tokens_unique_jti(self, oauth_service, mock_session_and_repo):
         mock_session, mock_repo = mock_session_and_repo
 
         access_token1, _ = oauth_service.generate_tokens(
@@ -275,8 +333,6 @@ class TestGenerateTokens:
             target_aud="https://api.example.com",
             scopes="epd:read",
             fingerprint="fp",
-            kid="key1",
-            private_key=private_key,
         )
 
         access_token2, _ = oauth_service.generate_tokens(
@@ -284,8 +340,6 @@ class TestGenerateTokens:
             target_aud="https://api.example.com",
             scopes="epd:read",
             fingerprint="fp",
-            kid="key1",
-            private_key=private_key,
         )
 
         decoded1 = jwt.decode(access_token1, options={"verify_signature": False})
@@ -293,7 +347,7 @@ class TestGenerateTokens:
 
         assert decoded1["jti"] != decoded2["jti"]
 
-    def test_generate_tokens_unique_refresh_tokens(self, oauth_service, mock_session_and_repo, private_key):
+    def test_generate_tokens_unique_refresh_tokens(self, oauth_service, mock_session_and_repo):
         mock_session, mock_repo = mock_session_and_repo
 
         _, refresh_token1 = oauth_service.generate_tokens(
@@ -301,8 +355,6 @@ class TestGenerateTokens:
             target_aud="https://api.example.com",
             scopes="epd:read",
             fingerprint="fp",
-            kid="key1",
-            private_key=private_key,
         )
 
         _, refresh_token2 = oauth_service.generate_tokens(
@@ -310,8 +362,6 @@ class TestGenerateTokens:
             target_aud="https://api.example.com",
             scopes="epd:read",
             fingerprint="fp",
-            kid="key1",
-            private_key=private_key,
         )
 
         assert refresh_token1 != refresh_token2
@@ -324,8 +374,6 @@ class TestGenerateTokens:
             target_aud="https://api.example.com",
             scopes="epd:read",
             fingerprint="fp",
-            kid="key1",
-            private_key=private_key,
         )
 
         # Should be able to decode with public key
@@ -369,7 +417,7 @@ class TestGetWellKnownMetadata:
 
     def test_get_well_known_metadata_empty_base_url(self, mock_database, mock_config):
         mock_config.base_url = ""
-        service = OAuthService(mock_database, mock_config)
+        service = OAuthService(mock_database, mock_config, Mock())
 
         metadata = service.get_well_known_metadata()
         assert metadata["issuer"] == ""
@@ -377,7 +425,7 @@ class TestGetWellKnownMetadata:
 
     def test_get_well_known_metadata_none_base_url(self, mock_database, mock_config):
         mock_config.base_url = None
-        service = OAuthService(mock_database, mock_config)
+        service = OAuthService(mock_database, mock_config, Mock())
 
         metadata = service.get_well_known_metadata()
         assert metadata["issuer"] == ""
@@ -396,7 +444,7 @@ class TestDeleteRefreshToken:
             mtls_x5t_s256="fp",
         )
 
-        oauth_service.delete_refresh_token(entity)
+        oauth_service._delete_refresh_token(entity)
         mock_repo.delete_one.assert_called_once_with(entity)
 
     def test_delete_refresh_token_uses_session(self, oauth_service, mock_database):
@@ -409,7 +457,7 @@ class TestDeleteRefreshToken:
             mtls_x5t_s256="fp",
         )
 
-        oauth_service.delete_refresh_token(entity)
+        oauth_service._delete_refresh_token(entity)
         mock_database.get_db_session.assert_called_once()
 
 
@@ -451,6 +499,54 @@ class TestValidateRefreshToken:
             pass
 
         mock_database.get_db_session.assert_called_once()
+
+
+class TestRotateRefreshToken:
+    def test_rotate_tokens_maps_fields_and_deletes(self, oauth_service):
+        refresh_entry = OAuthRefreshTokenEntity(
+            ura_number="12345678",
+            token_sha256="hash",
+            audience="https://api.example.com",
+            scopes="epd:read",
+            expires_at=datetime.now(timezone.utc),
+            mtls_x5t_s256="fp",
+            extra_claims={"oin": "00000001000000000001", "source_id": "src-1"},
+        )
+
+        oauth_service.generate_tokens = Mock(return_value=("access", "refresh"))
+        oauth_service._delete_refresh_token = Mock()
+
+        result = oauth_service.rotate_tokens(refresh_entry)
+
+        assert result == ("access", "refresh")
+        oauth_service.generate_tokens.assert_called_once()
+        args, kwargs = oauth_service.generate_tokens.call_args
+        assert args[0] == UraNumber("12345678")
+        assert args[1] == "https://api.example.com"
+        assert args[2] == "epd:read"
+        assert args[3] == "fp"
+        assert kwargs["extra_claims"] == ExtraClaims(oin=Oin("00000001000000000001"), source_id="src-1")
+        oauth_service._delete_refresh_token.assert_called_once_with(refresh_entry)
+
+    def test_rotate_tokens_raises_when_delete_fails(self, oauth_service):
+        refresh_entry = OAuthRefreshTokenEntity(
+            ura_number="12345678",
+            token_sha256="hash",
+            audience="https://api.example.com",
+            scopes="epd:read",
+            expires_at=datetime.now(timezone.utc),
+            mtls_x5t_s256="fp",
+            extra_claims={},
+        )
+
+        oauth_service.generate_tokens = Mock(return_value=("access", "refresh"))
+        oauth_service._delete_refresh_token = Mock(side_effect=RuntimeError("db down"))
+
+        with pytest.raises(RuntimeError, match="db down"):
+            oauth_service.rotate_tokens(refresh_entry)
+
+        oauth_service.generate_tokens.assert_not_called()
+        oauth_service._delete_refresh_token.assert_called_once_with(refresh_entry)
 
 
 class TestGenerateString:
@@ -540,8 +636,6 @@ class TestIntegration:
             target_aud="https://api.example.com",
             scopes="epd:read epd:write",
             fingerprint="test-fp",
-            kid="key1",
-            private_key=private_key,
         )
 
         # Verify access token can be decoded
@@ -580,8 +674,6 @@ class TestIntegration:
             target_aud="https://api.example.com",
             scopes="epd:read",
             fingerprint="fp",
-            kid="key1",
-            private_key=private_key,
         )
 
         decoded = jwt.decode(access_token, options={"verify_signature": False})

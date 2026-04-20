@@ -7,7 +7,7 @@ from fastapi import Request
 from OpenSSL import crypto
 
 from app.config import ConfigOAuth
-from app.models.oin import OinNumber
+from app.models.oin import Oin
 
 SSL_CLIENT_CERT_HEADER_NAME = "x-forwarded-tls-client-cert"
 
@@ -35,7 +35,7 @@ class CaService:
         self._oin_store = crypto.X509Store()
         self._oin_store.load_locations(cafile=config.oin_ca_cert)
 
-    def is_oin_certificate(self, request: Request) -> tuple[bool, OinNumber | None]:
+    def is_oin_certificate(self, request: Request) -> tuple[bool, Oin | None]:
         """
         Determines if the server certificate is an OIN certificate signed by the OIN CA.
         """
@@ -43,7 +43,7 @@ class CaService:
             logger.debug("server certificate not found or CA verification failed.")
             return False, None
 
-        # Check for OIN number inside the cert
+        # Check for OIN inside the cert
         certs = self.get_pem_from_request(request)
         if not certs:
             logger.debug("client certificate not found or verification failed.")
@@ -62,10 +62,10 @@ class CaService:
 
         # Check if serial is 20 chars long, and contains only numbers
         if serial is None or len(serial) != 20 or not str(serial).isdigit():
-            logger.debug("serial number %r is not a valid OIN number", serial)
+            logger.debug("serial number %r is not a valid OIN", serial)
             return False, None
 
-        return True, OinNumber(serial)
+        return True, Oin(serial)
 
     def is_uzi_server_certificate(self, request: Request) -> bool:
         """
