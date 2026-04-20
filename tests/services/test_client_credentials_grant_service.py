@@ -59,6 +59,7 @@ def _form() -> TokenRequest:
         source_id="src-1",
         client_assertion_type=CLIENT_ASSERTION_TYPE,
         client_assertion="jwt",
+        authorized_role="source",
     )
 
 
@@ -85,7 +86,11 @@ def test_process_routes_oin_to_oin_handler(
 
     assert result == expected
     process_oin.assert_called_once_with(
-        cert_service.resolve.return_value, form.scope, form.source_id, form.target_audience
+        cert_service.resolve.return_value,
+        form.scope,
+        form.source_id,
+        form.target_audience,
+        form.authorized_role,
     )
     issue_tokens.assert_called_once_with(request, creds)
 
@@ -170,7 +175,7 @@ def test_process_oin_cert_success(
     jwt_service.validate_scope.return_value = True
     oin_service.find_oin.return_value = UraNumber("12345678")
 
-    creds = service._process_oin_cert(cert_info, "epd:read", "src-1", "https://api.example.com")
+    creds = service._process_oin_cert(cert_info, "epd:read", "src-1", "https://api.example.com", "consulting")
 
     assert creds.ura_number == UraNumber("12345678")
     assert creds.fingerprint == "fp"
@@ -179,6 +184,7 @@ def test_process_oin_cert_success(
     assert creds.extra_claims is not None
     assert creds.extra_claims.oin == Oin("00000001000000000001")
     assert creds.extra_claims.source_id == "src-1"
+    assert creds.extra_claims.authorized_role == "consulting"
 
 
 def test_process_oin_cert_raises_when_oin_missing(
@@ -190,7 +196,7 @@ def test_process_oin_cert_raises_when_oin_missing(
     jwt_service.validate_scope.return_value = True
 
     with pytest.raises(OAuthInvalidClientError, match="oin is required"):
-        service._process_oin_cert(cert_info, "epd:read", "src-1", "https://api.example.com")
+        service._process_oin_cert(cert_info, "epd:read", "src-1", "https://api.example.com", "source")
 
 
 def test_process_uzi_cert_raises_when_scope_invalid(
@@ -202,7 +208,8 @@ def test_process_uzi_cert_raises_when_scope_invalid(
     jwt_service.validate_scope.return_value = False
 
     with patch(
-        "app.services.oauth_grants.client_credential_service.UziServer", return_value={"SubscriberNumber": "12345678"}
+        "app.services.oauth_grants.client_credential_service.UziServer",
+        return_value={"SubscriberNumber": "12345678"},
     ):
         with pytest.raises(OAuthInvalidClientError, match="Scope not recognized"):
             service._process_uzi_cert(cert_info, "epd:read", "https://api.example.com")
@@ -217,7 +224,8 @@ def test_process_uzi_cert_success(
     jwt_service.validate_scope.return_value = True
 
     with patch(
-        "app.services.oauth_grants.client_credential_service.UziServer", return_value={"SubscriberNumber": "12345678"}
+        "app.services.oauth_grants.client_credential_service.UziServer",
+        return_value={"SubscriberNumber": "12345678"},
     ):
         creds = service._process_uzi_cert(cert_info, "epd:read", "https://api.example.com")
 

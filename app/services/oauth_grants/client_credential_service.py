@@ -7,7 +7,10 @@ from app.models.token_grants import CertCredentials, ExtraClaims, TokenResult
 from app.models.token_request import TokenRequest
 from app.models.ura import UraNumber
 from app.oauth_exceptions import OAuthInvalidClientError
-from app.services.client_certificate import ClientCertificateInfo, ClientCertificateService
+from app.services.client_certificate import (
+    ClientCertificateInfo,
+    ClientCertificateService,
+)
 from app.services.jwt import JsonException, JwtService
 from app.services.oauth import OAuthService
 from app.services.oauth_grants.utils import log_token_issued
@@ -41,7 +44,13 @@ class ClientCredentialsGrantService:
         cert_type = cert_info.cert_type
 
         if cert_type == "oin":
-            creds = self._process_oin_cert(cert_info, form.scope, form.source_id, form.target_audience)
+            creds = self._process_oin_cert(
+                cert_info,
+                form.scope,
+                form.source_id,
+                form.target_audience,
+                form.authorized_role,
+            )
         elif cert_type == "uzi":
             creds = self._process_uzi_cert(cert_info, form.scope, form.target_audience)
         elif cert_type == "ldn":
@@ -58,6 +67,7 @@ class ClientCredentialsGrantService:
         scope: str | None,
         source_id: str | None,
         target_audience: str | None,
+        authorized_role: str | None,
     ) -> CertCredentials:
         oin = cert_info.oin
 
@@ -77,6 +87,10 @@ class ClientCredentialsGrantService:
             logger.error("target audience is required for OIN certificates.")
             raise OAuthInvalidClientError("Target audience is required for OIN certificates.")
 
+        if authorized_role is None:
+            logger.error("authorized role is required for OIN certificates")
+            raise OAuthInvalidClientError("Authorized role is required for OIN certificates")
+
         ura = self.oin_service.find_oin(oin, source_id)
         if ura is None:
             logger.error("failed to find OIN: %r", oin)
@@ -85,7 +99,7 @@ class ClientCredentialsGrantService:
         extra_claims = ExtraClaims(
             oin=oin,
             source_id=source_id or None,
-            authorized_role="authorized_role",  # @TODO: needs to be implemented correctly
+            authorized_role=authorized_role,
         )
 
         return CertCredentials(
