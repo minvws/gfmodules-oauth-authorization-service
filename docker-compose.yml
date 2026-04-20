@@ -6,11 +6,8 @@ services:
         NEW_UID: ${NEW_UID:-1000}
         NEW_GID: ${NEW_GID:-1000}
       dockerfile: docker/Dockerfile
-    environment:
-        FASTAPI_CONFIG_PATH: /src/app.conf
     volumes:
       - ./:/src
-      - ./secrets:/src/secrets
     ports:
       - 8532:8532
     healthcheck:
@@ -30,9 +27,9 @@ services:
     ports:
       - "8533:443"
     volumes:
-      - "./secrets:/usr/local/secrets"
-      - "./docker/httpd.conf:/usr/local/apache2/conf/httpd.conf"
-      - "./docker/httpd-ssl.conf:/usr/local/apache2/conf/extra/httpd-ssl.conf"
+      - ./secrets:/usr/local/secrets
+      - ./docker/httpd.conf:/usr/local/apache2/conf/httpd.conf
+      - ./docker/httpd-ssl.conf:/usr/local/apache2/conf/extra/httpd-ssl.conf
     depends_on:
       app:
         condition: service_healthy
@@ -60,3 +57,8 @@ services:
       start_interval: 1s
     ports:
       - 5403:5432
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:
