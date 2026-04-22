@@ -52,9 +52,14 @@ class ClientCredentialsGrantService:
                 form.authorized_role,
             )
         elif cert_type == "uzi":
-            creds = self._process_uzi_cert(cert_info, form.scope, form.target_audience)
+            creds = self._process_uzi_cert(cert_info, form.scope, form.target_audience, form.authorized_role)
         elif cert_type == "ldn":
-            creds = self._process_ldn_cert(request, form.client_assertion_type, form.client_assertion)
+            creds = self._process_ldn_cert(
+                request,
+                form.client_assertion_type,
+                form.client_assertion,
+                form.authorized_role,
+            )
         else:
             logger.error("unknown client certificate authority.")
             raise OAuthInvalidClientError("Unknown client certificate authority.")
@@ -115,6 +120,7 @@ class ClientCredentialsGrantService:
         cert_info: ClientCertificateInfo,
         scope: str | None,
         target_audience: str | None,
+        authorized_role: str | None,
     ) -> CertCredentials:
         uzi_data = UziServer(verify="SUCCESS", cert=cert_info.cert_pem)
         ura_number = UraNumber(uzi_data["SubscriberNumber"])
@@ -127,15 +133,22 @@ class ClientCredentialsGrantService:
             logger.error("target audience is required for UZI server certificates.")
             raise OAuthInvalidClientError("Target audience is required for UZI server certificates.")
 
+        if authorized_role is None:
+            logger.error("authorized role is required for UZI certificates")
+            raise OAuthInvalidClientError("Authorized role is required for UZI certificates")
+
         if not self.jwt_service.validate_scope(scope):
             logger.error("scope %r not in allowed scopes", scope)
             raise OAuthInvalidClientError("Scope not recognized")
+
+        extra_claims = ExtraClaims(authorized_role=authorized_role)
 
         return CertCredentials(
             ura_number=ura_number,
             fingerprint=cert_info.fingerprint,
             granted_scope=scope,
             target_audience=target_audience,
+            extra_claims=extra_claims,
         )
 
     def _process_ldn_cert(
@@ -143,6 +156,7 @@ class ClientCredentialsGrantService:
         request: Request,
         client_assertion_type: str | None,
         client_assertion: str | None,
+        authorized_role: str | None,
     ) -> CertCredentials:
         if client_assertion_type != CLIENT_ASSERTION_TYPE:
             logger.error("missing or unsupported client_assertion_type")
@@ -151,17 +165,24 @@ class ClientCredentialsGrantService:
             logger.error("missing or unsupported client_assertion")
             raise OAuthInvalidClientError("Missing or unsupported client_assertion.")
 
+        if authorized_role is None:
+            logger.error("authorized role is required for LDN certificates")
+            raise OAuthInvalidClientError("Authorized role is required for LDN certificates")
+
         try:
             claims = self.jwt_service.validate(client_assertion, request)
         except JsonException as e:
             logger.error("OAuth validation failed for LDN certificate: %r", str(e))
             raise OAuthInvalidClientError("OAuth validation failed for LDN certificate.")
 
+        extra_claims = ExtraClaims(authorized_role=authorized_role)
+
         return CertCredentials(
             ura_number=UraNumber(claims["sub"]),
             fingerprint=claims["cnf"]["x5t#S256"],
             granted_scope=claims["scope"],
             target_audience=claims["target_audience"],
+            extra_claims=extra_claims,
         )
 
     def _issue_tokens(self, request: Request, creds: CertCredentials) -> TokenResult:
