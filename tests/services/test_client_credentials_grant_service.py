@@ -117,7 +117,12 @@ def test_process_routes_uzi_to_uzi_handler(
             result = service.process(request, form)
 
     assert result == expected
-    process_uzi.assert_called_once_with(cert_service.resolve.return_value, form.scope, form.target_audience)
+    process_uzi.assert_called_once_with(
+        cert_service.resolve.return_value,
+        form.scope,
+        form.target_audience,
+        form.authorized_role,
+    )
     issue_tokens.assert_called_once_with(request, creds)
 
 
@@ -143,7 +148,9 @@ def test_process_routes_ldn_to_ldn_handler(
             result = service.process(request, form)
 
     assert result == expected
-    process_ldn.assert_called_once_with(request, form.client_assertion_type, form.client_assertion)
+    process_ldn.assert_called_once_with(
+        request, form.client_assertion_type, form.client_assertion, form.authorized_role
+    )
     issue_tokens.assert_called_once_with(request, creds)
 
 
@@ -212,7 +219,7 @@ def test_process_uzi_cert_raises_when_scope_invalid(
         return_value={"SubscriberNumber": "12345678"},
     ):
         with pytest.raises(OAuthInvalidClientError, match="Scope not recognized"):
-            service._process_uzi_cert(cert_info, "epd:read", "https://api.example.com")
+            service._process_uzi_cert(cert_info, "epd:read", "https://api.example.com", "source")
 
 
 def test_process_uzi_cert_success(
@@ -227,7 +234,7 @@ def test_process_uzi_cert_success(
         "app.services.oauth_grants.client_credential_service.UziServer",
         return_value={"SubscriberNumber": "12345678"},
     ):
-        creds = service._process_uzi_cert(cert_info, "epd:read", "https://api.example.com")
+        creds = service._process_uzi_cert(cert_info, "epd:read", "https://api.example.com", "source")
 
     assert creds.ura_number == UraNumber("12345678")
     assert creds.fingerprint == "fp"
@@ -241,7 +248,7 @@ def test_process_ldn_cert_raises_when_client_assertion_type_invalid(
     service = grant_service
 
     with pytest.raises(OAuthInvalidClientError, match="unsupported client_assertion_type"):
-        service._process_ldn_cert(Mock(spec=Request), "invalid", "jwt")
+        service._process_ldn_cert(Mock(spec=Request), "invalid", "jwt", "source")
 
 
 def test_process_ldn_cert_raises_when_jwt_validation_fails(
@@ -252,7 +259,7 @@ def test_process_ldn_cert_raises_when_jwt_validation_fails(
     jwt_service.validate.side_effect = JsonException("invalid")
 
     with pytest.raises(OAuthInvalidClientError, match="OAuth validation failed for LDN certificate"):
-        service._process_ldn_cert(Mock(spec=Request), CLIENT_ASSERTION_TYPE, "jwt")
+        service._process_ldn_cert(Mock(spec=Request), CLIENT_ASSERTION_TYPE, "jwt", "source")
 
 
 def test_issue_tokens_falls_back_to_empty_target_audience(
