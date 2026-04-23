@@ -3,6 +3,7 @@ import logging
 from fastapi import Request
 from uzireader.uziserver import UziServer
 
+from app.config import ConfigOAuth
 from app.models.token_grants import CertCredentials, ExtraClaims, TokenResult
 from app.models.token_request import TokenRequest
 from app.models.ura import UraNumber
@@ -28,11 +29,13 @@ class ClientCredentialsGrantService:
         jwt_service: JwtService,
         client_certificate_service: ClientCertificateService,
         oin_service: OinService,
+        oauth_config: ConfigOAuth,
     ) -> None:
         self.oauth_service = oauth_service
         self.jwt_service = jwt_service
         self.client_certificate_service = client_certificate_service
         self.oin_service = oin_service
+        self.config = oauth_config
 
     def process(self, request: Request, form: TokenRequest) -> TokenResult:
         """
@@ -42,6 +45,11 @@ class ClientCredentialsGrantService:
         """
         cert_info = self.client_certificate_service.resolve(request)
         cert_type = cert_info.cert_type
+
+        if form.target_audience and self.config.allowed_audiences:
+            if form.target_audience not in self.config.allowed_audiences:
+                logger.error("target audience %r not in allowed audiences", form.target_audience)
+                raise OAuthInvalidClientError("Target audience not allowed")
 
         if cert_type == "oin":
             creds = self._process_oin_cert(

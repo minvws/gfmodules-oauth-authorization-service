@@ -14,6 +14,7 @@ from app.services.oauth_grants.client_credential_service import (
     CLIENT_ASSERTION_TYPE,
     ClientCredentialsGrantService,
 )
+from tests.test_config import get_test_config
 
 
 @pytest.fixture
@@ -48,6 +49,7 @@ def grant_service(
         jwt_service=jwt_service,
         client_certificate_service=cert_service,
         oin_service=oin_service,
+        oauth_config=get_test_config().oauth,
     )
 
 
@@ -291,3 +293,17 @@ def test_issue_tokens_falls_back_to_empty_target_audience(
     assert call_request is request
     assert call_oauth_service is oauth_service
     assert call_ura_number == "12345678"
+
+
+def test_target_audience_not_in_allowed_audiences(
+    grant_service: ClientCredentialsGrantService,
+    cert_service: Mock,
+) -> None:
+    service = grant_service
+    request = Mock(spec=Request)
+    form = _form()
+    form.target_audience = "https://example.com/not-allowed"
+    cert_service.resolve.return_value = ClientCertificateInfo(cert_type="oin", fingerprint="fp", cert_pem="pem")
+
+    with pytest.raises(OAuthInvalidClientError, match="Target audience not allowed"):
+        service.process(request, form)

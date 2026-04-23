@@ -52,6 +52,7 @@ def container_config(binder: inject.Binder) -> None:
         jwt_service=jwt_service,
         client_certificate_service=client_certificate_service,
         oin_service=oin_service,
+        oauth_config=config.oauth,
     )
     binder.bind(ClientCredentialsGrantService, client_credentials_grant_service)
 
