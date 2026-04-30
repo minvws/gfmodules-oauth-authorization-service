@@ -88,6 +88,7 @@ def setup_fastapi() -> FastAPI:
         FastAPI(
             docs_url=config.uvicorn.docs_url,
             redoc_url=config.uvicorn.redoc_url,
+            root_path=config.uvicorn.root_path,
             title="OAuth API",
             summary="API for the OAuth Authorization Service",
             description="This API provides the endpoints to retrieve an OAuth Authorization Token",
