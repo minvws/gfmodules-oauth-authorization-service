@@ -41,6 +41,15 @@ class OAuthService:
         kid = self.jwks_service.get_active_kid()
         private_key = self.jwks_service.get_private_key(kid)
 
+        logger.debug(
+            "issuing access+refresh token (kid=%s, ura=%s, aud=%r, scope=%r, lifetime=%ds)",
+            kid,
+            ura_number,
+            target_aud,
+            scopes,
+            self.config.access_token_lifetime_seconds,
+        )
+
         payload: Dict[str, Any] = {
             "iss": self.config.base_url,
             "aud": target_aud,
@@ -80,6 +89,13 @@ class OAuthService:
         """
         Delete refresh token and generate new OAuth2 access and refresh token
         """
+        logger.debug(
+            "rotating refresh token (ura=%s, aud=%r, scope=%r)",
+            refresh_token_entry.ura_number,
+            refresh_token_entry.audience,
+            refresh_token_entry.scopes,
+        )
+
         self._delete_refresh_token(refresh_token_entry)
 
         access_token, refresh_token = self.generate_tokens(

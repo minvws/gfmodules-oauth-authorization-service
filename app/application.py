@@ -1,14 +1,28 @@
+import json
 import logging
+import os
+import signal
+import sys
+from contextlib import asynccontextmanager
 from logging.config import dictConfig
-from typing import Any
+from pathlib import Path
+from types import TracebackType
+from typing import Any, AsyncIterator
 
 import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app import container
-from app.config import get_config
+from app.config import ConfigApp, get_config
 from app.logging.config_builder import LogConfigBuilder
+from app.logging.events import (
+    SYS_APP_CRASHED,
+    SYS_APP_STARTED,
+    SYS_APP_STOPPED,
+    SYS_UNHANDLED_EXCEPTION,
+    log_event,
+)
 from app.logging.middleware import RequestContextMiddleware
 from app.routers.default import router as default_router
 from app.routers.health import router as health_router
@@ -16,7 +30,12 @@ from app.routers.oauth import router as oauth_router
 from app.routers.well_known import router as well_known_router
 from app.stats import StatsdMiddleware
 
-_logger = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
+
+_CONFIG_ENV = "FASTAPI_CONFIG_PATH"
+_DEFAULT_CONFIG_PATH = "app.conf"
+
+_shutdown_reason: str = "graceful"
 
 
 def get_uvicorn_params() -> dict[str, Any]:
@@ -29,8 +48,6 @@ def get_uvicorn_params() -> dict[str, Any]:
         "reload_delay": config.uvicorn.reload_delay,
         "reload_dirs": config.uvicorn.reload_dirs,
         "factory": True,
-        "log_config": None,
-        "access_log": False,
     }
     if (
         config.uvicorn.use_ssl
@@ -49,11 +66,23 @@ def run() -> None:
 
 def application_init() -> None:
     setup_logging()
+    _install_excepthook()
+    _install_signal_handlers()
 
 
 def create_fastapi_app() -> FastAPI:
     application_init()
-    fastapi = setup_fastapi()
+    try:
+        fastapi = setup_fastapi()
+    except Exception as exc:
+        log_event(
+            logger,
+            SYS_UNHANDLED_EXCEPTION,
+            "Unhandled exception during application startup",
+            exc_info=exc,
+            error_type=type(exc).__name__,
+        )
+        raise
 
     return fastapi
 
@@ -64,21 +93,117 @@ def setup_logging() -> None:
     if loglevel not in logging.getLevelNamesMapping():
         raise ValueError(f"Invalid loglevel {loglevel}")
 
-    if any(env in config.app.environment.lower() for env in ["dev", "test"]):
-        logging.basicConfig(
-            level=logging.getLevelNamesMapping()[loglevel],
-            datefmt="%m/%d/%Y %I:%M:%S %p",
+    log_config = LogConfigBuilder(
+        loglevel=loglevel,
+        logging_config=config.logging,
+    ).build()
+    dictConfig(log_config)
+
+
+def _read_version() -> str:
+    path = Path(__file__).parent.parent / "version.json"
+    try:
+        with open(path, "r") as fh:
+            data = json.load(fh)
+            return str(data.get("version", "unknown"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        return "unknown"
+
+
+def _install_excepthook() -> None:
+    """Route uncaught exceptions through our own logging so the traceback stays in the
+    debug stream only. Without this, Python prints the traceback to stderr and
+    it leaks into stdout logs."""
+
+    def _hook(
+        exc_type: type[BaseException],
+        exc_value: BaseException,
+        exc_tb: TracebackType | None,
+    ) -> None:
+        if issubclass(exc_type, KeyboardInterrupt):
+            sys.__excepthook__(exc_type, exc_value, exc_tb)
+            return
+        global _shutdown_reason
+        _shutdown_reason = "crash"
+        log_event(
+            logger,
+            SYS_APP_CRASHED,
+            "Application crashed: uncaught exception",
+            exc_info=(exc_type, exc_value, exc_tb),
+            error_type=exc_type.__name__,
+            version=_read_version(),
         )
-    else:
-        log_config = LogConfigBuilder(
-            loglevel=loglevel,
-            siem_path=config.logging.siem_path,
-            public_inspect_path=config.logging.public_inspect_path,
-            access_path=config.logging.access_path,
-            stacktrace_path=config.logging.stacktrace_path,
-            debug_path=config.logging.debug_path,
-        ).build()
-        dictConfig(log_config)
+
+    sys.excepthook = _hook
+
+
+def _install_signal_handlers() -> None:
+    """Record the shutdown reason then delegate to the previously-installed
+    handler (typically uvicorn's), so we don't disrupt graceful shutdown."""
+
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        try:
+            previous = signal.getsignal(sig)
+        except (ValueError, OSError):
+            continue
+
+        def _make_handler(signum: int, prev: Any) -> Any:
+            def _handler(s: int, frame: Any) -> None:
+                global _shutdown_reason
+                _shutdown_reason = f"signal:{signal.Signals(signum).name}"
+                if callable(prev):
+                    prev(s, frame)
+
+            return _handler
+
+        try:
+            signal.signal(sig, _make_handler(sig, previous))
+        except (ValueError, OSError):
+            pass
+
+
+@asynccontextmanager
+async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
+    global _shutdown_reason
+    _emit_app_started(get_config().app)
+    try:
+        yield
+    finally:
+        if _shutdown_reason != "crash":
+            log_event(
+                logger,
+                SYS_APP_STOPPED,
+                "Application stopped",
+                shutdown_reason=_shutdown_reason,
+                version=_read_version(),
+            )
+
+
+def _emit_app_started(conf: ConfigApp) -> None:
+    cfg = get_config()
+    log_event(
+        logger,
+        SYS_APP_STARTED,
+        "Application started",
+        version=_read_version(),
+        config_path=os.environ.get(_CONFIG_ENV, _DEFAULT_CONFIG_PATH),
+        environment=conf.environment,
+        ldn_uzi_enabled=cfg.oauth.ldn_uzi_enabled,
+        oin_enabled=cfg.oauth.oin_enabled,
+    )
+
+
+def _unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    log_event(
+        logger,
+        SYS_UNHANDLED_EXCEPTION,
+        "Unhandled exception",
+        exc_info=exc,
+        error_type=type(exc).__name__,
+        endpoint=request.url.path,
+        method=request.method,
+    )
+    return JSONResponse(status_code=500, content={"error": "Internal server error"})
 
 
 def setup_fastapi() -> FastAPI:
@@ -92,9 +217,10 @@ def setup_fastapi() -> FastAPI:
             title="OAuth API",
             summary="API for the OAuth Authorization Service",
             description="This API provides the endpoints to retrieve an OAuth Authorization Token",
+            lifespan=_lifespan,
         )
         if config.uvicorn.swagger_enabled
-        else FastAPI(docs_url=None, redoc_url=None)
+        else FastAPI(docs_url=None, redoc_url=None, lifespan=_lifespan)
     )
     container.configure()
 
@@ -107,14 +233,11 @@ def setup_fastapi() -> FastAPI:
     for router in routers:
         fastapi.include_router(router)
 
-    @fastapi.exception_handler(Exception)
-    async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-        _logger.exception("unhandled exception", exc_info=exc)
-        return JSONResponse(status_code=500, content={"error": "internal_server_error"})
-
     if config.stats.enabled:
         fastapi.add_middleware(StatsdMiddleware, module_name=config.stats.module_name or "default")
 
     fastapi.add_middleware(RequestContextMiddleware)
+
+    fastapi.add_exception_handler(Exception, _unhandled_exception_handler)
 
     return fastapi

@@ -146,7 +146,7 @@ def jwt_token(private_key, certificate):
 @pytest.fixture
 def mock_request():
     request = Mock(spec=Request)
-    request.url = "https://test.example.com/token"
+    request.url.path = "/token"
     request.headers = {}
     return request
 

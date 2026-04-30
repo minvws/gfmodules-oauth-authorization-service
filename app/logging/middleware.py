@@ -8,6 +8,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 from app.logging.context import client_trace_id_var, ip_var, request_id_var
+from app.logging.events import ACCESS_REQUEST, log_event
 
 REQUEST_ID_HEADER = "X-Request-ID"
 CLIENT_TRACE_ID_HEADER = "X-Client-Trace-ID"
@@ -34,18 +35,19 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         try:
             response = await call_next(request)
             response.headers[REQUEST_ID_HEADER] = request_id
-            response.headers[CLIENT_TRACE_ID_HEADER] = client_trace_id
+            if client_trace_id != "-":
+                response.headers[CLIENT_TRACE_ID_HEADER] = client_trace_id
             return response
         finally:
             duration_ms = round((time.perf_counter() - start) * 1000)
-            _access_logger.debug(
+            log_event(
+                _access_logger,
+                ACCESS_REQUEST,
                 "access",
-                extra={
-                    "method": request.method,
-                    "path": request.url.path,
-                    "status_code": response.status_code if response is not None else None,
-                    "duration_ms": duration_ms,
-                },
+                method=request.method,
+                path=request.url.path,
+                status_code=response.status_code if response is not None else None,
+                duration_ms=duration_ms,
             )
             request_id_var.reset(token_id)
             ip_var.reset(token_ip)

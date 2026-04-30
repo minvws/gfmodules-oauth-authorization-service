@@ -3,6 +3,22 @@ import logging
 from fastapi import Request
 from uzireader.uziserver import UziServer
 
+from app.logging.events import (
+    AUTH_CA_NOT_KNOWN,
+    AUTH_INVALID_REQUEST,
+    AUTH_JWT_VERIFICATION_FAILED,
+    URA_NOT_FOUND,
+    hash_thumbprint,
+    log_event,
+)
+from app.logging.utils import (
+    log_invalid_scope,
+    log_missing_authorized_role,
+    log_missing_scope,
+    log_missing_target_audience,
+    log_target_audience_not_recognized,
+    log_token_issued,
+)
 from app.models.token_grants import CertCredentials, ExtraClaims, TokenResult
 from app.models.token_request import TokenRequest
 from app.models.ura import UraNumber
@@ -13,7 +29,6 @@ from app.services.client_certificate import (
 )
 from app.services.jwt import JsonException, JwtService
 from app.services.oauth import OAuthService
-from app.services.oauth_grants.utils import log_token_issued
 from app.services.oin import OinService
 
 logger = logging.getLogger(__name__)
@@ -61,7 +76,11 @@ class ClientCredentialsGrantService:
                 form.authorized_role,
             )
         else:
-            logger.error("unknown client certificate authority.")
+            log_event(
+                logger,
+                AUTH_CA_NOT_KNOWN,
+                "unknown client certificate authority",
+            )
             raise OAuthInvalidClientError("Unknown client certificate authority.")
 
         return self._issue_tokens(request, creds)
@@ -77,32 +96,42 @@ class ClientCredentialsGrantService:
         oin = cert_info.oin
 
         if scope is None:
-            logger.error("scope is required for OIN certificates.")
+            log_missing_scope(logger)
             raise OAuthInvalidClientError("Scope is required for OIN certificates.")
 
         if not self.jwt_service.validate_scope(scope):
-            logger.error("scope %r not in allowed scopes", scope)
+            log_invalid_scope(logger, scope=scope)
             raise OAuthInvalidClientError("Scope not recognized")
 
         if oin is None:
-            logger.error("oin is required for OIN certificates.")
+            log_event(
+                logger,
+                AUTH_INVALID_REQUEST,
+                "oin number missing from certificate",
+            )
             raise OAuthInvalidClientError("oin is required for OIN certificates.")
 
         if target_audience is None:
-            logger.error("target audience is required for OIN certificates.")
+            log_missing_target_audience(logger)
             raise OAuthInvalidClientError("Target audience is required for OIN certificates.")
 
         if not self.jwt_service.validate_audience(target_audience):
-            logger.error("target audience %r not in allowed audiences", target_audience)
+            log_target_audience_not_recognized(logger, target_audience=target_audience)
             raise OAuthInvalidClientError("Target audience not recognized")
 
         if authorized_role is None:
-            logger.error("authorized role is required for OIN certificates")
+            log_missing_authorized_role(logger)
             raise OAuthInvalidClientError("Authorized role is required for OIN certificates")
 
         ura = self.oin_service.find_oin(oin, source_id)
         if ura is None:
-            logger.error("failed to find OIN: %r", oin)
+            log_event(
+                logger,
+                URA_NOT_FOUND,
+                "No URA found for OIN and Source-ID",
+                source_identifier=source_id,
+                oin=oin,
+            )
             raise OAuthInvalidClientError("OIN or Source-ID not recognized")
 
         extra_claims = ExtraClaims(
@@ -130,23 +159,23 @@ class ClientCredentialsGrantService:
         ura_number = UraNumber(uzi_data["SubscriberNumber"])
 
         if scope is None:
-            logger.error("scope is required for UZI server certificates.")
+            log_missing_scope(logger)
             raise OAuthInvalidClientError("Scope is required for UZI server certificates.")
 
         if target_audience is None:
-            logger.error("target audience is required for UZI server certificates.")
+            log_missing_target_audience(logger)
             raise OAuthInvalidClientError("Target audience is required for UZI server certificates.")
 
         if not self.jwt_service.validate_audience(target_audience):
-            logger.error("target audience %r not in allowed audiences", target_audience)
+            log_target_audience_not_recognized(logger, target_audience=target_audience)
             raise OAuthInvalidClientError("Target audience not recognized")
 
         if authorized_role is None:
-            logger.error("authorized role is required for UZI certificates")
+            log_missing_authorized_role(logger)
             raise OAuthInvalidClientError("Authorized role is required for UZI certificates")
 
         if not self.jwt_service.validate_scope(scope):
-            logger.error("scope %r not in allowed scopes", scope)
+            log_invalid_scope(logger, scope=scope)
             raise OAuthInvalidClientError("Scope not recognized")
 
         extra_claims = ExtraClaims(authorized_role=authorized_role)
@@ -167,20 +196,33 @@ class ClientCredentialsGrantService:
         authorized_role: str | None,
     ) -> CertCredentials:
         if client_assertion_type != CLIENT_ASSERTION_TYPE:
-            logger.error("missing or unsupported client_assertion_type")
+            log_event(
+                logger,
+                AUTH_INVALID_REQUEST,
+                "missing or unsupported client_assertion_type",
+                client_assertion_type=client_assertion_type,
+            )
             raise OAuthInvalidClientError("Missing or unsupported client_assertion_type.")
         if not client_assertion:
-            logger.error("missing or unsupported client_assertion")
+            log_event(
+                logger,
+                AUTH_INVALID_REQUEST,
+                "missing client_assertion",
+            )
             raise OAuthInvalidClientError("Missing or unsupported client_assertion.")
 
         if authorized_role is None:
-            logger.error("authorized role is required for LDN certificates")
+            log_missing_authorized_role(logger)
             raise OAuthInvalidClientError("Authorized role is required for LDN certificates")
 
         try:
             claims = self.jwt_service.validate(client_assertion, request)
-        except JsonException as e:
-            logger.error("OAuth validation failed for LDN certificate: %r", str(e))
+        except JsonException:
+            log_event(
+                logger,
+                AUTH_JWT_VERIFICATION_FAILED,
+                "OAuth validation failed for LDN certificate",
+            )
             raise OAuthInvalidClientError("OAuth validation failed for LDN certificate.")
 
         extra_claims = ExtraClaims(authorized_role=authorized_role)
@@ -204,7 +246,15 @@ class ClientCredentialsGrantService:
             extra_claims=creds.extra_claims,
         )
 
-        log_token_issued(logger, request, self.oauth_service, str(creds.ura_number))
+        source_identifier = creds.extra_claims.source_id if creds.extra_claims else None
+        log_token_issued(
+            logger,
+            request,
+            self.oauth_service,
+            ura_number=str(creds.ura_number),
+            source_identifier=source_identifier,
+            client_id=hash_thumbprint(creds.fingerprint),
+        )
 
         return TokenResult(
             access_token=access_token,

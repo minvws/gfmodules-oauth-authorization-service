@@ -1,5 +1,3 @@
-import logging
-from typing import Dict
 from uuid import UUID
 
 import pytest
@@ -7,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.logging.context import client_trace_id_var, ip_var, request_id_var
+from app.logging.events import ACCESS_REQUEST
 from app.logging.middleware import (
     CLIENT_TRACE_ID_HEADER,
     REQUEST_ID_HEADER,
@@ -14,63 +13,64 @@ from app.logging.middleware import (
 )
 
 
-@pytest.fixture()
-def app() -> FastAPI:
-    fastapi = FastAPI()
-    fastapi.add_middleware(RequestContextMiddleware)
+@pytest.fixture
+def client() -> TestClient:
+    app = FastAPI()
+    app.add_middleware(RequestContextMiddleware)
 
-    @fastapi.get("/example")
-    def example() -> Dict[str, bool]:
+    @app.get("/ping")
+    def _ping() -> dict[str, bool]:
         return {"ok": True}
 
-    return fastapi
-
-
-@pytest.fixture()
-def client(app: FastAPI) -> TestClient:
     return TestClient(app)
 
 
-def test_request_id_header_in_response(client: TestClient) -> None:
-    response = client.get("/example")
+def test_request_id_header_is_uuid(client: TestClient) -> None:
+    response = client.get("/ping")
     assert REQUEST_ID_HEADER in response.headers
-    assert isinstance(UUID(response.headers[REQUEST_ID_HEADER]), UUID)
+    UUID(response.headers[REQUEST_ID_HEADER])
 
 
-def test_client_trace_id_echoed_in_response(client: TestClient) -> None:
-    response = client.get("/example", headers={CLIENT_TRACE_ID_HEADER: "my-trace"})
-    assert response.headers[CLIENT_TRACE_ID_HEADER] == "my-trace"
+def test_client_trace_id_echoed_when_provided(client: TestClient) -> None:
+    response = client.get("/ping", headers={CLIENT_TRACE_ID_HEADER: "trace-1"})
+    assert response.headers[CLIENT_TRACE_ID_HEADER] == "trace-1"
 
 
-def test_client_trace_id_sanitized(client: TestClient) -> None:
-    response = client.get("/example", headers={CLIENT_TRACE_ID_HEADER: "bad<>chars!!"})
-    assert response.headers[CLIENT_TRACE_ID_HEADER] == "badchars"
+def test_client_trace_id_not_set_when_absent(client: TestClient) -> None:
+    response = client.get("/ping")
+    assert CLIENT_TRACE_ID_HEADER not in response.headers
 
 
-def test_client_trace_id_truncated_to_64_chars(client: TestClient) -> None:
-    long_value = "a" * 100
-    response = client.get("/example", headers={CLIENT_TRACE_ID_HEADER: long_value})
-    assert len(response.headers[CLIENT_TRACE_ID_HEADER]) == 64
-
-
-def test_access_log_emitted(client: TestClient, caplog: pytest.LogCaptureFixture) -> None:
-    with caplog.at_level(logging.DEBUG, logger="app.access"):
-        client.get("/example")
-    assert any(r.name == "app.access" for r in caplog.records)
-
-
-def test_access_log_contains_required_fields(client: TestClient, caplog: pytest.LogCaptureFixture) -> None:
-    with caplog.at_level(logging.DEBUG, logger="app.access"):
-        client.get("/example")
-    record = next(r for r in caplog.records if r.name == "app.access")
-    assert record.method == "GET"  # type: ignore
-    assert record.path == "/example"  # type: ignore
-    assert record.status_code == 200  # type: ignore
-    assert isinstance(record.duration_ms, int)  # type: ignore
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("bad<>chars!!", "badchars"),
+        ("a" * 100, "a" * 64),
+        ("ok-id_1", "ok-id_1"),
+    ],
+    ids=["sanitize", "truncate", "passthrough"],
+)
+def test_client_trace_id_is_sanitized(client: TestClient, raw: str, expected: str) -> None:
+    response = client.get("/ping", headers={CLIENT_TRACE_ID_HEADER: raw})
+    assert response.headers[CLIENT_TRACE_ID_HEADER] == expected
 
 
 def test_context_vars_reset_after_request(client: TestClient) -> None:
-    client.get("/example")
+    client.get("/ping")
     assert request_id_var.get() == "-"
     assert ip_var.get() == "-"
     assert client_trace_id_var.get() == "-"
+
+
+def test_access_log_emitted_with_required_fields(client: TestClient, caplog: pytest.LogCaptureFixture) -> None:
+    import logging
+
+    with caplog.at_level(logging.INFO, logger="app.access"):
+        client.get("/ping")
+
+    record = next(r for r in caplog.records if r.name == "app.access")
+    assert record.event_id == ACCESS_REQUEST.event_id  # type: ignore
+    assert record.method == "GET"  # type: ignore
+    assert record.path == "/ping"  # type: ignore
+    assert record.status_code == 200  # type: ignore
+    assert isinstance(record.duration_ms, int)  # type: ignore
