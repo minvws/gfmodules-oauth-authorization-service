@@ -63,6 +63,9 @@ port = 8532
 # Live reload for uvicorn server
 reload = True
 
+# The root path if behind a proxy
+root_path =
+
 # SSL configuration
 use_ssl = False
 ssl_base_dir = secrets/ssl
