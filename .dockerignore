@@ -1,3 +1,17 @@
-app.conf
-.git
-.github
+# Exclude everything by default; only allow what is explicitly listed below.
+*
+.*
+
+# App runtime files
+!app/
+!sql/
+!tools/
+!oauth_client/
+!app.conf.example
+
+# Init scripts (copied from docker/ into /usr/local/bin by Dockerfile)
+!docker/
+
+# Dependency manifests (for builder stage)
+!pyproject.toml
+!poetry.lock
