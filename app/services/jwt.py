@@ -117,6 +117,15 @@ class JwtService:
 
         return True
 
+    def validate_audience(self, audience: str) -> bool:
+        """
+        Validate that the requested target audience is in the allowed list.
+        """
+        if self.allowed_audiences is None:
+            return True
+
+        return audience in self.allowed_audiences
+
     def validate(self, jwt_str: str, request: Request) -> dict[str, Any]:
         """
         Validate the JWT token

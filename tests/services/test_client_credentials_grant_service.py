@@ -180,6 +180,7 @@ def test_process_oin_cert_success(
         oin=Oin("00000001000000000001"),
     )
     jwt_service.validate_scope.return_value = True
+    jwt_service.validate_audience.return_value = True
     oin_service.find_oin.return_value = UraNumber("12345678")
 
     creds = service._process_oin_cert(cert_info, "epd:read", "src-1", "https://api.example.com", "consulting")
@@ -194,6 +195,24 @@ def test_process_oin_cert_success(
     assert creds.extra_claims.authorized_role == "consulting"
 
 
+def test_process_oin_cert_raises_when_audience_not_allowed(
+    grant_service: ClientCredentialsGrantService,
+    jwt_service: Mock,
+) -> None:
+    service = grant_service
+    cert_info = ClientCertificateInfo(
+        cert_type="oin",
+        fingerprint="fp",
+        cert_pem="pem",
+        oin=Oin("00000001000000000001"),
+    )
+    jwt_service.validate_scope.return_value = True
+    jwt_service.validate_audience.return_value = False
+
+    with pytest.raises(OAuthInvalidClientError, match="Target audience not recognized"):
+        service._process_oin_cert(cert_info, "epd:read", "src-1", "https://evil.example.com", "source")
+
+
 def test_process_oin_cert_raises_when_oin_missing(
     grant_service: ClientCredentialsGrantService,
     jwt_service: Mock,
@@ -201,6 +220,7 @@ def test_process_oin_cert_raises_when_oin_missing(
     service = grant_service
     cert_info = ClientCertificateInfo(cert_type="oin", fingerprint="fp", cert_pem="pem", oin=None)
     jwt_service.validate_scope.return_value = True
+    jwt_service.validate_audience.return_value = True
 
     with pytest.raises(OAuthInvalidClientError, match="oin is required"):
         service._process_oin_cert(cert_info, "epd:read", "src-1", "https://api.example.com", "source")
@@ -222,6 +242,23 @@ def test_process_uzi_cert_raises_when_scope_invalid(
             service._process_uzi_cert(cert_info, "epd:read", "https://api.example.com", "source")
 
 
+def test_process_uzi_cert_raises_when_audience_not_allowed(
+    grant_service: ClientCredentialsGrantService,
+    jwt_service: Mock,
+) -> None:
+    service = grant_service
+    cert_info = ClientCertificateInfo(cert_type="uzi", fingerprint="fp", cert_pem="pem")
+    jwt_service.validate_scope.return_value = True
+    jwt_service.validate_audience.return_value = False
+
+    with patch(
+        "app.services.oauth_grants.client_credential_service.UziServer",
+        return_value={"SubscriberNumber": "12345678"},
+    ):
+        with pytest.raises(OAuthInvalidClientError, match="Target audience not recognized"):
+            service._process_uzi_cert(cert_info, "epd:read", "https://evil.example.com", "source")
+
+
 def test_process_uzi_cert_success(
     grant_service: ClientCredentialsGrantService,
     jwt_service: Mock,
@@ -229,6 +266,7 @@ def test_process_uzi_cert_success(
     service = grant_service
     cert_info = ClientCertificateInfo(cert_type="uzi", fingerprint="fp", cert_pem="pem")
     jwt_service.validate_scope.return_value = True
+    jwt_service.validate_audience.return_value = True
 
     with patch(
         "app.services.oauth_grants.client_credential_service.UziServer",
