@@ -1,5 +1,6 @@
 import datetime
 from collections.abc import Generator
+from types import SimpleNamespace
 from typing import Any
 
 import inject
@@ -14,7 +15,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.application import create_fastapi_app
-from app.config import ConfigOAuth, set_config
+from app.config import Config, ConfigOAuth, set_config
 from tests.test_config import get_test_config
 
 
@@ -23,6 +24,18 @@ def load_config(mock_oauth_config: ConfigOAuth) -> None:
     test_config = get_test_config()
     test_config.oauth = mock_oauth_config
     set_config(test_config)
+
+
+@pytest.fixture()
+def use_config(mock_oauth_config: ConfigOAuth) -> Config:
+    cfg = SimpleNamespace(
+        app=SimpleNamespace(environment="test"),
+        oauth=SimpleNamespace(ldn_uzi_enabled=True, oin_enabled=False),
+        telemetry=SimpleNamespace(enabled=False),
+        stats=SimpleNamespace(enabled=False),
+    )
+    set_config(cfg)  # type: ignore[arg-type]
+    return cfg  # type: ignore[return-value]
 
 
 @pytest.fixture()

@@ -149,7 +149,10 @@ def test_process_routes_ldn_to_ldn_handler(
 
     assert result == expected
     process_ldn.assert_called_once_with(
-        request, form.client_assertion_type, form.client_assertion, form.authorized_role
+        request,
+        form.client_assertion_type,
+        form.client_assertion,
+        form.authorized_role,
     )
     issue_tokens.assert_called_once_with(request, creds)
 
@@ -313,7 +316,8 @@ def test_issue_tokens_falls_back_to_empty_target_audience(
         target_audience=None,
     )
     oauth_service.generate_tokens.return_value = ("acc", "ref")
-    result = service._issue_tokens(request, creds)
+    with patch("app.services.oauth_grants.client_credential_service.log_token_issued") as log_mock:
+        result = service._issue_tokens(request, creds)
 
     assert result == TokenResult(access_token="acc", refresh_token="ref", scope="epd:read", ura_number="12345678")
     oauth_service.generate_tokens.assert_called_once_with(
@@ -323,3 +327,9 @@ def test_issue_tokens_falls_back_to_empty_target_audience(
         "fp",
         extra_claims=None,
     )
+    log_mock.assert_called_once()
+    call_args, call_kwargs = log_mock.call_args
+    _, call_request, call_oauth_service = call_args
+    assert call_request is request
+    assert call_oauth_service is oauth_service
+    assert call_kwargs["ura_number"] == "12345678"
