@@ -92,6 +92,10 @@ class ClientCredentialsGrantService:
             logger.error("target audience is required for OIN certificates.")
             raise OAuthInvalidClientError("Target audience is required for OIN certificates.")
 
+        if not self.jwt_service.validate_audience(target_audience):
+            logger.error("target audience %r not in allowed audiences", target_audience)
+            raise OAuthInvalidClientError("Target audience not recognized")
+
         if authorized_role is None:
             logger.error("authorized role is required for OIN certificates")
             raise OAuthInvalidClientError("Authorized role is required for OIN certificates")
@@ -132,6 +136,10 @@ class ClientCredentialsGrantService:
         if target_audience is None:
             logger.error("target audience is required for UZI server certificates.")
             raise OAuthInvalidClientError("Target audience is required for UZI server certificates.")
+
+        if not self.jwt_service.validate_audience(target_audience):
+            logger.error("target audience %r not in allowed audiences", target_audience)
+            raise OAuthInvalidClientError("Target audience not recognized")
 
         if authorized_role is None:
             logger.error("authorized role is required for UZI certificates")

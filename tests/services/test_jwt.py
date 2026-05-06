@@ -204,6 +204,21 @@ class TestValidateScope:
         assert jwt_service.validate_scope("   ") is False
 
 
+class TestValidateAudience:
+    def test_validate_allowed_audience(self, jwt_service):
+        assert jwt_service.validate_audience("audience1") is True
+
+    def test_validate_another_allowed_audience(self, jwt_service):
+        assert jwt_service.validate_audience("audience2") is True
+
+    def test_validate_disallowed_audience(self, jwt_service):
+        assert jwt_service.validate_audience("https://evil.example.com") is False
+
+    def test_validate_audience_when_not_configured(self):
+        service = JwtService(expected_audience="https://test.example.com/token")
+        assert service.validate_audience("anything") is True
+
+
 class TestB64DecodeNoPadding:
     def test_decode_with_no_padding_needed(self):
         data = "AQIDBA"
