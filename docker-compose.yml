@@ -37,10 +37,10 @@ services:
   syslog:
     image: balabit/syslog-ng:latest
     ports:
-      - "5514:5514/udp" # SIEM
-      - "5515:5515/udp" # Access
-      - "5516:5516/udp" # Public inspection
-      - "5517:5517/udp" # Stacktraces
+        - "5514:5514/udp" # App logs
+        - "5515:5515/udp" # SIEM
+        - "5516:5516/udp" # Public inspection
+        - "5517:5517/udp" # Debug
     volumes:
       - ./docker/syslog-ng.conf:/etc/syslog-ng/syslog-ng.conf
       - ./logs:/var/log/app
