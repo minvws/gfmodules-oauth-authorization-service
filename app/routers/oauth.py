@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from starlette.responses import JSONResponse
 
 from app.dependencies import get_client_credentials_grant_service, get_jwks_service, get_refresh_token_grant_service
+from app.logging.utils import log_target_audience_not_recognized
 from app.models.token_request import GrantType, TokenRequest
 from app.oauth_exceptions import OAuthInvalidClientError
 from app.services.jwks import JwksService
@@ -40,6 +41,7 @@ def oauth_jwks(
     """
     OAuth2 JSON Web Key Set endpoint.
     """
+    logger.debug("received JWKS request")
     jwks = jwks_service.get_jwks()
     return JSONResponse(status_code=200, content=jwks)
 
@@ -58,6 +60,8 @@ def oauth_token(
     """
     OAuth2 token endpoint. Validates OAuth client and generates access and refresh tokens.
     """
+    logger.debug("received token request (grant_type=%r)", form.grant_type)
+
     try:
         match form.grant_type:
             case GrantType.REFRESH_TOKEN:
@@ -65,7 +69,7 @@ def oauth_token(
             case GrantType.CLIENT_CREDENTIALS:
                 result = credentials_grant.process(request, form)
             case _:
-                logger.error("unsupported grant type: %r", form.grant_type)
+                log_target_audience_not_recognized(logger, target_audience=form.grant_type.value)
                 return JSONResponse(
                     status_code=400,
                     content={

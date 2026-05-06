@@ -4,6 +4,7 @@ import requests
 
 from app.config import ConfigOIN
 from app.db.models.oauth_refresh_token import OAuthRefreshTokenEntity
+from app.logging.events import OIN_VALIDATION_FAILED, log_event
 from app.models.oin import Oin
 from app.models.ura import UraNumber
 from app.oauth_exceptions import OinValidationError
@@ -30,6 +31,8 @@ class OinService:
         Find ura number based on OIN and source.
         Returns a UraNumber, or None if not found.
         """
+        logger.debug("looking up OIN %s (source_id=%r) in OIN registry", oin, source_id)
+
         r = requests.get(
             f"{self.oin_base_url}/healthcare-providers",
             params={"oin": str(oin), "source_id": source_id} if source_id else {"oin": str(oin)},
@@ -65,23 +68,36 @@ class OinService:
 
         oin = cert_info.oin
         if not isinstance(oin, Oin):
-            logger.error("invalid OIN extracted from certificate: %r", oin)
+            log_event(
+                logger,
+                OIN_VALIDATION_FAILED,
+                "invalid OIN extracted from certificate",
+            )
             raise OinValidationError("Failed to extract valid OIN from certificate.")
 
         stored_claims = refresh_token_entry.extra_claims
         source_id_stored = stored_claims.get("source_id")
         if self.find_oin(oin, source_id_stored) is None:
-            logger.error("OIN %r is inactive.", str(oin))
+            log_event(
+                logger,
+                OIN_VALIDATION_FAILED,
+                "OIN inactive during refresh",
+                source_identifier=source_id_stored,
+            )
             raise OinValidationError("The OIN is inactive.")
 
         oin_stored = stored_claims.get("oin")
         if oin_stored is None:
-            logger.error("OIN not found in stored claims.")
+            log_event(
+                logger,
+                OIN_VALIDATION_FAILED,
+                "OIN not found in stored claims",
+            )
             raise OinValidationError("OIN not found in stored claims.")
         if oin_stored != str(oin):
-            logger.error(
-                "OIN mismatch during refresh: cert %r, stored %r",
-                str(oin),
-                oin_stored,
+            log_event(
+                logger,
+                OIN_VALIDATION_FAILED,
+                "OIN mismatch during refresh",
             )
             raise OinValidationError("OIN mismatch.")

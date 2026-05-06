@@ -30,7 +30,7 @@ def index() -> Response:
             content += "\nVersion: %s\nCommit: %s" % (data["version"], data["git_ref"])
     except (FileNotFoundError, json.JSONDecodeError) as e:
         content += "\nNo version information found"
-        logger.info("version info could not be loaded: %r" % e)
+        logger.debug("version info could not be loaded: %r" % e)
 
     return Response(content, media_type="text/plain")
 
@@ -41,7 +41,7 @@ def version_json() -> Response:
         with open(Path(__file__).parent.parent.parent / "version.json", "r") as file:
             content = file.read()
     except (FileNotFoundError, json.JSONDecodeError) as e:
-        logger.info("version info could not be loaded: %r" % e)
+        logger.debug("version info could not be loaded: %r" % e)
         return Response(status_code=404)
 
     return Response(content, media_type="application/json")
