@@ -8,7 +8,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 from app.logging.context import client_trace_id_var, ip_var, request_id_var
-from app.logging.events import ACCESS_REQUEST, log_event
+from app.logging.events import Log
 
 REQUEST_ID_HEADER = "X-Request-ID"
 CLIENT_TRACE_ID_HEADER = "X-Client-Trace-ID"
@@ -40,9 +40,9 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
             return response
         finally:
             duration_ms = round((time.perf_counter() - start) * 1000)
-            log_event(
+            Log.event(
                 _access_logger,
-                ACCESS_REQUEST,
+                Log.ACCESS_REQUEST,
                 "access",
                 method=request.method,
                 path=request.url.path,

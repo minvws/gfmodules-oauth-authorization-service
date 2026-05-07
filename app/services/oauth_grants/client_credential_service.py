@@ -3,14 +3,7 @@ import logging
 from fastapi import Request
 from uzireader.uziserver import UziServer
 
-from app.logging.events import (
-    AUTH_CA_NOT_KNOWN,
-    AUTH_INVALID_REQUEST,
-    AUTH_JWT_VERIFICATION_FAILED,
-    URA_NOT_FOUND,
-    hash_thumbprint,
-    log_event,
-)
+from app.logging.events import Log
 from app.logging.utils import (
     log_invalid_scope,
     log_missing_authorized_role,
@@ -76,9 +69,9 @@ class ClientCredentialsGrantService:
                 form.authorized_role,
             )
         else:
-            log_event(
+            Log.event(
                 logger,
-                AUTH_CA_NOT_KNOWN,
+                Log.AUTH_CA_NOT_KNOWN,
                 "unknown client certificate authority",
             )
             raise OAuthInvalidClientError("Unknown client certificate authority.")
@@ -104,9 +97,9 @@ class ClientCredentialsGrantService:
             raise OAuthInvalidClientError("Scope not recognized")
 
         if oin is None:
-            log_event(
+            Log.event(
                 logger,
-                AUTH_INVALID_REQUEST,
+                Log.AUTH_INVALID_REQUEST,
                 "oin number missing from certificate",
             )
             raise OAuthInvalidClientError("oin is required for OIN certificates.")
@@ -125,9 +118,9 @@ class ClientCredentialsGrantService:
 
         ura = self.oin_service.find_oin(oin, source_id)
         if ura is None:
-            log_event(
+            Log.event(
                 logger,
-                URA_NOT_FOUND,
+                Log.URA_NOT_FOUND,
                 "No URA found for OIN and Source-ID",
                 source_identifier=source_id,
                 oin=oin,
@@ -196,17 +189,17 @@ class ClientCredentialsGrantService:
         authorized_role: str | None,
     ) -> CertCredentials:
         if client_assertion_type != CLIENT_ASSERTION_TYPE:
-            log_event(
+            Log.event(
                 logger,
-                AUTH_INVALID_REQUEST,
+                Log.AUTH_INVALID_REQUEST,
                 "missing or unsupported client_assertion_type",
                 client_assertion_type=client_assertion_type,
             )
             raise OAuthInvalidClientError("Missing or unsupported client_assertion_type.")
         if not client_assertion:
-            log_event(
+            Log.event(
                 logger,
-                AUTH_INVALID_REQUEST,
+                Log.AUTH_INVALID_REQUEST,
                 "missing client_assertion",
             )
             raise OAuthInvalidClientError("Missing or unsupported client_assertion.")
@@ -218,9 +211,9 @@ class ClientCredentialsGrantService:
         try:
             claims = self.jwt_service.validate(client_assertion, request)
         except JsonException:
-            log_event(
+            Log.event(
                 logger,
-                AUTH_JWT_VERIFICATION_FAILED,
+                Log.AUTH_JWT_VERIFICATION_FAILED,
                 "OAuth validation failed for LDN certificate",
             )
             raise OAuthInvalidClientError("OAuth validation failed for LDN certificate.")
@@ -253,7 +246,7 @@ class ClientCredentialsGrantService:
             self.oauth_service,
             ura_number=str(creds.ura_number),
             source_identifier=source_identifier,
-            client_id=hash_thumbprint(creds.fingerprint),
+            client_id=Log.hash_thumbprint(creds.fingerprint),
         )
 
         return TokenResult(

@@ -4,13 +4,7 @@ import logging
 
 from fastapi import Request
 
-from app.logging.events import (
-    EXPIRED_REFRESH_TOKEN,
-    FINGERPRINT_MISMATCH,
-    OIN_VALIDATION_FAILED,
-    hash_thumbprint,
-    log_event,
-)
+from app.logging.events import Log
 from app.logging.utils import log_token_issued
 from app.models.token_grants import TokenResult
 from app.oauth_exceptions import OAuthInvalidClientError, OinValidationError
@@ -42,9 +36,9 @@ class RefreshTokenGrantService:
         try:
             refresh_token_entry = self.oauth_service.validate_refresh_token(token_hash)
         except OAuthInvalidClientError:
-            log_event(
+            Log.event(
                 logger,
-                EXPIRED_REFRESH_TOKEN,
+                Log.EXPIRED_REFRESH_TOKEN,
                 "invalid or expired refresh token",
                 token_present=True,
             )
@@ -53,22 +47,22 @@ class RefreshTokenGrantService:
         cert_info = self.client_certificate_service.resolve(request)
 
         if not refresh_token_entry.mtls_x5t_s256:
-            log_event(
+            Log.event(
                 logger,
-                FINGERPRINT_MISMATCH,
+                Log.FINGERPRINT_MISMATCH,
                 "missing stored mTLS certificate fingerprint on refresh token",
-                cert_thumbprint=hash_thumbprint(cert_info.fingerprint),
+                cert_thumbprint=Log.hash_thumbprint(cert_info.fingerprint),
             )
             raise OAuthInvalidClientError("mTLS certificate fingerprint mismatch.")
 
         stored_fingerprint = refresh_token_entry.mtls_x5t_s256
         if not hmac.compare_digest(stored_fingerprint, cert_info.fingerprint):
-            log_event(
+            Log.event(
                 logger,
-                FINGERPRINT_MISMATCH,
+                Log.FINGERPRINT_MISMATCH,
                 "mTLS certificate fingerprint mismatch during refresh",
-                cert_thumbprint_jwt=hash_thumbprint(stored_fingerprint),
-                cert_thumbprint_presented=hash_thumbprint(cert_info.fingerprint),
+                cert_thumbprint_jwt=Log.hash_thumbprint(stored_fingerprint),
+                cert_thumbprint_presented=Log.hash_thumbprint(cert_info.fingerprint),
             )
             raise OAuthInvalidClientError("mTLS certificate fingerprint mismatch.")
 
@@ -76,9 +70,9 @@ class RefreshTokenGrantService:
             try:
                 self.oin_service.validate_refresh_oin(cert_info, refresh_token_entry)
             except OinValidationError as e:
-                log_event(
+                Log.event(
                     logger,
-                    OIN_VALIDATION_FAILED,
+                    Log.OIN_VALIDATION_FAILED,
                     "OIN validation failed during refresh",
                 )
                 raise OAuthInvalidClientError(str(e))
@@ -94,7 +88,7 @@ class RefreshTokenGrantService:
             self.oauth_service,
             ura_number=refresh_token_entry.ura_number,
             source_identifier=source_identifier,
-            client_id=hash_thumbprint(cert_info.fingerprint),
+            client_id=Log.hash_thumbprint(cert_info.fingerprint),
         )
 
         return TokenResult(

@@ -5,11 +5,7 @@ from typing import Literal
 from fastapi import Request
 
 from app.config import ConfigOAuth
-from app.logging.events import (
-    AUTH_CA_NOT_KNOWN,
-    AUTH_INVALID_REQUEST,
-    log_event,
-)
+from app.logging.events import Log
 from app.models.oin import Oin
 from app.mtls import generate_fingerprint
 from app.oauth_exceptions import OAuthInvalidClientError
@@ -48,18 +44,18 @@ class ClientCertificateService:
             cert_type = "ldn"
 
         if cert_type is None:
-            log_event(
+            Log.event(
                 logger,
-                AUTH_CA_NOT_KNOWN,
+                Log.AUTH_CA_NOT_KNOWN,
                 "unknown client certificate authority",
             )
             raise OAuthInvalidClientError("Unknown client certificate authority.")
 
         certs = self.ca_service.get_pem_from_request(request)
         if not certs:
-            log_event(
+            Log.event(
                 logger,
-                AUTH_INVALID_REQUEST,
+                Log.AUTH_INVALID_REQUEST,
                 "failed to extract client certificate from request",
             )
             raise OAuthInvalidClientError("Failed to extract client certificate from request.")

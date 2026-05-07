@@ -4,7 +4,7 @@ import requests
 
 from app.config import ConfigOIN
 from app.db.models.oauth_refresh_token import OAuthRefreshTokenEntity
-from app.logging.events import OIN_VALIDATION_FAILED, log_event
+from app.logging.events import Log
 from app.models.oin import Oin
 from app.models.ura import UraNumber
 from app.oauth_exceptions import OinValidationError
@@ -68,9 +68,9 @@ class OinService:
 
         oin = cert_info.oin
         if not isinstance(oin, Oin):
-            log_event(
+            Log.event(
                 logger,
-                OIN_VALIDATION_FAILED,
+                Log.OIN_VALIDATION_FAILED,
                 "invalid OIN extracted from certificate",
             )
             raise OinValidationError("Failed to extract valid OIN from certificate.")
@@ -78,9 +78,9 @@ class OinService:
         stored_claims = refresh_token_entry.extra_claims
         source_id_stored = stored_claims.get("source_id")
         if self.find_oin(oin, source_id_stored) is None:
-            log_event(
+            Log.event(
                 logger,
-                OIN_VALIDATION_FAILED,
+                Log.OIN_VALIDATION_FAILED,
                 "OIN inactive during refresh",
                 source_identifier=source_id_stored,
             )
@@ -88,16 +88,16 @@ class OinService:
 
         oin_stored = stored_claims.get("oin")
         if oin_stored is None:
-            log_event(
+            Log.event(
                 logger,
-                OIN_VALIDATION_FAILED,
+                Log.OIN_VALIDATION_FAILED,
                 "OIN not found in stored claims",
             )
             raise OinValidationError("OIN not found in stored claims.")
         if oin_stored != str(oin):
-            log_event(
+            Log.event(
                 logger,
-                OIN_VALIDATION_FAILED,
+                Log.OIN_VALIDATION_FAILED,
                 "OIN mismatch during refresh",
             )
             raise OinValidationError("OIN mismatch.")

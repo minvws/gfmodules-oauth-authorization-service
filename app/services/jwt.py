@@ -14,12 +14,7 @@ from cryptography.x509 import Certificate
 from fastapi import Request
 from pyhanko_certvalidator import CertificateValidator, ValidationContext
 
-from app.logging.events import (
-    AUTH_INVALID_REQUEST,
-    AUTH_JWT_VERIFICATION_FAILED,
-    hash_thumbprint,
-    log_event,
-)
+from app.logging.events import Log
 from app.mtls import MtlsException, get_mtls_fingerprint_s256
 
 logger = logging.getLogger(__name__)
@@ -156,17 +151,17 @@ class JwtService:
             if not mtls_fp:
                 raise MtlsException("mTLS certificate fingerprint missing")
         except MtlsException:
-            log_event(
+            Log.event(
                 logger,
-                AUTH_INVALID_REQUEST,
+                Log.AUTH_INVALID_REQUEST,
                 "mTLS certificate fingerprint missing",
             )
             raise JsonCertificateException("mTLS certificate fingerprint missing (check proxy mTLS config)")
 
         if not jwt_str or jwt_str.count(".") != 2:
-            log_event(
+            Log.event(
                 logger,
-                AUTH_INVALID_REQUEST,
+                Log.AUTH_INVALID_REQUEST,
                 "invalid or missing JWT",
                 token_present=bool(jwt_str),
             )
@@ -176,9 +171,9 @@ class JwtService:
             cert = self._verify_chain_from_x5c(jwt_str, ca_bundle_path=self.x5c_ca_certs)
         except Exception as e:
             logger.debug("certificate validation error: %r", e)
-            log_event(
+            Log.event(
                 logger,
-                AUTH_JWT_VERIFICATION_FAILED,
+                Log.AUTH_JWT_VERIFICATION_FAILED,
                 "untrusted certificate chain in x5c header",
             )
             raise JsonCertificateException("client_assertion x5c certificate chain is untrusted")
@@ -212,9 +207,9 @@ class JwtService:
             raise JsonInvalidSignatureException("JWT signature invalid")
         except Exception as e:
             logger.debug("JWT validation error: %r", e)
-            log_event(
+            Log.event(
                 logger,
-                AUTH_INVALID_REQUEST,
+                Log.AUTH_INVALID_REQUEST,
                 "JWT invalid",
             )
             raise JsonException(f"JWT invalid: {e}")
@@ -231,9 +226,9 @@ class JwtService:
         exp = claims.get("exp")
 
         if not jti or not exp:
-            log_event(
+            Log.event(
                 logger,
-                AUTH_JWT_VERIFICATION_FAILED,
+                Log.AUTH_JWT_VERIFICATION_FAILED,
                 "JWT missing jti or exp claim",
                 token_present=True,
             )
@@ -241,11 +236,11 @@ class JwtService:
 
         # Make sure that the JTI has not been seen before (replay protection).
         if not mark_jti_or_reject(jti, exp):
-            log_event(
+            Log.event(
                 logger,
-                AUTH_JWT_VERIFICATION_FAILED,
+                Log.AUTH_JWT_VERIFICATION_FAILED,
                 "JWT replay detected (jti reused)",
-                jti_hash=hash_thumbprint(jti),
+                jti_hash=Log.hash_thumbprint(jti),
             )
             raise JsonReplayException("JWT replay detected (jti reused)")
 
@@ -257,20 +252,20 @@ class JwtService:
         mtls_fp = get_mtls_fingerprint_s256(request)
 
         if not jwt_fp:
-            log_event(
+            Log.event(
                 logger,
-                AUTH_JWT_VERIFICATION_FAILED,
+                Log.AUTH_JWT_VERIFICATION_FAILED,
                 "JWT missing cnf.x5t#S256",
             )
             raise JsonCertificateException("JWT missing cnf.x5t#S256")
 
         if jwt_fp != mtls_fp:
-            log_event(
+            Log.event(
                 logger,
-                AUTH_JWT_VERIFICATION_FAILED,
+                Log.AUTH_JWT_VERIFICATION_FAILED,
                 "fingerprint of the mTLS certificate does not match cnf in JWT",
-                cert_thumbprint_jwt=hash_thumbprint(jwt_fp),
-                cert_thumbprint_presented=hash_thumbprint(mtls_fp),
+                cert_thumbprint_jwt=Log.hash_thumbprint(jwt_fp),
+                cert_thumbprint_presented=Log.hash_thumbprint(mtls_fp),
             )
             raise JsonCertificateException("JWT cnf fingerprint does not match mTLS certificate")
 
@@ -279,9 +274,9 @@ class JwtService:
         Validate requested scopes.
         """
         if not self.validate_scope(scope):
-            log_event(
+            Log.event(
                 logger,
-                AUTH_JWT_VERIFICATION_FAILED,
+                Log.AUTH_JWT_VERIFICATION_FAILED,
                 "invalid scope requested",
             )
             raise JsonInvalidScopeException("Invalid scope requested")
@@ -296,9 +291,9 @@ class JwtService:
             return
 
         if audience not in self.allowed_audiences:
-            log_event(
+            Log.event(
                 logger,
-                AUTH_JWT_VERIFICATION_FAILED,
+                Log.AUTH_JWT_VERIFICATION_FAILED,
                 "invalid target audience in JWT claims",
             )
             raise JsonInvalidAudienceException("Invalid target audience in JWT claims")
@@ -359,9 +354,9 @@ class JwtService:
             asyncio.run(validator.async_validate_path())
         except Exception as e:
             logger.error("certificate validation error: %r", e)
-            log_event(
+            Log.event(
                 logger,
-                AUTH_JWT_VERIFICATION_FAILED,
+                Log.AUTH_JWT_VERIFICATION_FAILED,
                 "certificate validation error",
             )
             raise JsonCertificateException(f"Certificate validation failed: {e}")

@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.config import ConfigDatabase
 from app.db.models.base import Base
 from app.db.session import DbSession
-from app.logging.events import DB_CONNECTION_FAILURE, log_event
+from app.logging.events import Log
 
 logger = logging.getLogger(__name__)
 
@@ -36,9 +36,9 @@ class Database:
                     max_overflow=config_database.max_overflow,
                 )
         except BaseException as e:
-            log_event(
+            Log.event(
                 logger,
-                DB_CONNECTION_FAILURE,
+                Log.DB_CONNECTION_FAILURE,
                 "error while connecting to database",
                 exc_info=e,
                 error_type=type(e).__name__,
@@ -62,9 +62,9 @@ class Database:
                 session.execute(text("SELECT 1"))
             return True
         except Exception as e:
-            log_event(
+            Log.event(
                 logger,
-                DB_CONNECTION_FAILURE,
+                Log.DB_CONNECTION_FAILURE,
                 "database health check failed",
                 exc_info=e,
                 error_type=type(e).__name__,

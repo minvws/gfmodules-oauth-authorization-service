@@ -16,13 +16,7 @@ from fastapi.responses import JSONResponse
 from app import container
 from app.config import ConfigApp, get_config
 from app.logging.config_builder import LogConfigBuilder
-from app.logging.events import (
-    SYS_APP_CRASHED,
-    SYS_APP_STARTED,
-    SYS_APP_STOPPED,
-    SYS_UNHANDLED_EXCEPTION,
-    log_event,
-)
+from app.logging.events import Log
 from app.logging.middleware import RequestContextMiddleware
 from app.routers.default import router as default_router
 from app.routers.health import router as health_router
@@ -75,9 +69,9 @@ def create_fastapi_app() -> FastAPI:
     try:
         fastapi = setup_fastapi()
     except Exception as exc:
-        log_event(
+        Log.event(
             logger,
-            SYS_UNHANDLED_EXCEPTION,
+            Log.SYS_UNHANDLED_EXCEPTION,
             "Unhandled exception during application startup",
             exc_info=exc,
             error_type=type(exc).__name__,
@@ -125,9 +119,9 @@ def _install_excepthook() -> None:
             return
         global _shutdown_reason
         _shutdown_reason = "crash"
-        log_event(
+        Log.event(
             logger,
-            SYS_APP_CRASHED,
+            Log.SYS_APP_CRASHED,
             "Application crashed: uncaught exception",
             exc_info=(exc_type, exc_value, exc_tb),
             error_type=exc_type.__name__,
@@ -170,9 +164,9 @@ async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
     finally:
         if _shutdown_reason != "crash":
-            log_event(
+            Log.event(
                 logger,
-                SYS_APP_STOPPED,
+                Log.SYS_APP_STOPPED,
                 "Application stopped",
                 shutdown_reason=_shutdown_reason,
                 version=_read_version(),
@@ -181,9 +175,9 @@ async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 def _emit_app_started(conf: ConfigApp) -> None:
     cfg = get_config()
-    log_event(
+    Log.event(
         logger,
-        SYS_APP_STARTED,
+        Log.SYS_APP_STARTED,
         "Application started",
         version=_read_version(),
         config_path=os.environ.get(_CONFIG_ENV, _DEFAULT_CONFIG_PATH),
@@ -194,9 +188,9 @@ def _emit_app_started(conf: ConfigApp) -> None:
 
 
 def _unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-    log_event(
+    Log.event(
         logger,
-        SYS_UNHANDLED_EXCEPTION,
+        Log.SYS_UNHANDLED_EXCEPTION,
         "Unhandled exception",
         exc_info=exc,
         error_type=type(exc).__name__,

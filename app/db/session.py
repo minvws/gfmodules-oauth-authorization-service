@@ -11,7 +11,7 @@ from sqlalchemy.sql.selectable import TypedReturnsRows
 
 from app.db.models.base import Base
 from app.db.repository import respository_base
-from app.logging.events import DB_CONNECTION_FAILURE, DB_SCHEMA_ERROR, log_event
+from app.logging.events import Log
 
 """
 This module contains the DbSession class, which is a context manager that provides a session to interact with
@@ -217,18 +217,18 @@ class DbSession:
                 self.session.rollback()
             except OperationalError as e:
                 last_exception = e
-                log_event(
+                Log.event(
                     logger,
-                    DB_CONNECTION_FAILURE,
+                    Log.DB_CONNECTION_FAILURE,
                     "retrying operation due to OperationalError",
                     error_type=type(e).__name__,
                     retry_attempt=attempt,
                     backoff_seconds=backoff[0] if backoff else 0,
                 )
             except DatabaseError as e:
-                log_event(
+                Log.event(
                     logger,
-                    DB_SCHEMA_ERROR,
+                    Log.DB_SCHEMA_ERROR,
                     "operation failed due to DatabaseError",
                     error_type=type(e).__name__,
                     retry_attempt=attempt,
@@ -265,9 +265,9 @@ class DbSession:
                 "column_limit": None,
             }
         )
-        log_event(
+        Log.event(
             logger,
-            DB_SCHEMA_ERROR,
+            Log.DB_SCHEMA_ERROR,
             "operation failed after all retries",
             error_type=type(last_exception).__name__ if last_exception else "UnknownError",
             retry_attempt=attempt,

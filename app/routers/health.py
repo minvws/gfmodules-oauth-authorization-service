@@ -6,7 +6,7 @@ from typing_extensions import Annotated
 
 from app import dependencies
 from app.db.db import Database
-from app.logging.events import HEALTH_UNHEALTHY, log_event
+from app.logging.events import Log
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -28,9 +28,9 @@ def health(db: Annotated[Database, Depends(dependencies.get_database)]) -> JSONR
     if healthy == "ok":
         return JSONResponse(content=content)
     unhealthy = [name for name, status in components.items() if status != "ok"]
-    log_event(
+    Log.event(
         logger,
-        HEALTH_UNHEALTHY,
+        Log.HEALTH_UNHEALTHY,
         "Health check unhealthy",
         component=",".join(unhealthy),
         status="error",
