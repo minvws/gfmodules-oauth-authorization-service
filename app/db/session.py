@@ -27,21 +27,6 @@ Usage:
         session.commit()
 """
 
-
-"""
-This module contains the DbSession class, which is a context manager that provides a session to interact with
-the database. It also provides methods to add and delete resources from the session, and to commit or rollback the
-current transaction.
-
-Usage:
-
-    with DbSession(engine, config) as session:
-        repo = session.get_repository(MyModel)
-        repo.find_all()
-        session.add(MyModel())
-        session.commit()
-"""
-
 logger = logging.getLogger(__name__)
 
 T = TypeVar("T")

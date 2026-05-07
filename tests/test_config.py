@@ -16,10 +16,10 @@ from app.config import (
 def get_test_config() -> Config:
     return Config(
         app=ConfigApp(
-            loglevel=LogLevel.error,
+            loglevel=LogLevel.debug,
             environment="test",
         ),
-        logging=ConfigLogging(),
+        logging=ConfigLogging(debug_logs_in_console=True),
         database=ConfigDatabase(
             dsn="sqlite:///:memory:",
             retry_backoff=[],
