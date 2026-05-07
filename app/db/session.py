@@ -1,15 +1,17 @@
 import logging
 import random
+import re
 from time import sleep
 from typing import Any, Callable, List, ParamSpec, Tuple, Type, TypeVar
 
 from sqlalchemy import Engine, Insert, Result
-from sqlalchemy.exc import DatabaseError, OperationalError, PendingRollbackError
+from sqlalchemy.exc import DatabaseError, DataError, OperationalError, PendingRollbackError
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.selectable import TypedReturnsRows
 
 from app.db.models.base import Base
 from app.db.repository import respository_base
+from app.logging.events import Log
 
 """
 This module contains the DbSession class, which is a context manager that provides a session to interact with
@@ -45,6 +47,47 @@ logger = logging.getLogger(__name__)
 T = TypeVar("T")
 P = ParamSpec("P")
 R = TypeVar("R", bound=Tuple[Any, ...])
+
+
+def _extract_dataerror_fields(exc: BaseException, args: tuple[Any, ...], kwargs: dict[str, Any]) -> dict[str, Any]:
+    fields: dict[str, Any] = {
+        "table": None,
+        "column": None,
+        "value_length": None,
+        "column_limit": None,
+    }
+
+    if not isinstance(exc, DataError):
+        return fields
+
+    base_instance: Base | None = None
+    for candidate in list(args) + list(kwargs.values()):
+        if isinstance(candidate, Base):
+            base_instance = candidate
+            fields["table"] = candidate.__class__.__tablename__
+            break
+
+    diag = getattr(getattr(exc, "orig", None), "diag", None)
+    column_name = getattr(diag, "column_name", None)
+    message_primary = getattr(diag, "message_primary", None)
+
+    if column_name:
+        fields["column"] = column_name
+
+    if message_primary:
+        match = re.search(r"\((\d+)\)", message_primary)
+        if match:
+            fields["column_limit"] = int(match.group(1))
+
+    if base_instance is not None and column_name:
+        value = getattr(base_instance, column_name, None)
+        if value is not None:
+            try:
+                fields["value_length"] = len(value)
+            except TypeError:
+                pass
+
+    return fields
 
 
 class DbSession:
@@ -162,26 +205,72 @@ class DbSession:
         Retry a function call in case of database errors
         """
         backoff = self._retry_backoff
+        attempt = 0
+        last_exception: BaseException | None = None
 
         while True:
             try:
                 return f(*args, **kwargs)
             except PendingRollbackError as e:
-                logger.warning("retrying operation due to PendingRollbackError: %r", e)
+                last_exception = e
+                logger.warning("retrying operation due to %s", type(e).__name__)
                 self.session.rollback()
             except OperationalError as e:
-                logger.warning("retrying operation due to OperationalError: %r", e)
+                last_exception = e
+                Log.event(
+                    logger,
+                    Log.DB_CONNECTION_FAILURE,
+                    "retrying operation due to OperationalError",
+                    error_type=type(e).__name__,
+                    retry_attempt=attempt,
+                    backoff_seconds=backoff[0] if backoff else 0,
+                )
             except DatabaseError as e:
-                logger.warning("retrying operation due to DatabaseError: %r", e)
+                Log.event(
+                    logger,
+                    Log.DB_SCHEMA_ERROR,
+                    "operation failed due to DatabaseError",
+                    error_type=type(e).__name__,
+                    retry_attempt=attempt,
+                    **_extract_dataerror_fields(e, args, kwargs),
+                )
                 raise e
             except Exception as e:
-                logger.warning("generic Exception during operation: %r", e)
+                logger.warning("generic Exception during operation: %s", type(e).__name__)
                 raise e
 
             if len(backoff) == 0:
-                logger.error("operation failed after all retries")
-                raise DatabaseError("Operation failed after all retries", None, BaseException())
+                self._raise_retries_exhausted(last_exception, attempt, args, kwargs)
 
-            logger.info("retrying operation in %s seconds", backoff[0])
+            logger.debug("retrying operation in %s seconds", backoff[0])
             sleep(backoff[0] + random.uniform(0, 0.1))
             backoff = backoff[1:]
+            attempt += 1
+
+    def _raise_retries_exhausted(
+        self,
+        last_exception: BaseException | None,
+        attempt: int,
+        args: tuple[Any, ...],
+        kwargs: dict[str, Any],
+    ) -> None:
+        logger.debug("operation failed after all retries")
+        fields = (
+            _extract_dataerror_fields(last_exception, args, kwargs)
+            if last_exception
+            else {
+                "table": None,
+                "column": None,
+                "value_length": None,
+                "column_limit": None,
+            }
+        )
+        Log.event(
+            logger,
+            Log.DB_SCHEMA_ERROR,
+            "operation failed after all retries",
+            error_type=type(last_exception).__name__ if last_exception else "UnknownError",
+            retry_attempt=attempt,
+            **fields,
+        )
+        raise DatabaseError("Operation failed after all retries", None, BaseException())

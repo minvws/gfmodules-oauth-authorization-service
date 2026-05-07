@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.config import ConfigDatabase
 from app.db.models.base import Base
 from app.db.session import DbSession
+from app.logging.events import Log
 
 logger = logging.getLogger(__name__)
 
@@ -35,11 +36,19 @@ class Database:
                     max_overflow=config_database.max_overflow,
                 )
         except BaseException as e:
-            logger.error("error while connecting to database: %r", e)
+            Log.event(
+                logger,
+                Log.DB_CONNECTION_FAILURE,
+                "error while connecting to database",
+                exc_info=e,
+                error_type=type(e).__name__,
+                retry_attempt=0,
+                backoff_seconds=0,
+            )
             raise e
 
     def generate_tables(self) -> None:
-        logger.info("generating tables...")
+        logger.debug("generating tables...")
         Base.metadata.create_all(self.engine)
 
     def is_healthy(self) -> bool:
@@ -53,7 +62,15 @@ class Database:
                 session.execute(text("SELECT 1"))
             return True
         except Exception as e:
-            logger.info("database is not healthy: %r", e)
+            Log.event(
+                logger,
+                Log.DB_CONNECTION_FAILURE,
+                "database health check failed",
+                exc_info=e,
+                error_type=type(e).__name__,
+                retry_attempt=0,
+                backoff_seconds=0,
+            )
             return False
 
     def get_db_session(self) -> DbSession:

@@ -4,7 +4,7 @@ from typing import Any
 
 from fastapi import Request
 
-from app.logging.events import AUTH_INVALID_REQUEST, TOKEN_ISSUED, log_event
+from app.logging.events import Log
 from app.services.oauth import OAuthService
 
 
@@ -29,7 +29,7 @@ def log_invalid_scope(logger: logging.Logger, scope: str) -> None:
 
 
 def log_invalid_request(logger: logging.Logger, reason: str, **kwargs: Any) -> None:
-    log_event(logger, AUTH_INVALID_REQUEST, reason, **kwargs)
+    Log.event(logger, Log.AUTH_INVALID_REQUEST, reason, **kwargs)
 
 
 def log_token_issued(
@@ -41,9 +41,9 @@ def log_token_issued(
     source_identifier: str | None = None,
     client_id: str | None = None,
 ) -> None:
-    log_event(
+    Log.event(
         logger,
-        TOKEN_ISSUED,
+        Log.TOKEN_ISSUED,
         "token issued",
         endpoint=request.url.path,
         method=request.method,
