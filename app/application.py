@@ -72,11 +72,7 @@ def setup_logging() -> None:
     else:
         log_config = LogConfigBuilder(
             loglevel=loglevel,
-            siem_path=config.logging.siem_path,
-            public_inspect_path=config.logging.public_inspect_path,
-            access_path=config.logging.access_path,
-            stacktrace_path=config.logging.stacktrace_path,
-            debug_path=config.logging.debug_path,
+            logging_config=config.logging,
         ).build()
         dictConfig(log_config)
 
