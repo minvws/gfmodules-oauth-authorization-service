@@ -18,6 +18,8 @@ curl -s -X POST \
   --data-urlencode "grant_type=client_credentials" \
   --data-urlencode "scope=epd:write" \
   --data-urlencode "source_id=some-source-id" \
+  --data-urlencode "authorized_role=abc" \
+  --data-urlencode "target_audience=service.nvi" \
   -H "x-forwarded-tls-client-verify: SUCCESS" \
   -H "x-forwarded-tls-client-cert: $CERT" \
   -o oauth_token.json

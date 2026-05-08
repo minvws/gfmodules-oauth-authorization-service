@@ -113,9 +113,8 @@ active_kid = oauth-issuer-2026-03
 
 
 [oin]
-mock_enabled = True
 # OIN base URL for fetching provider information
 base_url = http://oin:8000
 # mTLS client certificate for OIN communication
-client_cert = secrets/oin-client.crt
-client_key = secrets/oin-client.key
+client_cert = secrets/dummy-oin.crt
+client_key = secrets/dummy-oin.key

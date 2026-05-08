@@ -34,6 +34,7 @@ curl -s -X POST \
   --data-urlencode "scope=foo:bar" \
   --data-urlencode "client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer" \
   --data-urlencode "client_assertion=$JWT" \
+  --data-urlencode "authorized_role=abc" \
   -H "x-forwarded-tls-client-verify: SUCCESS" \
   -H "x-forwarded-tls-client-cert: $CERT" \
   -o oauth_token.json

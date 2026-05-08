@@ -106,3 +106,14 @@ rm -f "$SECRET_DIR"/*.srl || true
 echo "Test certificates generated in $SECRET_DIR"
 echo "Generated certificates:"
 ls -LRA "$SECRET_DIR"
+
+echo "Generating pfx file from dummy-uzi.crt and dummy-uzi.key"
+openssl pkcs12 -export \
+  -out "$SECRET_DIR"/dummy-uzi.pfx \
+  -inkey "$SECRET_DIR"/dummy-uzi.key \
+  -in "$SECRET_DIR"/dummy-uzi.crt \
+  -certfile "$SECRET_DIR"/uzi-server-ca.crt \
+  -passout pass:password
+
+echo "Import PFX into your browser to connect to the test server with mTLS authentication. \
+ Use password 'password' when importing the PFX file."

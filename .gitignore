@@ -4,6 +4,7 @@ app.conf
 secrets/*
 *.crt
 *.key
+*.pfx
 *.priv
 *.pub
 *.pem

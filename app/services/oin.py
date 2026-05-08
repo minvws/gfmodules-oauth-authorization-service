@@ -32,6 +32,8 @@ class OinService:
         Returns a UraNumber, or None if not found.
         """
         logger.debug("looking up OIN %s (source_id=%r) in OIN registry", oin, source_id)
+        if not self.oin_enabled:
+            return None
 
         r = requests.get(
             f"{self.oin_base_url}/healthcare-providers",
