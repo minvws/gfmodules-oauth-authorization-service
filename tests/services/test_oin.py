@@ -25,7 +25,7 @@ def mock_ca() -> MagicMock:
 
 @pytest.fixture
 def service(config: ConfigOIN, mock_ca: MagicMock) -> OinService:
-    return OinService(config=config, ca_service=mock_ca)
+    return OinService(config=config, ca_service=mock_ca, oin_enabled=False)
 
 
 @pytest.fixture
@@ -39,19 +39,19 @@ def _mock_response(entries: list[dict[str, str]]) -> MagicMock:
     return response
 
 
-def test_known_oin_returns_ura(service: OinService) -> None:
+def test_known_oin_returns_ura(service_oin_enabled: OinService) -> None:
     with patch(
         "app.services.oin.requests.get", return_value=_mock_response([{"ura_number": "00000001", "source_id": "src-1"}])
     ):
-        result = service.find_oin(_OIN)
+        result = service_oin_enabled.find_oin(_OIN)
     assert isinstance(result, UraNumber)
 
 
-def test_known_oin_returns_correct_ura(service: OinService) -> None:
+def test_known_oin_returns_correct_ura(service_oin_enabled: OinService) -> None:
     with patch(
         "app.services.oin.requests.get", return_value=_mock_response([{"ura_number": "00000001", "source_id": "src-1"}])
     ):
-        result = service.find_oin(_OIN)
+        result = service_oin_enabled.find_oin(_OIN)
     assert result == UraNumber("00000001")
 
 

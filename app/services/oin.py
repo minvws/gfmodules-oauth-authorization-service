@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 class OinService:
-    def __init__(self, config: ConfigOIN, ca_service: CaService, oin_enabled: bool = False) -> None:
+    def __init__(self, config: ConfigOIN, ca_service: CaService, oin_enabled: bool = True) -> None:
         self.config = config
         self.ca_service = ca_service
         self.oin_enabled = oin_enabled
