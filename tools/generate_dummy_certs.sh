@@ -5,11 +5,11 @@ set -e
 # Script to create dummy certificates and JWKS to be used in the run-oauth.sh script for testing purposes.
 # The certificates are created in the secrets/ directory and will be used for mTLS authentication and JWT signing.
 # Usage: ./tools/generate_dummy_certs.sh <URA_NUMBER>
-# Example: ./tools/generate_dummy_certs.sh 12345678
+# Example: ./tools/generate_dummy_certs.sh 90000380
 #
 
-URA_NUMBER=${1:-12345678}
-OIN_NUMBER="00000001000000000001"
+URA_NUMBER=${1:-90000380}
+OIN_NUMBER="00000099000000001000"
 SECRET_DIR=secrets
 
 echo "Creating test flow certificates."
@@ -106,3 +106,14 @@ rm -f "$SECRET_DIR"/*.srl || true
 echo "Test certificates generated in $SECRET_DIR"
 echo "Generated certificates:"
 ls -LRA "$SECRET_DIR"
+
+echo "Generating pfx file from dummy-uzi.crt and dummy-uzi.key"
+openssl pkcs12 -export \
+  -out "$SECRET_DIR"/dummy-uzi.pfx \
+  -inkey "$SECRET_DIR"/dummy-uzi.key \
+  -in "$SECRET_DIR"/dummy-uzi.crt \
+  -certfile "$SECRET_DIR"/uzi-server-ca.crt \
+  -passout pass:password
+
+echo "Import PFX into your browser to connect to the test server with mTLS authentication. \
+ Use password 'password' when importing the PFX file."
