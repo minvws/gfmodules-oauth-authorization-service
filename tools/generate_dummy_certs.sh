@@ -5,11 +5,11 @@ set -e
 # Script to create dummy certificates and JWKS to be used in the run-oauth.sh script for testing purposes.
 # The certificates are created in the secrets/ directory and will be used for mTLS authentication and JWT signing.
 # Usage: ./tools/generate_dummy_certs.sh <URA_NUMBER>
-# Example: ./tools/generate_dummy_certs.sh 12345678
+# Example: ./tools/generate_dummy_certs.sh 90000380
 #
 
-URA_NUMBER=${1:-12345678}
-OIN_NUMBER="00000001000000000001"
+URA_NUMBER=${1:-90000380}
+OIN_NUMBER="00000099000000001000"
 SECRET_DIR=secrets
 
 echo "Creating test flow certificates."
