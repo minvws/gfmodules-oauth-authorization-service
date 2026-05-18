@@ -62,9 +62,9 @@ def test_unknown_oin_returns_none(service: OinService) -> None:
     assert result is None
 
 
-def _entry(oin: str | None = str(_OIN), source_id: str | None = None) -> MagicMock:
+def _entry(oin: str | None = str(_OIN), source_id: str | None = None, status: str | None = "active") -> MagicMock:
     entry = MagicMock(spec=OAuthRefreshTokenEntity)
-    entry.extra_claims = {"oin": oin, "source_id": source_id} if oin is not None else {}
+    entry.extra_claims = {"oin": oin, "source_id": source_id, "status": status} if oin is not None else {}
     entry.ura_number = "00000001"
     return entry
 
@@ -108,3 +108,10 @@ def test_no_raise_on_success(service_oin_enabled: OinService, mock_ca: MagicMock
         "app.services.oin.requests.get", return_value=_mock_response([{"ura_number": "00000001", "source_id": "src-1"}])
     ):
         service_oin_enabled.validate_refresh_oin(cert_info, _entry())
+
+
+def test_raises_on_inactive_status(service_oin_enabled: OinService, mock_ca: MagicMock) -> None:
+    cert_info = ClientCertificateInfo(cert_type="oin", fingerprint="fp", cert_pem="pem", oin=_OIN)
+    service_oin_enabled.find_oin = MagicMock(return_value=None)  # type: ignore[method-assign]
+    with pytest.raises(OinValidationError, match="OIN is inactive"):
+        service_oin_enabled.validate_refresh_oin(cert_info, _entry(status="inactive"))

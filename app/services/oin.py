@@ -51,7 +51,9 @@ class OinService:
         for entry in entries:
             if source_id is None or source_id == entry["source_id"]:
                 logger.debug("OIN %s/%s resolved to URA %s", oin, source_id, entry["ura_number"])
-                return UraNumber(entry["ura_number"])
+                status = entry.get("status", None)
+                if status is None or status == "active":
+                    return UraNumber(entry["ura_number"])
 
         logger.debug("No source-id entry found for OIN %s/%s", oin, source_id)
         return None
