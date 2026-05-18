@@ -35,9 +35,15 @@ class OinService:
         if not self.oin_enabled:
             return None
 
+        params = {
+            "oin": str(oin),
+            "status": "active",
+        }
+        if source_id is not None:
+            params["source_id"] = source_id
         r = requests.get(
             f"{self.oin_base_url}/healthcare-providers",
-            params={"oin": str(oin), "source_id": source_id} if source_id else {"oin": str(oin)},
+            params=params,
             timeout=5,
             cert=self.oin_cert,
         )
@@ -51,9 +57,7 @@ class OinService:
         for entry in entries:
             if source_id is None or source_id == entry["source_id"]:
                 logger.debug("OIN %s/%s resolved to URA %s", oin, source_id, entry["ura_number"])
-                status = entry.get("status", None)
-                if status is None or status == "active":
-                    return UraNumber(entry["ura_number"])
+                return UraNumber(entry["ura_number"])
 
         logger.debug("No source-id entry found for OIN %s/%s", oin, source_id)
         return None
