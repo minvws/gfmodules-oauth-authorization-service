@@ -35,9 +35,15 @@ class OinService:
         if not self.oin_enabled:
             return None
 
+        params = {
+            "oin": str(oin),
+            "status": "active",
+        }
+        if source_id is not None:
+            params["source_id"] = source_id
         r = requests.get(
             f"{self.oin_base_url}/healthcare-providers",
-            params={"oin": str(oin), "source_id": source_id} if source_id else {"oin": str(oin)},
+            params=params,
             timeout=5,
             cert=self.oin_cert,
         )
