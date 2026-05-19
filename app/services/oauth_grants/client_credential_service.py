@@ -21,8 +21,8 @@ from app.services.client_certificate import (
     ClientCertificateService,
 )
 from app.services.jwt import JsonException, JwtService
+from app.services.management_api import ManagementApiService
 from app.services.oauth import OAuthService
-from app.services.oin import OinService
 
 logger = logging.getLogger(__name__)
 
@@ -35,12 +35,12 @@ class ClientCredentialsGrantService:
         oauth_service: OAuthService,
         jwt_service: JwtService,
         client_certificate_service: ClientCertificateService,
-        oin_service: OinService,
+        management_api_service: ManagementApiService,
     ) -> None:
         self.oauth_service = oauth_service
         self.jwt_service = jwt_service
         self.client_certificate_service = client_certificate_service
-        self.oin_service = oin_service
+        self.management_api_service = management_api_service
 
     def process(self, request: Request, form: TokenRequest) -> TokenResult:
         """
@@ -116,7 +116,7 @@ class ClientCredentialsGrantService:
             log_missing_authorized_role(logger)
             raise OAuthInvalidClientError("Authorized role is required for OIN certificates")
 
-        ura = self.oin_service.find_oin(oin, source_id)
+        ura = self.management_api_service.find_oin(oin, source_id)
         if ura is None:
             Log.event(
                 logger,

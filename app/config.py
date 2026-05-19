@@ -76,15 +76,17 @@ class ConfigStats(BaseModel):
     module_name: str | None
 
 
-class ConfigOIN(BaseModel):
+class ConfigManagementApi(BaseModel):
+    enabled: bool = Field(default=True)
     base_url: str = Field(default="http://localhost")
     client_cert: str | None = Field(default=None)
     client_key: str | None = Field(default=None)
+    verify_ca: str | bool = Field(default=True)
+    timeout_seconds: int = Field(default=5, gt=0)
 
 
 class ConfigOAuth(BaseModel):
     ldn_uzi_enabled: bool
-    oin_enabled: bool
     base_url: str = Field(default="http://localhost")
     access_token_lifetime_seconds: int = Field(default=3600, gt=0)
     refresh_token_lifetime_seconds: int = Field(default=864000, gt=0)
@@ -119,7 +121,7 @@ class Config(BaseModel):
     oauth: ConfigOAuth
     jwks: ConfigJwks
     uvicorn: ConfigUvicorn
-    oin: ConfigOIN
+    management_api: ConfigManagementApi
 
 
 def read_ini_file(path: str) -> Any:

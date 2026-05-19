@@ -1,26 +1,27 @@
 import logging
 
-import requests
-
-from app.config import ConfigOIN
+from app.config import ConfigManagementApi
 from app.db.models.oauth_refresh_token import OAuthRefreshTokenEntity
 from app.logging.events import Log
 from app.models.oin import Oin
 from app.models.ura import UraNumber
 from app.oauth_exceptions import OinValidationError
-from app.services.ca import CaService
 from app.services.client_certificate import ClientCertificateInfo
+from app.services.http import HttpService
 
 logger = logging.getLogger(__name__)
 
 
-class OinService:
-    def __init__(self, config: ConfigOIN, ca_service: CaService, oin_enabled: bool = True) -> None:
+class ManagementApiService:
+    def __init__(self, config: ConfigManagementApi) -> None:
         self.config = config
-        self.ca_service = ca_service
-        self.oin_enabled = oin_enabled
-        self.oin_base_url = config.base_url
-        self.oin_cert = (config.client_cert, config.client_key) if config.client_cert and config.client_key else None
+        self._http_service = HttpService(
+            endpoint=config.base_url,
+            mtls_cert=config.client_cert,
+            mtls_key=config.client_key,
+            verify_ca=config.verify_ca,
+            timeout=config.timeout_seconds,
+        )
 
     def find_oin(
         self,
@@ -32,7 +33,7 @@ class OinService:
         Returns a UraNumber, or None if not found.
         """
         logger.debug("looking up OIN %s (source_id=%r) in OIN registry", oin, source_id)
-        if not self.oin_enabled:
+        if not self.config.enabled:
             return None
 
         params = {
@@ -41,11 +42,10 @@ class OinService:
         }
         if source_id is not None:
             params["source_id"] = source_id
-        r = requests.get(
-            f"{self.oin_base_url}/healthcare-providers",
+        r = self._http_service.do_request(
+            method="GET",
+            sub_route="/healthcare-providers",
             params=params,
-            timeout=5,
-            cert=self.oin_cert,
         )
         r.raise_for_status()
 
@@ -71,7 +71,7 @@ class OinService:
         Validates OIN for a refresh token request.
         Raises OinValidationError on any validation failure.
         """
-        if not self.oin_enabled:
+        if not self.config.enabled:
             return
 
         oin = cert_info.oin

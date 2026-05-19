@@ -10,7 +10,6 @@ from app.services.client_certificate import ClientCertificateService
 @pytest.fixture
 def oauth_config() -> Mock:
     config = Mock()
-    config.oin_enabled = True
     config.ldn_uzi_enabled = True
     return config
 

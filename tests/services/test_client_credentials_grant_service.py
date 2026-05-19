@@ -32,7 +32,7 @@ def cert_service() -> Mock:
 
 
 @pytest.fixture
-def oin_service() -> Mock:
+def management_api_service() -> Mock:
     return Mock()
 
 
@@ -41,13 +41,13 @@ def grant_service(
     oauth_service: Mock,
     jwt_service: Mock,
     cert_service: Mock,
-    oin_service: Mock,
+    management_api_service: Mock,
 ) -> ClientCredentialsGrantService:
     return ClientCredentialsGrantService(
         oauth_service=oauth_service,
         jwt_service=jwt_service,
         client_certificate_service=cert_service,
-        oin_service=oin_service,
+        management_api_service=management_api_service,
     )
 
 
@@ -173,7 +173,7 @@ def test_process_raises_on_unknown_cert_type(
 def test_process_oin_cert_success(
     grant_service: ClientCredentialsGrantService,
     jwt_service: Mock,
-    oin_service: Mock,
+    management_api_service: Mock,
 ) -> None:
     service = grant_service
     cert_info = ClientCertificateInfo(
@@ -184,7 +184,7 @@ def test_process_oin_cert_success(
     )
     jwt_service.validate_scope.return_value = True
     jwt_service.validate_audience.return_value = True
-    oin_service.find_oin.return_value = UraNumber("12345678")
+    management_api_service.find_oin.return_value = UraNumber("12345678")
 
     creds = service._process_oin_cert(cert_info, "epd:read", "src-1", "https://api.example.com", "consulting")
 
