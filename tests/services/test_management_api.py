@@ -15,17 +15,21 @@ _OIN = Oin("00000001000000000001")
 
 @pytest.fixture
 def config() -> ConfigManagementApi:
-    return ConfigManagementApi()
+    return ConfigManagementApi(
+        base_url="https://example.com/api",
+    )
 
 
 @pytest.fixture
 def service(config: ConfigManagementApi) -> ManagementApiService:
-    return ManagementApiService(config=config, oin_enabled=False)
+    config.enabled = False
+    return ManagementApiService(config=config)
 
 
 @pytest.fixture
 def service_oin_enabled(config: ConfigManagementApi) -> ManagementApiService:
-    return ManagementApiService(config=config, oin_enabled=True)
+    config.enabled = True
+    return ManagementApiService(config=config)
 
 
 def _mock_response(entries: list[dict[str, str]]) -> MagicMock:

@@ -41,10 +41,12 @@ def container_config(binder: inject.Binder) -> None:
     ca_service = CaService(config.oauth)
     binder.bind(CaService, ca_service)
 
-    client_certificate_service = ClientCertificateService(config.oauth, ca_service)
+    client_certificate_service = ClientCertificateService(
+        config.oauth, ca_service, oin_enabled=config.management_api.enabled
+    )
     binder.bind(ClientCertificateService, client_certificate_service)
 
-    management_api_service = ManagementApiService(config.management_api, oin_enabled=config.oauth.oin_enabled)
+    management_api_service = ManagementApiService(config.management_api)
     binder.bind(ManagementApiService, management_api_service)
 
     client_credentials_grant_service = ClientCredentialsGrantService(

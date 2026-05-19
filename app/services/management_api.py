@@ -13,9 +13,8 @@ logger = logging.getLogger(__name__)
 
 
 class ManagementApiService:
-    def __init__(self, config: ConfigManagementApi, oin_enabled: bool = True) -> None:
+    def __init__(self, config: ConfigManagementApi) -> None:
         self.config = config
-        self.oin_enabled = oin_enabled
         self._http_service = HttpService(
             endpoint=config.base_url,
             mtls_cert=config.client_cert,
@@ -34,7 +33,7 @@ class ManagementApiService:
         Returns a UraNumber, or None if not found.
         """
         logger.debug("looking up OIN %s (source_id=%r) in OIN registry", oin, source_id)
-        if not self.oin_enabled:
+        if not self.config.enabled:
             return None
 
         params = {
@@ -72,7 +71,7 @@ class ManagementApiService:
         Validates OIN for a refresh token request.
         Raises OinValidationError on any validation failure.
         """
-        if not self.oin_enabled:
+        if not self.config.enabled:
             return
 
         oin = cert_info.oin

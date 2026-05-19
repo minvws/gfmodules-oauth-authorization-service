@@ -77,6 +77,7 @@ class ConfigStats(BaseModel):
 
 
 class ConfigManagementApi(BaseModel):
+    enabled: bool = Field(default=True)
     base_url: str = Field(default="http://localhost")
     client_cert: str | None = Field(default=None)
     client_key: str | None = Field(default=None)
@@ -86,7 +87,6 @@ class ConfigManagementApi(BaseModel):
 
 class ConfigOAuth(BaseModel):
     ldn_uzi_enabled: bool
-    oin_enabled: bool
     base_url: str = Field(default="http://localhost")
     access_token_lifetime_seconds: int = Field(default=3600, gt=0)
     refresh_token_lifetime_seconds: int = Field(default=864000, gt=0)

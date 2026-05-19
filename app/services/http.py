@@ -14,7 +14,7 @@ class HttpService:
         timeout: int,
         mtls_cert: str | None,
         mtls_key: str | None,
-        verify_ca: str | bool,
+        verify_ca: str | bool = True,
     ):
         self._endpoint = endpoint
         self._timeout = timeout
@@ -56,8 +56,8 @@ class HttpService:
 
             return response
         except (ConnectionError, Timeout) as e:
-            logger.error(f"Request failed: {e}")
+            logger.exception("Request failed", exc_info=e)
             raise e
         except HTTPError as e:
-            logger.error(f"HTTP error occurred: {e}")
+            logger.exception("HTTP error occurred", exc_info=e)
             raise e

@@ -35,7 +35,6 @@ def get_test_config() -> Config:
         management_api=ConfigManagementApi(),
         oauth=ConfigOAuth(
             ldn_uzi_enabled=False,
-            oin_enabled=False,
             x5c_ca_certs="/test/secrets/ca.crt",
             access_token_lifetime_seconds=30,
             ldn_ca_cert="/test/secrets/ldn_ca.crt",

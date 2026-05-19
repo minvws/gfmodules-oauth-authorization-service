@@ -96,10 +96,8 @@ uzi_ca_cert = secrets/uzi-server-ca.crt
 allowed_scopes = epd:read epd:write
 # Allowed audiences for client applications, space separated
 allowed_audiences = service.nvi service.other
-# boolean ldn and uzi enabled
+# boolean ldn and uzi enabled (see management api to enable/disable oin)
 ldn_uzi_enabled = True
-# boolean oin enabled
-oin_enabled = True
 # oin CA cert
 oin_ca_cert = secrets/oin-server-ca.crt
 
@@ -112,6 +110,8 @@ kid_list = oauth-issuer-2026-01 oauth-issuer-2026-02 oauth-issuer-2026-03
 active_kid = oauth-issuer-2026-03
 
 [management_api]
+# boolean use oin enabled
+enabled = True
 # Management API base URL for fetching provider information
 base_url = http://management-api:8000
 # mTLS client certificate for Management API communication
