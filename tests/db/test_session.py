@@ -31,6 +31,7 @@ def session() -> Generator[DbSession, None, None]:
     db.generate_tables()
     with db.get_db_session() as s:
         yield s
+    db.engine.dispose()
 
 
 def _data_error(column_name: str | None = None, message_primary: str | None = None) -> DataError:
