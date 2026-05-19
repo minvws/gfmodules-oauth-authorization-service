@@ -1,14 +1,12 @@
-from enum import Enum
+from typing import Literal
 
 from pydantic import BaseModel
 
-
-class GrantType(Enum):
-    CLIENT_CREDENTIALS = "client_credentials"
+CLIENT_CREDENTIALS = "client_credentials"
 
 
 class TokenRequest(BaseModel):
-    grant_type: GrantType
+    grant_type: Literal[CLIENT_CREDENTIALS]  # type: ignore[valid-type]
     target_audience: str | None = None
     scope: str | None = None
     client_assertion_type: str | None = None

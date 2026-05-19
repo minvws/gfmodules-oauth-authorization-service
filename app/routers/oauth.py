@@ -5,8 +5,8 @@ from fastapi import APIRouter, Depends, Form, Request
 from starlette.responses import JSONResponse
 
 from app.dependencies import get_client_credentials_grant_service, get_jwks_service
-from app.logging.utils import log_target_audience_not_recognized
-from app.models.token_request import GrantType, TokenRequest
+from app.logging.utils import log_invalid_request
+from app.models.token_request import CLIENT_CREDENTIALS, TokenRequest
 from app.oauth_exceptions import OAuthInvalidClientError
 from app.services.jwks import JwksService
 from app.services.oauth_grants.client_credential_service import ClientCredentialsGrantService
@@ -61,18 +61,17 @@ def oauth_token(
     logger.debug("received token request (grant_type=%r)", form.grant_type)
 
     try:
-        match form.grant_type:
-            case GrantType.CLIENT_CREDENTIALS:
-                result = credentials_grant.process(request, form)
-            case _:
-                log_target_audience_not_recognized(logger, target_audience=form.grant_type.value)
-                return JSONResponse(
-                    status_code=400,
-                    content={
-                        "error": "unsupported_grant_type",
-                        "error_description": "The grant type is not supported.",
-                    },
-                )
+        if form.grant_type == CLIENT_CREDENTIALS:
+            result = credentials_grant.process(request, form)
+        else:
+            log_invalid_request(logger, reason="unsupported grant type", grant_type=form.grant_type)
+            return JSONResponse(
+                status_code=400,
+                content={
+                    "error": "unsupported_grant_type",
+                    "error_description": "The grant type is not supported.",
+                },
+            )
     except OAuthInvalidClientError as e:
         return invalid_client(e.description)
     except Exception:

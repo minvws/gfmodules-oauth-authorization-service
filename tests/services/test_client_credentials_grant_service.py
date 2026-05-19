@@ -5,7 +5,7 @@ from fastapi import Request
 
 from app.models.oin import Oin
 from app.models.token_grants import CertCredentials, TokenResult
-from app.models.token_request import GrantType, TokenRequest
+from app.models.token_request import CLIENT_CREDENTIALS, TokenRequest
 from app.models.ura import UraNumber
 from app.oauth_exceptions import OAuthInvalidClientError
 from app.services.client_certificate import ClientCertificateInfo
@@ -53,7 +53,7 @@ def grant_service(
 
 def _form() -> TokenRequest:
     return TokenRequest(
-        grant_type=GrantType.CLIENT_CREDENTIALS,
+        grant_type=CLIENT_CREDENTIALS,
         scope="epd:read",
         target_audience="https://api.example.com",
         source_id="src-1",
