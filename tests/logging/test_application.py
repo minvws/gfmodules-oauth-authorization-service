@@ -70,7 +70,7 @@ def test_emit_app_started_logs_sys_app_started(use_config: Config, mocker: Mocke
         config_path=mocker.ANY,
         environment=use_config.app.environment,
         ldn_uzi_enabled=use_config.oauth.ldn_uzi_enabled,
-        oin_enabled=use_config.management_api.enabled,
+        management_api_enabled=use_config.management_api.enabled,
     )
 
 

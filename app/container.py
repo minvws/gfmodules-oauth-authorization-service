@@ -42,7 +42,7 @@ def container_config(binder: inject.Binder) -> None:
     binder.bind(CaService, ca_service)
 
     client_certificate_service = ClientCertificateService(
-        config.oauth, ca_service, oin_enabled=config.management_api.enabled
+        config.oauth, ca_service, management_api_enabled=config.management_api.enabled
     )
     binder.bind(ClientCertificateService, client_certificate_service)
 

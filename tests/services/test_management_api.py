@@ -27,7 +27,7 @@ def service(config: ConfigManagementApi) -> ManagementApiService:
 
 
 @pytest.fixture
-def service_oin_enabled(config: ConfigManagementApi) -> ManagementApiService:
+def service_management_api_enabled(config: ConfigManagementApi) -> ManagementApiService:
     config.enabled = True
     return ManagementApiService(config=config)
 
@@ -38,21 +38,21 @@ def _mock_response(entries: list[dict[str, str]]) -> MagicMock:
     return response
 
 
-def test_known_oin_returns_ura(service_oin_enabled: ManagementApiService) -> None:
+def test_known_oin_returns_ura(service_management_api_enabled: ManagementApiService) -> None:
     with patch(
         "app.services.management_api.HttpService.do_request",
         return_value=_mock_response([{"ura_number": "00000001", "source_id": "src-1"}]),
     ):
-        result = service_oin_enabled.find_oin(_OIN)
+        result = service_management_api_enabled.find_oin(_OIN)
     assert isinstance(result, UraNumber)
 
 
-def test_known_oin_returns_correct_ura(service_oin_enabled: ManagementApiService) -> None:
+def test_known_oin_returns_correct_ura(service_management_api_enabled: ManagementApiService) -> None:
     with patch(
         "app.services.management_api.HttpService.do_request",
         return_value=_mock_response([{"ura_number": "00000001", "source_id": "src-1"}]),
     ):
-        result = service_oin_enabled.find_oin(_OIN)
+        result = service_management_api_enabled.find_oin(_OIN)
     assert result == UraNumber("00000001")
 
 
@@ -75,45 +75,45 @@ def test_returns_none_when_disabled(service: ManagementApiService) -> None:
     service.validate_refresh_oin(cert_info, _entry())
 
 
-def test_raises_when_no_oin(service_oin_enabled: ManagementApiService) -> None:
+def test_raises_when_no_oin(service_management_api_enabled: ManagementApiService) -> None:
     cert_info = ClientCertificateInfo(cert_type="oin", fingerprint="fp", cert_pem="pem", oin=None)
     with pytest.raises(OinValidationError, match="Failed to extract valid OIN"):
-        service_oin_enabled.validate_refresh_oin(cert_info, _entry())
+        service_management_api_enabled.validate_refresh_oin(cert_info, _entry())
 
 
-def test_raises_when_oin_inactive(service_oin_enabled: ManagementApiService) -> None:
+def test_raises_when_oin_inactive(service_management_api_enabled: ManagementApiService) -> None:
     cert_info = ClientCertificateInfo(cert_type="oin", fingerprint="fp", cert_pem="pem", oin=_OIN)
-    service_oin_enabled.find_oin = MagicMock(return_value=None)  # type: ignore[method-assign]
+    service_management_api_enabled.find_oin = MagicMock(return_value=None)  # type: ignore[method-assign]
     with pytest.raises(OinValidationError, match="OIN is inactive"):
-        service_oin_enabled.validate_refresh_oin(cert_info, _entry())
+        service_management_api_enabled.validate_refresh_oin(cert_info, _entry())
 
 
-def test_raises_when_no_stored_oin(service_oin_enabled: ManagementApiService) -> None:
+def test_raises_when_no_stored_oin(service_management_api_enabled: ManagementApiService) -> None:
     cert_info = ClientCertificateInfo(cert_type="oin", fingerprint="fp", cert_pem="pem", oin=_OIN)
-    service_oin_enabled.find_oin = MagicMock(return_value=UraNumber("00000001"))  # type: ignore[method-assign]
+    service_management_api_enabled.find_oin = MagicMock(return_value=UraNumber("00000001"))  # type: ignore[method-assign]
     with pytest.raises(OinValidationError, match="OIN not found in stored claims."):
-        service_oin_enabled.validate_refresh_oin(cert_info, _entry(oin=None))
+        service_management_api_enabled.validate_refresh_oin(cert_info, _entry(oin=None))
 
 
-def test_raises_on_mismatch(service_oin_enabled: ManagementApiService) -> None:
+def test_raises_on_mismatch(service_management_api_enabled: ManagementApiService) -> None:
     cert_info = ClientCertificateInfo(cert_type="oin", fingerprint="fp", cert_pem="pem", oin=_OIN)
-    service_oin_enabled.find_oin = MagicMock(return_value=UraNumber("00000001"))  # type: ignore[method-assign]
+    service_management_api_enabled.find_oin = MagicMock(return_value=UraNumber("00000001"))  # type: ignore[method-assign]
     with pytest.raises(OinValidationError, match="OIN mismatch"):
-        service_oin_enabled.validate_refresh_oin(cert_info, _entry(oin="99990000000000000000"))
+        service_management_api_enabled.validate_refresh_oin(cert_info, _entry(oin="99990000000000000000"))
 
 
-def test_no_raise_on_success(service_oin_enabled: ManagementApiService) -> None:
+def test_no_raise_on_success(service_management_api_enabled: ManagementApiService) -> None:
     cert_info = ClientCertificateInfo(cert_type="oin", fingerprint="fp", cert_pem="pem", oin=_OIN)
-    service_oin_enabled.find_oin = MagicMock(return_value=UraNumber("00000001"))  # type: ignore[method-assign]
+    service_management_api_enabled.find_oin = MagicMock(return_value=UraNumber("00000001"))  # type: ignore[method-assign]
     with patch(
         "app.services.management_api.HttpService.do_request",
         return_value=_mock_response([{"ura_number": "00000001", "source_id": "src-1"}]),
     ):
-        service_oin_enabled.validate_refresh_oin(cert_info, _entry())
+        service_management_api_enabled.validate_refresh_oin(cert_info, _entry())
 
 
-def test_raises_on_inactive_status(service_oin_enabled: ManagementApiService) -> None:
+def test_raises_on_inactive_status(service_management_api_enabled: ManagementApiService) -> None:
     cert_info = ClientCertificateInfo(cert_type="oin", fingerprint="fp", cert_pem="pem", oin=_OIN)
-    service_oin_enabled.find_oin = MagicMock(return_value=None)  # type: ignore[method-assign]
+    service_management_api_enabled.find_oin = MagicMock(return_value=None)  # type: ignore[method-assign]
     with pytest.raises(OinValidationError, match="OIN is inactive"):
-        service_oin_enabled.validate_refresh_oin(cert_info, _entry(status="inactive"))
+        service_management_api_enabled.validate_refresh_oin(cert_info, _entry(status="inactive"))

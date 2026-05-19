@@ -45,7 +45,7 @@ def mock_client_credentials_grant(fastapi_app: FastAPI) -> Generator[MagicMock, 
 
 
 @pytest.fixture()
-def oin_enabled_config(fastapi_app: FastAPI) -> Generator[MagicMock, None, None]:
+def management_api_enabled_config(fastapi_app: FastAPI) -> Generator[MagicMock, None, None]:
     mock_config = MagicMock()
     mock_config.management_api.enabled = True
     mock_config.oauth.ldn_uzi_enabled = False

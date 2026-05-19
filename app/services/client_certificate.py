@@ -25,15 +25,15 @@ class ClientCertificateInfo:
 
 
 class ClientCertificateService:
-    def __init__(self, oauth_config: ConfigOAuth, ca_service: CaService, oin_enabled: bool = True) -> None:
+    def __init__(self, oauth_config: ConfigOAuth, ca_service: CaService, management_api_enabled: bool = True) -> None:
         self.config = oauth_config
         self.ca_service = ca_service
-        self.oin_enabled = oin_enabled
+        self.management_api_enabled = management_api_enabled
 
     def resolve(self, request: Request) -> ClientCertificateInfo:
         oin_match = False
         oin = None
-        if self.oin_enabled:
+        if self.management_api_enabled:
             oin_match, oin = self.ca_service.is_oin_certificate(request)
 
         cert_type: ClientCertificateType | None = None
