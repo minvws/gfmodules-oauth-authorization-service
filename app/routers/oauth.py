@@ -4,13 +4,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Form, Request
 from starlette.responses import JSONResponse
 
-from app.dependencies import get_client_credentials_grant_service, get_jwks_service, get_refresh_token_grant_service
+from app.dependencies import get_client_credentials_grant_service, get_jwks_service
 from app.logging.utils import log_target_audience_not_recognized
 from app.models.token_request import GrantType, TokenRequest
 from app.oauth_exceptions import OAuthInvalidClientError
 from app.services.jwks import JwksService
 from app.services.oauth_grants.client_credential_service import ClientCredentialsGrantService
-from app.services.oauth_grants.refresh_grant_service import RefreshTokenGrantService
 
 logger = logging.getLogger(__name__)
 router = APIRouter(
@@ -53,19 +52,16 @@ def oauth_jwks(
 )
 def oauth_token(
     request: Request,
-    refresh_grant: Annotated[RefreshTokenGrantService, Depends(get_refresh_token_grant_service)],
     credentials_grant: Annotated[ClientCredentialsGrantService, Depends(get_client_credentials_grant_service)],
     form: Annotated[TokenRequest, Form()],
 ) -> JSONResponse:
     """
-    OAuth2 token endpoint. Validates OAuth client and generates access and refresh tokens.
+    OAuth2 token endpoint. Validates OAuth client and generates access tokens.
     """
     logger.debug("received token request (grant_type=%r)", form.grant_type)
 
     try:
         match form.grant_type:
-            case GrantType.REFRESH_TOKEN:
-                result = refresh_grant.process(request, form.refresh_token or "")
             case GrantType.CLIENT_CREDENTIALS:
                 result = credentials_grant.process(request, form)
             case _:
@@ -80,7 +76,7 @@ def oauth_token(
     except OAuthInvalidClientError as e:
         return invalid_client(e.description)
     except Exception:
-        logger.exception("failed to generate tokens during refresh token grant.")
+        logger.exception("failed to generate tokens during token grant.")
         return JSONResponse(
             status_code=500,
             content={"error": "server_error", "error_description": "Failed to generate tokens."},
@@ -91,7 +87,6 @@ def oauth_token(
         content={
             "token_type": "Bearer",
             "access_token": result.access_token,
-            "refresh_token": result.refresh_token,
             "scope": result.scope,
         },
     )

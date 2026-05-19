@@ -1,29 +1,32 @@
 import logging
 from collections.abc import Generator
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
 from pytest_mock import MockerFixture
-from sqlalchemy import JSON, DefaultClause, text
+from sqlalchemy import String
 from sqlalchemy.exc import DatabaseError, DataError, IntegrityError, OperationalError
+from sqlalchemy.orm import Mapped, mapped_column
 
 from app.config import ConfigDatabase
 from app.db.db import Database
-from app.db.models.oauth_refresh_token import OAuthRefreshTokenEntity
+from app.db.models.base import Base
 from app.db.session import DbSession, _extract_dataerror_fields
 from app.logging.events import Log
 
 _DONT_LEAK_VALUE = "do-not-leak"
 
 
+class _TestEntity(Base):
+    __tablename__ = "_test_session_entity"
+    id: Mapped[str] = mapped_column(String(10), primary_key=True, default="x")
+    value: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+
+
 @pytest.fixture
 def session() -> Generator[DbSession, None, None]:
-    extra_claims_column = cast(Any, OAuthRefreshTokenEntity.__table__.c.extra_claims)
-    extra_claims_column.type = JSON()
-    extra_claims_column.server_default = DefaultClause(text("'{}'"))
-
     db = Database(ConfigDatabase(dsn="sqlite:///:memory:", retry_backoff=[0.1, 0.2, 0.4], create_tables=True))
     db.generate_tables()
     with db.get_db_session() as s:
@@ -41,17 +44,15 @@ def _data_error(column_name: str | None = None, message_primary: str | None = No
     [
         (OperationalError("stmt", {}, RuntimeError()), None, {}),
         (_data_error(), None, {}),
-        (_data_error(), OAuthRefreshTokenEntity(), {"table": "refresh_tokens"}),
+        (_data_error(), _TestEntity(), {"table": "_test_session_entity"}),
         (
-            _data_error(column_name="token_sha256", message_primary="character varying(64)"),
-            OAuthRefreshTokenEntity(token_sha256="x" * 100),
-            {"table": "refresh_tokens", "column": "token_sha256", "value_length": 100, "column_limit": 64},
+            _data_error(column_name="value", message_primary="character varying(64)"),
+            _TestEntity(value="x" * 100),
+            {"table": "_test_session_entity", "column": "value", "value_length": 100, "column_limit": 64},
         ),
     ],
 )
-def test_extract_dataerror_fields(
-    exc: BaseException, entity: OAuthRefreshTokenEntity | None, expected: dict[str, Any]
-) -> None:
+def test_extract_dataerror_fields(exc: BaseException, entity: _TestEntity | None, expected: dict[str, Any]) -> None:
     base = {"table": None, "column": None, "value_length": None, "column_limit": None}
     args = (entity,) if entity is not None else ()
     assert _extract_dataerror_fields(exc, args, {}) == {**base, **expected}

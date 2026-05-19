@@ -231,7 +231,7 @@ class ClientCredentialsGrantService:
     def _issue_tokens(self, request: Request, creds: CertCredentials) -> TokenResult:
         logger.debug("generating access token with scopes: %r", creds.granted_scope)
 
-        access_token, refresh_token = self.oauth_service.generate_tokens(
+        access_token = self.oauth_service.generate_tokens(
             creds.ura_number,
             creds.target_audience or "",
             creds.granted_scope,
@@ -251,7 +251,6 @@ class ClientCredentialsGrantService:
 
         return TokenResult(
             access_token=access_token,
-            refresh_token=refresh_token,
             scope=creds.granted_scope,
             ura_number=str(creds.ura_number),
         )

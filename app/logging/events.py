@@ -27,10 +27,8 @@ class Log:
     # @TODO Add these extra events in the logging specs
     ACCESS_REQUEST = NVIEvent("-", logging.INFO, (LoggingStreams.APP,))
     AUTH_CA_NOT_KNOWN = NVIEvent("-", logging.WARNING, (LoggingStreams.APP, LoggingStreams.SIEM))
-    FINGERPRINT_MISMATCH = NVIEvent("-", logging.WARNING, (LoggingStreams.APP, LoggingStreams.SIEM))
     AUTH_INVALID_REQUEST = NVIEvent("-", logging.WARNING, (LoggingStreams.APP, LoggingStreams.SIEM))
     URA_NOT_FOUND = NVIEvent("-", logging.WARNING, (LoggingStreams.APP, LoggingStreams.SIEM))
-    EXPIRED_REFRESH_TOKEN = NVIEvent("-", logging.WARNING, (LoggingStreams.APP, LoggingStreams.SIEM))
     AUTH_JWT_VERIFICATION_FAILED = NVIEvent("-", logging.WARNING, (LoggingStreams.APP, LoggingStreams.SIEM))
     OIN_VALIDATION_FAILED = NVIEvent("-", logging.WARNING, (LoggingStreams.APP, LoggingStreams.SIEM))
 

@@ -32,7 +32,6 @@ Quick overview of the settings:
     [oauth]
     base_url = https://example.com/oauth
     access_token_lifetime_seconds = 3600
-    refresh_token_lifetime_seconds = 864000
     x5c_ca_certs = secrets/uzi-server-ca.crt
     ldn_ca_cert = secrets/ldn-chain.crt
     uzi_ca_cert = secrets/uzi-server-ca.crt
@@ -40,7 +39,6 @@ Quick overview of the settings:
 
 - `base_url`: The base URL of the OAuth2 server.
 - `access_token_lifetime_seconds`: The lifetime of the access tokens issued.
-- `refresh_token_lifetime_seconds`: The lifetime of the refresh tokens issued.
 - `x5c_ca_certs`: The CA cert that is allowed to sign JWTs for exchanging with OAuth.
   This is normally the UZI server CA meaning that all uzi-server certificates can generate a valid JWT for OAuth exchange.
 - `ldn_ca_cert`: The CA certificate used to validate LDN certificates.

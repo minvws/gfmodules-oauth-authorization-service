@@ -11,7 +11,6 @@ from app.services.jwt import JwtService
 from app.services.management_api import ManagementApiService
 from app.services.oauth import OAuthService
 from app.services.oauth_grants.client_credential_service import ClientCredentialsGrantService
-from app.services.oauth_grants.refresh_grant_service import RefreshTokenGrantService
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +26,7 @@ def container_config(binder: inject.Binder) -> None:
     jwks_service = JwksService(config.jwks)
     binder.bind(JwksService, jwks_service)
 
-    oauth_service = OAuthService(db, config.oauth, jwks_service)
+    oauth_service = OAuthService(config.oauth, jwks_service)
     binder.bind(OAuthService, oauth_service)
 
     jwt_service = JwtService(
@@ -56,13 +55,6 @@ def container_config(binder: inject.Binder) -> None:
         management_api_service=management_api_service,
     )
     binder.bind(ClientCredentialsGrantService, client_credentials_grant_service)
-
-    refresh_token_grant_service = RefreshTokenGrantService(
-        oauth_service=oauth_service,
-        client_certificate_service=client_certificate_service,
-        management_api_service=management_api_service,
-    )
-    binder.bind(RefreshTokenGrantService, refresh_token_grant_service)
 
 
 def configure() -> None:

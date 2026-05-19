@@ -78,7 +78,7 @@ def test_process_routes_oin_to_oin_handler(
         granted_scope="epd:read",
         target_audience="https://api.example.com",
     )
-    expected = TokenResult(access_token="acc", refresh_token="ref", scope="epd:read", ura_number="12345678")
+    expected = TokenResult(access_token="acc", scope="epd:read", ura_number="12345678")
 
     with patch.object(service, "_process_oin_cert", return_value=creds) as process_oin:
         with patch.object(service, "_issue_tokens", return_value=expected) as issue_tokens:
@@ -110,7 +110,7 @@ def test_process_routes_uzi_to_uzi_handler(
         granted_scope="epd:read",
         target_audience="https://api.example.com",
     )
-    expected = TokenResult(access_token="acc", refresh_token="ref", scope="epd:read", ura_number="12345678")
+    expected = TokenResult(access_token="acc", scope="epd:read", ura_number="12345678")
 
     with patch.object(service, "_process_uzi_cert", return_value=creds) as process_uzi:
         with patch.object(service, "_issue_tokens", return_value=expected) as issue_tokens:
@@ -141,7 +141,7 @@ def test_process_routes_ldn_to_ldn_handler(
         granted_scope="epd:read",
         target_audience="https://api.example.com",
     )
-    expected = TokenResult(access_token="acc", refresh_token="ref", scope="epd:read", ura_number="12345678")
+    expected = TokenResult(access_token="acc", scope="epd:read", ura_number="12345678")
 
     with patch.object(service, "_process_ldn_cert", return_value=creds) as process_ldn:
         with patch.object(service, "_issue_tokens", return_value=expected) as issue_tokens:
@@ -315,11 +315,11 @@ def test_issue_tokens_falls_back_to_empty_target_audience(
         granted_scope="epd:read",
         target_audience=None,
     )
-    oauth_service.generate_tokens.return_value = ("acc", "ref")
+    oauth_service.generate_tokens.return_value = "acc"
     with patch("app.services.oauth_grants.client_credential_service.log_token_issued") as log_mock:
         result = service._issue_tokens(request, creds)
 
-    assert result == TokenResult(access_token="acc", refresh_token="ref", scope="epd:read", ura_number="12345678")
+    assert result == TokenResult(access_token="acc", scope="epd:read", ura_number="12345678")
     oauth_service.generate_tokens.assert_called_once_with(
         UraNumber("12345678"),
         "",
