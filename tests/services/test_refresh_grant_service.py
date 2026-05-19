@@ -24,20 +24,20 @@ def refresh_entry() -> SimpleNamespace:
 def service() -> tuple[RefreshTokenGrantService, Mock, Mock, Mock]:
     oauth_service = Mock()
     client_certificate_service = Mock()
-    oin_service = Mock()
+    management_api_service = Mock()
     grant_service = RefreshTokenGrantService(
         oauth_service=oauth_service,
         client_certificate_service=client_certificate_service,
-        oin_service=oin_service,
+        management_api_service=management_api_service,
     )
-    return grant_service, oauth_service, client_certificate_service, oin_service
+    return grant_service, oauth_service, client_certificate_service, management_api_service
 
 
 def test_process_raises_on_fingerprint_mismatch(
     service: tuple[RefreshTokenGrantService, Mock, Mock, Mock],
     refresh_entry: SimpleNamespace,
 ) -> None:
-    grant_service, oauth_service, cert_service, _oin_service = service
+    grant_service, oauth_service, cert_service, _management_api_service = service
     oauth_service.validate_refresh_token.return_value = refresh_entry
     cert_service.resolve.return_value = SimpleNamespace(cert_type="uzi", fingerprint="other-fingerprint")
 
@@ -52,7 +52,7 @@ def test_process_raises_when_stored_fingerprint_missing(
     service: tuple[RefreshTokenGrantService, Mock, Mock, Mock],
     refresh_entry: SimpleNamespace,
 ) -> None:
-    grant_service, oauth_service, cert_service, _oin_service = service
+    grant_service, oauth_service, cert_service, _management_api_service = service
     refresh_entry.mtls_x5t_s256 = ""
     oauth_service.validate_refresh_token.return_value = refresh_entry
     cert_service.resolve.return_value = SimpleNamespace(cert_type="uzi", fingerprint="any-fingerprint")
@@ -68,7 +68,7 @@ def test_process_uses_stored_fingerprint_on_success(
     service: tuple[RefreshTokenGrantService, Mock, Mock, Mock],
     refresh_entry: SimpleNamespace,
 ) -> None:
-    grant_service, oauth_service, cert_service, _oin_service = service
+    grant_service, oauth_service, cert_service, _management_api_service = service
     oauth_service.validate_refresh_token.return_value = refresh_entry
     oauth_service.rotate_tokens.return_value = ("access", "refresh")
     cert_service.resolve.return_value = SimpleNamespace(cert_type="uzi", fingerprint="stored-fingerprint")
@@ -87,11 +87,13 @@ def test_process_validates_oin_when_oin_cert(
     service: tuple[RefreshTokenGrantService, Mock, Mock, Mock],
     refresh_entry: SimpleNamespace,
 ) -> None:
-    grant_service, oauth_service, cert_service, oin_service = service
+    grant_service, oauth_service, cert_service, management_api_service = service
     oauth_service.validate_refresh_token.return_value = refresh_entry
     oauth_service.rotate_tokens.return_value = ("access", "refresh")
     cert_service.resolve.return_value = SimpleNamespace(cert_type="oin", fingerprint="stored-fingerprint")
 
     grant_service.process(Mock(), "raw-refresh-token")
 
-    oin_service.validate_refresh_oin.assert_called_once_with(cert_service.resolve.return_value, refresh_entry)
+    management_api_service.validate_refresh_oin.assert_called_once_with(
+        cert_service.resolve.return_value, refresh_entry
+    )

@@ -22,11 +22,11 @@ class RefreshTokenGrantService:
         self,
         oauth_service: OAuthService,
         client_certificate_service: ClientCertificateService,
-        oin_service: ManagementApiService,
+        management_api_service: ManagementApiService,
     ) -> None:
         self.oauth_service = oauth_service
         self.client_certificate_service = client_certificate_service
-        self.oin_service = oin_service
+        self.management_api_service = management_api_service
 
     def process(self, request: Request, token: str) -> TokenResult:
         """
@@ -68,7 +68,7 @@ class RefreshTokenGrantService:
 
         if cert_info.cert_type == "oin":
             try:
-                self.oin_service.validate_refresh_oin(cert_info, refresh_token_entry)
+                self.management_api_service.validate_refresh_oin(cert_info, refresh_token_entry)
             except OinValidationError as e:
                 Log.event(
                     logger,
