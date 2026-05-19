@@ -76,10 +76,12 @@ class ConfigStats(BaseModel):
     module_name: str | None
 
 
-class ConfigOIN(BaseModel):
+class ConfigManagementApi(BaseModel):
     base_url: str = Field(default="http://localhost")
     client_cert: str | None = Field(default=None)
     client_key: str | None = Field(default=None)
+    verify_ca: str | bool = Field(default=True)
+    timeout_seconds: int = Field(default=5, gt=0)
 
 
 class ConfigOAuth(BaseModel):
@@ -119,7 +121,7 @@ class Config(BaseModel):
     oauth: ConfigOAuth
     jwks: ConfigJwks
     uvicorn: ConfigUvicorn
-    oin: ConfigOIN
+    management_api: ConfigManagementApi
 
 
 def read_ini_file(path: str) -> Any:

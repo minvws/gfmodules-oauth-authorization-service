@@ -111,10 +111,10 @@ kid_list = oauth-issuer-2026-01 oauth-issuer-2026-02 oauth-issuer-2026-03
 # Currently active KID which is used for signing tokens
 active_kid = oauth-issuer-2026-03
 
-
-[oin]
-# OIN base URL for fetching provider information
-base_url = http://oin:8000
-# mTLS client certificate for OIN communication
+[management_api]
+# Management API base URL for fetching provider information
+base_url = http://management-api:8000
+# mTLS client certificate for Management API communication
 client_cert = secrets/dummy-oin.crt
 client_key = secrets/dummy-oin.key
+verify_ca = secrets/oin-server-ca.crt

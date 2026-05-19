@@ -9,8 +9,8 @@ from app.logging.utils import log_token_issued
 from app.models.token_grants import TokenResult
 from app.oauth_exceptions import OAuthInvalidClientError, OinValidationError
 from app.services.client_certificate import ClientCertificateService
+from app.services.management_api import ManagementApiService
 from app.services.oauth import OAuthService
-from app.services.oin import OinService
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +22,7 @@ class RefreshTokenGrantService:
         self,
         oauth_service: OAuthService,
         client_certificate_service: ClientCertificateService,
-        oin_service: OinService,
+        oin_service: ManagementApiService,
     ) -> None:
         self.oauth_service = oauth_service
         self.client_certificate_service = client_certificate_service

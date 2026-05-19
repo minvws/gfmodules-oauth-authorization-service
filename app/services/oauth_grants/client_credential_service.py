@@ -21,8 +21,8 @@ from app.services.client_certificate import (
     ClientCertificateService,
 )
 from app.services.jwt import JsonException, JwtService
+from app.services.management_api import ManagementApiService
 from app.services.oauth import OAuthService
-from app.services.oin import OinService
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +35,7 @@ class ClientCredentialsGrantService:
         oauth_service: OAuthService,
         jwt_service: JwtService,
         client_certificate_service: ClientCertificateService,
-        oin_service: OinService,
+        oin_service: ManagementApiService,
     ) -> None:
         self.oauth_service = oauth_service
         self.jwt_service = jwt_service

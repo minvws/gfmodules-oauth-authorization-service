@@ -4,8 +4,8 @@ from app.config import (
     ConfigDatabase,
     ConfigJwks,
     ConfigLogging,
+    ConfigManagementApi,
     ConfigOAuth,
-    ConfigOIN,
     ConfigStats,
     ConfigTelemetry,
     ConfigUvicorn,
@@ -32,7 +32,7 @@ def get_test_config() -> Config:
             tracer_name=None,
         ),
         stats=ConfigStats(enabled=False, host=None, port=None, module_name=None),
-        oin=ConfigOIN(),
+        management_api=ConfigManagementApi(),
         oauth=ConfigOAuth(
             ldn_uzi_enabled=False,
             oin_enabled=False,
