@@ -44,7 +44,7 @@ class ManagementApiService:
             params["source_id"] = source_id
         r = self._http_service.do_request(
             method="GET",
-            sub_route="/healthcare-providers",
+            sub_route="healthcare-providers",
             params=params,
         )
         r.raise_for_status()
