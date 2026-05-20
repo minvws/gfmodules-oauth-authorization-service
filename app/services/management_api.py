@@ -47,7 +47,7 @@ class ManagementApiService:
 
         entries = r.json()
         if entries is None:
-            logger.debug("OIN %s not found in oin database", oin)
+            logger.debug("OIN %s not found in management API", oin)
             return None
 
         for entry in entries:

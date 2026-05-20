@@ -11,8 +11,5 @@ else
   cp app.conf.example $APP_PATH
 fi
 
-echo "Migrating"
-tools/./migrate_db.sh
-
 echo "Start main process"
 python -m app.main

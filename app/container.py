@@ -3,7 +3,6 @@ import logging
 import inject
 
 from app.config import Config, get_config
-from app.db.db import Database
 from app.services.ca import CaService
 from app.services.client_certificate import ClientCertificateService
 from app.services.jwks import JwksService
@@ -19,9 +18,6 @@ def container_config(binder: inject.Binder) -> None:
     config = get_config()
 
     binder.bind(Config, config)
-
-    db = Database(config_database=config.database)
-    binder.bind(Database, db)
 
     jwks_service = JwksService(config.jwks)
     binder.bind(JwksService, jwks_service)

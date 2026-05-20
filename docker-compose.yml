@@ -17,8 +17,6 @@ services:
       retries: 5
       start_period: 10s
     depends_on:
-      postgres:
-        condition: service_healthy
       syslog:
         condition: service_started
 
@@ -44,21 +42,3 @@ services:
     volumes:
       - ./docker/syslog-ng.conf:/etc/syslog-ng/syslog-ng.conf
       - ./logs:/var/log/app
-
-  postgres:
-    image: postgres:15
-    environment:
-      POSTGRES_DB: postgres
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready --user postgres"]
-      start_period: 30s
-      start_interval: 1s
-    ports:
-      - 5403:5432
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-
-volumes:
-  postgres_data:

@@ -18,20 +18,6 @@ include_traces = False
 # Whether to display debug logs in the console
 debug_logs_in_console = False
 
-[database]
-# Dsn for database connection
-dsn=postgresql+psycopg://postgres:postgres@postgres:5432/postgres
-# Retry backoff (in seconds) for database connection
-retry_backoff=0.1, 0.2, 0.4, 0.8, 1.6, 3.2, 4.8, 6.4, 10.0
-# Connection pool size, use 0 for unlimited connections
-pool_size=5
-# Max overflow for connection pool
-max_overflow=10
-# Pre ping the connection before using it
-pool_pre_ping=False
-# Recycle the connection after this time (in seconds)
-pool_recycle=1800
-
 [telemetry]
 # Telemetry is enabled or not
 enabled = True

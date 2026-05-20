@@ -16,7 +16,6 @@ from fastapi.testclient import TestClient
 
 from app.application import create_fastapi_app
 from app.config import Config, ConfigOAuth, set_config
-from app.db.db import Database
 from tests.test_config import get_test_config
 
 
@@ -44,7 +43,6 @@ def use_config(mock_oauth_config: ConfigOAuth) -> Config:
 def fastapi_app(load_config: None) -> Generator[FastAPI, None, None]:
     app = create_fastapi_app()
     yield app
-    inject.instance(Database).engine.dispose()
     inject.clear()
 
 

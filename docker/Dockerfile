@@ -26,7 +26,6 @@ RUN groupadd --system ${APP_GROUP} --gid=${NEW_GID} && \
 # Runtime-only system dependencies
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-        postgresql-client \
         libssl3 \
         libsodium23 \
         gettext-base \
@@ -70,7 +69,6 @@ COPY --from=builder --chown=${APP_USER}:${APP_GROUP} /src/.venv ${VIRTUAL_ENV}
 
 # Copy only what the app needs at runtime (no tests, docs, CI artifacts, etc.)
 COPY --chown=${APP_USER}:${APP_GROUP} app/ /src/app/
-COPY --chown=${APP_USER}:${APP_GROUP} sql/ /src/sql/
 COPY --chown=${APP_USER}:${APP_GROUP} tools/ /src/tools/
 COPY --chown=${APP_USER}:${APP_GROUP} oauth_client/ /src/oauth_client/
 COPY --chown=${APP_USER}:${APP_GROUP} app.conf.example /src/

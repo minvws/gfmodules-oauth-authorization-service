@@ -1,1 +1,0 @@
-ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS audience text NOT NULL DEFAULT '';

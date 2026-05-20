@@ -20,8 +20,6 @@ class Log:
     SYS_APP_CRASHED = NVIEvent("100602", logging.CRITICAL, (LoggingStreams.APP, LoggingStreams.SIEM))
     SYS_UNHANDLED_EXCEPTION = NVIEvent("100604", logging.ERROR, (LoggingStreams.APP,))
     HEALTH_UNHEALTHY = NVIEvent("100600", logging.ERROR, (LoggingStreams.APP, LoggingStreams.SIEM))
-    DB_CONNECTION_FAILURE = NVIEvent("100603", logging.ERROR, (LoggingStreams.APP, LoggingStreams.SIEM))
-    DB_SCHEMA_ERROR = NVIEvent("100605", logging.ERROR, (LoggingStreams.APP, LoggingStreams.SIEM))
     TOKEN_ISSUED = NVIEvent("094450", logging.INFO, (LoggingStreams.APP, LoggingStreams.SIEM))
 
     # @TODO Add these extra events in the logging specs

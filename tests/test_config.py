@@ -1,7 +1,6 @@
 from app.config import (
     Config,
     ConfigApp,
-    ConfigDatabase,
     ConfigJwks,
     ConfigLogging,
     ConfigManagementApi,
@@ -20,11 +19,6 @@ def get_test_config() -> Config:
             environment="test",
         ),
         logging=ConfigLogging(debug_logs_in_console=True),
-        database=ConfigDatabase(
-            dsn="sqlite:///:memory:",
-            retry_backoff=[],
-            create_tables=True,
-        ),
         telemetry=ConfigTelemetry(
             enabled=False,
             endpoint=None,
