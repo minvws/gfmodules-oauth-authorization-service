@@ -1,11 +1,9 @@
 import logging
+from typing import Dict
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 from fastapi.responses import JSONResponse
-from typing_extensions import Annotated
 
-from app import dependencies
-from app.db.db import Database
 from app.logging.events import Log
 
 logger = logging.getLogger(__name__)
@@ -17,12 +15,10 @@ def ok_or_error(value: bool) -> str:
 
 
 @router.get("/health")
-def health(db: Annotated[Database, Depends(dependencies.get_database)]) -> JSONResponse:
-    logger.debug("Checking database health")
+def health() -> JSONResponse:
+    logger.debug("Checking health")
 
-    components = {
-        "database": ok_or_error(db.is_healthy()),
-    }
+    components: Dict[str, str] = {}
     healthy = ok_or_error(all(value == "ok" for value in components.values()))
     content = {"status": healthy, "components": components}
     if healthy == "ok":

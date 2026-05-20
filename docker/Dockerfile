@@ -26,7 +26,6 @@ RUN groupadd --system ${APP_GROUP} --gid=${NEW_GID} && \
 # Runtime-only system dependencies
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-        postgresql-client \
         libssl3 \
         libsodium23 \
         gettext-base \
