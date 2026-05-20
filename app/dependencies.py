@@ -5,7 +5,6 @@ from app.db.db import Database
 from app.services.jwks import JwksService
 from app.services.oauth import OAuthService
 from app.services.oauth_grants.client_credential_service import ClientCredentialsGrantService
-from app.services.oauth_grants.refresh_grant_service import RefreshTokenGrantService
 from oauth_client.service import ClientOAuthService
 
 
@@ -31,7 +30,3 @@ def get_client_oauth_service() -> ClientOAuthService:
 
 def get_client_credentials_grant_service() -> ClientCredentialsGrantService:
     return inject.instance(ClientCredentialsGrantService)
-
-
-def get_refresh_token_grant_service() -> RefreshTokenGrantService:
-    return inject.instance(RefreshTokenGrantService)

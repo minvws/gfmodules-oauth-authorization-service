@@ -1,18 +1,12 @@
-from enum import Enum
-
 from pydantic import BaseModel
 
-
-class GrantType(Enum):
-    CLIENT_CREDENTIALS = "client_credentials"
-    REFRESH_TOKEN = "refresh_token"
+CLIENT_CREDENTIALS = "client_credentials"
 
 
 class TokenRequest(BaseModel):
-    grant_type: GrantType
+    grant_type: str
     target_audience: str | None = None
     scope: str | None = None
-    refresh_token: str | None = None
     client_assertion_type: str | None = None
     client_assertion: str | None = None
     source_id: str | None = None

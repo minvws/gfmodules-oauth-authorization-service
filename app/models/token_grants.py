@@ -8,7 +8,6 @@ from app.models.ura import UraNumber
 
 class TokenResult(BaseModel):
     access_token: str
-    refresh_token: str
     scope: str
     ura_number: str
 
