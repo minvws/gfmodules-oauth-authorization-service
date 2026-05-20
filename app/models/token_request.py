@@ -1,12 +1,10 @@
-from typing import Literal
-
 from pydantic import BaseModel
 
 CLIENT_CREDENTIALS = "client_credentials"
 
 
 class TokenRequest(BaseModel):
-    grant_type: Literal[CLIENT_CREDENTIALS]  # type: ignore[valid-type]
+    grant_type: str
     target_audience: str | None = None
     scope: str | None = None
     client_assertion_type: str | None = None

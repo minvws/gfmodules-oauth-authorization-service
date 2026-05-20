@@ -60,8 +60,8 @@ def test_token_unsupported_grant_type(
     test_client: TestClient,
 ) -> None:
     response = test_client.post("/oauth/token", data={"grant_type": "password"})
-    assert response.status_code == 422
-    assert any(e["loc"][-1] == "grant_type" for e in response.json()["detail"])
+    assert response.status_code == 400
+    assert response.json()["error"] == "unsupported_grant_type"
 
 
 def test_token_client_credentials_unknown_cert(

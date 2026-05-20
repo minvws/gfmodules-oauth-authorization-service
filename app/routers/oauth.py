@@ -60,18 +60,18 @@ def oauth_token(
     """
     logger.debug("received token request (grant_type=%r)", form.grant_type)
 
+    if form.grant_type != CLIENT_CREDENTIALS:
+        log_invalid_request(logger, reason="unsupported grant type", grant_type=form.grant_type)
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": "unsupported_grant_type",
+                "error_description": "The grant type is not supported.",
+            },
+        )
+
     try:
-        if form.grant_type == CLIENT_CREDENTIALS:
-            result = credentials_grant.process(request, form)
-        else:
-            log_invalid_request(logger, reason="unsupported grant type", grant_type=form.grant_type)
-            return JSONResponse(
-                status_code=400,
-                content={
-                    "error": "unsupported_grant_type",
-                    "error_description": "The grant type is not supported.",
-                },
-            )
+        result = credentials_grant.process(request, form)
     except OAuthInvalidClientError as e:
         return invalid_client(e.description)
     except Exception:
