@@ -4,7 +4,6 @@
 
 # App runtime files
 !app/
-!sql/
 !tools/
 !oauth_client/
 !app.conf.example
