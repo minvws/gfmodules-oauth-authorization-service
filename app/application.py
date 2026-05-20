@@ -20,7 +20,8 @@ from app.logging.events import Log
 from app.logging.middleware import RequestContextMiddleware
 from app.routers.default import router as default_router
 from app.routers.health import router as health_router
-from app.routers.oauth import router as oauth_router
+from app.routers.jwks import router as jwks_router
+from app.routers.token import router as token_router
 from app.routers.well_known import router as well_known_router
 from app.stats import StatsdMiddleware
 
@@ -221,8 +222,9 @@ def setup_fastapi() -> FastAPI:
     routers = [
         default_router,
         health_router,
-        oauth_router,
         well_known_router,
+        token_router,
+        jwks_router,
     ]
     for router in routers:
         fastapi.include_router(router)
