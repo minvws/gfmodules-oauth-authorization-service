@@ -6,13 +6,16 @@ ARG PYTHON_VERSION=3.14
 FROM python:${PYTHON_VERSION}-slim AS base
 
 ARG PROJECT_DIR="/src"
+ARG VIRTUAL_ENV_PATH="/opt/app/docker-venv"
 ARG APP_USER="app"
 ARG APP_GROUP="app"
 ARG NEW_UID
 ARG NEW_GID
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    POETRY_VERSION=2.3.4
 
 # Create a non-privileged user that the app will run under.
 RUN groupadd --system ${APP_GROUP} --gid=${NEW_GID} && \
@@ -26,50 +29,76 @@ RUN groupadd --system ${APP_GROUP} --gid=${NEW_GID} && \
 # Runtime-only system dependencies
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-        libssl3 \
-        libsodium23 \
-        gettext-base \
         curl \
+        libssl3 \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR ${PROJECT_DIR}
 
-# builder: install build tools + compile deps into a virtualenv
-FROM base AS builder
+# Builder base stage for compilation and dependency installation
+FROM base AS builder-base
 
-RUN apt-get update && \
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    apt-get update && \
     apt-get install -y --no-install-recommends \
         git \
-        gnupg2 \
         pkg-config \
         libssl-dev \
-        libsodium-dev \
         build-essential \
     && rm -rf /var/lib/apt/lists/*
 
-ENV POETRY_CACHE_DIR=/tmp/poetry-cache \
-    POETRY_VIRTUALENVS_CREATE=true \
-    POETRY_VIRTUALENVS_IN_PROJECT=true
+# Create virtualenv used by runtime stages
+RUN --mount=type=cache,target=/root/.cache/pip \
+    python -m venv ${VIRTUAL_ENV_PATH}
 
-RUN pip3 install --upgrade pip && \
-    pip3 install poetry --no-cache-dir
+# Install poetry globally for builder stages
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --upgrade pip && \
+    pip install poetry==${POETRY_VERSION}
 
+# Install Python dependencies into a virtualenv
+WORKDIR ${PROJECT_DIR}
 COPY ./pyproject.toml ./poetry.lock ./
-RUN --mount=type=cache,target=${POETRY_CACHE_DIR} poetry install --no-root --no-interaction --only main
 
-# final: lean runtime image
-FROM base AS final
+ENV POETRY_CACHE_DIR=/tmp/poetry-cache \
+    POETRY_VIRTUALENVS_CREATE=false
 
-# Set different virtualenv path for runtime to avoid issues when mounting source code
-ENV VIRTUAL_ENV="/opt/app/docker-venv"
+# Production dependencies builder (main deps only)
+FROM builder-base AS builder-runtime
+
+ARG VIRTUAL_ENV_PATH
+ENV VIRTUAL_ENV="${VIRTUAL_ENV_PATH}"
 ENV PATH="${VIRTUAL_ENV}/bin:$PATH"
 
-# Copy only the virtualenv — no pip, no poetry, no build tools
-COPY --from=builder --chown=${APP_USER}:${APP_GROUP} /src/.venv ${VIRTUAL_ENV}
+RUN --mount=type=cache,target=${POETRY_CACHE_DIR} \
+    poetry install --no-root --no-interaction --only main
+
+# Development dependencies builder (full deps, poetry available)
+FROM builder-base AS builder-dev
+
+ARG VIRTUAL_ENV_PATH
+ENV VIRTUAL_ENV="${VIRTUAL_ENV_PATH}"
+ENV PATH="${VIRTUAL_ENV}/bin:$PATH"
+
+RUN --mount=type=cache,target=${POETRY_CACHE_DIR} \
+    poetry install --no-root --no-interaction
+
+# Production runtime stage
+FROM base AS runtime
+
+ARG VIRTUAL_ENV_PATH
+
+# Reuse the same virtualenv path from builder in runtime
+ENV VIRTUAL_ENV="${VIRTUAL_ENV_PATH}"
+ENV PATH="${VIRTUAL_ENV}/bin:$PATH" \
+    PYTHONPATH="${PROJECT_DIR}"
+
+# Copy only the virtualenv — no pip, no build tools
+COPY --from=builder-runtime --chown=${APP_USER}:${APP_GROUP} ${VIRTUAL_ENV} ${VIRTUAL_ENV}
 
 # Copy only what the app needs at runtime (no tests, docs, CI artifacts, etc.)
 COPY --chown=${APP_USER}:${APP_GROUP} app/ /src/app/
-COPY --chown=${APP_USER}:${APP_GROUP} tools/ /src/tools/
 COPY --chown=${APP_USER}:${APP_GROUP} app.conf.example /src/
 
 # version.json is generated from build args so CI workspace artifacts never leak in
@@ -78,8 +107,8 @@ ARG GIT_SHA=unknown
 RUN echo "{\"version\": \"${RELEASE_VERSION}\", \"git_ref\": \"${GIT_SHA}\"}" > /src/version.json \
     && chown ${APP_USER}:${APP_GROUP} /src/version.json
 
-COPY ./docker/init-standalone.sh /usr/local/bin/
-COPY ./docker/init.sh /usr/local/bin/
+COPY --chmod=755 ./docker/init-standalone.sh /usr/local/bin/
+COPY --chmod=755 ./docker/init.sh /usr/local/bin/
 
 ARG standalone=false
 
@@ -94,4 +123,12 @@ USER ${APP_USER}
 EXPOSE 8532
 WORKDIR ${PROJECT_DIR}
 
-CMD ["/docker-entrypoint.sh"]
+ENTRYPOINT ["/docker-entrypoint.sh"]
+
+# Development runtime stage (extends production runtime)
+FROM runtime AS dev
+COPY --from=builder-dev --chown=${APP_USER}:${APP_GROUP} ${VIRTUAL_ENV} ${VIRTUAL_ENV}
+RUN ${VIRTUAL_ENV}/bin/pip install poetry==${POETRY_VERSION}
+
+# Backward-compatible default final target
+FROM runtime AS final
