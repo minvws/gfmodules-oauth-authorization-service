@@ -16,7 +16,6 @@ def get_test_config() -> Config:
     return Config(
         app=ConfigApp(
             loglevel=LogLevel.debug,
-            environment="test",
         ),
         logging=ConfigLogging(debug_logs_in_console=True),
         telemetry=ConfigTelemetry(

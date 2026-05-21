@@ -46,7 +46,6 @@ class JsonFormatter(logging.Formatter):
             "source": "app.application:123",
             "message": {
                 "version": "...",
-                "environment": "...",
                 "request_id": "...",
                 ...
             }
@@ -84,7 +83,7 @@ class PlainTextFormatter(logging.Formatter):
     """Human-readable formatter for the debug-stdout view.
 
     Example output:
-        2026-04-23T10:11:12Z INFO app.application [100601] Application started version=... environment=...
+        2026-04-23T10:11:12Z INFO app.application [100601] Application started version=...
     """
 
     def format(self, record: logging.LogRecord) -> str:

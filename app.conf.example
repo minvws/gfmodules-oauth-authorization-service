@@ -1,7 +1,6 @@
 [app]
 # Loglevel can be one of: debug, info, warning, error, critical
 loglevel=debug
-environment=proeftuin
 
 [logging]
 # Syslog addresses in host:port format (UDP)
