@@ -1,0 +1,64 @@
+publiccodeYmlVersion: "0.5"
+name: GFModules OAuth Autorisatieservice
+url: https://github.com/minvws/gfmodules-oauth-authorization-service
+platforms:
+  - web
+categories:
+  - authorization
+developmentStatus: development
+softwareType: standalone/backend
+intendedAudience:
+  countries:
+    - NL
+  scope:
+    - government
+    - healthcare
+
+description:
+  nl:
+    shortDescription: >-
+      OAuth2 autorisatieservice voor de GFModules die authenticatie en
+      autorisatie biedt aan andere GFModules applicaties.
+    longDescription: |
+      De GFModules OAuth Autorisatieservice is onderdeel van het 'Generieke
+      Functies, lokalisatie en addressering' project van het Ministerie van
+      Volksgezondheid, Welzijn en Sport. De service biedt OAuth2
+      authenticatie en autorisatie voor andere GFModules applicaties. De
+      FastAPI-implementatie ondersteunt UZI Server Certificaten voor
+      clientidentificatie. Een meegeleverde OAuth-client bibliotheek maakt
+      eenvoudige integratie met FastAPI-applicaties mogelijk.
+    features:
+      - OAuth2 authenticatie en autorisatie
+      - UZI Server Certificaat integratie
+      - OAuth-client bibliotheek voor FastAPI-applicaties
+  en:
+    shortDescription: >-
+      OAuth2 authorization service for GFModules providing authentication
+      and authorization to other GFModules applications.
+    longDescription: |
+      The GFModules OAuth Autorisatieservice is part of the 'Generieke
+      Functies, lokalisatie en addressering' project of the Ministry of
+      Health, Welfare and Sport. The service provides OAuth2 authentication
+      and authorization for other GFModules applications. The FastAPI
+      implementation supports UZI Server Certificates for client
+      identification. An included OAuth client library enables easy
+      integration with FastAPI applications.
+    features:
+      - OAuth2 authentication and authorization
+      - UZI Server Certificate integration
+      - OAuth client library for FastAPI applications
+
+legal:
+  license: EUPL-1.2
+  mainCopyrightOwner: Ministerie van Volksgezondheid, Welzijn en Sport
+
+maintenance:
+  type: internal
+  contacts:
+    - name: irealisatie.nl
+      email: helpdesk@irealisatie.nl
+
+localisation:
+  localisationReady: false
+  availableLanguages:
+    - nl
