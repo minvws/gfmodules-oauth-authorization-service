@@ -33,7 +33,6 @@ class ConfigLogging(BaseModel):
 
 class ConfigApp(BaseModel):
     loglevel: LogLevel = Field(default=LogLevel.info)
-    environment: str
 
 
 class ConfigUvicorn(BaseModel):
