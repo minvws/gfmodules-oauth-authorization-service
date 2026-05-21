@@ -4,7 +4,6 @@ from app.config import Config
 from app.services.jwks import JwksService
 from app.services.oauth import OAuthService
 from app.services.oauth_grants.client_credential_service import ClientCredentialsGrantService
-from oauth_client.service import ClientOAuthService
 
 
 def get_default_config() -> Config:
@@ -17,10 +16,6 @@ def get_jwks_service() -> JwksService:
 
 def get_oauth_service() -> OAuthService:
     return inject.instance(OAuthService)
-
-
-def get_client_oauth_service() -> ClientOAuthService:
-    return inject.instance(ClientOAuthService)
 
 
 def get_client_credentials_grant_service() -> ClientCredentialsGrantService:
