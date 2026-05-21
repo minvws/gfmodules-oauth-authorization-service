@@ -4,49 +4,23 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Form, Request
 from starlette.responses import JSONResponse
 
-from app.dependencies import get_client_credentials_grant_service, get_jwks_service
+from app.dependencies import get_client_credentials_grant_service
 from app.logging.utils import log_invalid_request
 from app.models.token_request import CLIENT_CREDENTIALS, TokenRequest
 from app.oauth_exceptions import OAuthInvalidClientError
-from app.services.jwks import JwksService
-from app.services.oauth_grants.client_credential_service import ClientCredentialsGrantService
+from app.services.oauth_grants.client_credential_service import (
+    ClientCredentialsGrantService,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(
-    tags=["OAuth endpoints"],
-    prefix="/oauth",
+    tags=["Token endpoints"],
+    prefix="/token",
 )
-
-
-def invalid_client(msg: str = "invalid_client") -> JSONResponse:
-    """
-    Returns a 401 Unauthorized response for invalid client errors.
-    """
-    return JSONResponse(
-        status_code=401,
-        content={"error": "invalid_client", "error_description": msg},
-        headers={"WWW-Authenticate": 'Basic realm="oauth"'},
-    )
-
-
-@router.get(
-    "/jwks.json",
-    summary="OAuth2 JSON Web Key Set",
-    response_model=None,
-)
-def oauth_jwks(
-    jwks_service: Annotated[JwksService, Depends(get_jwks_service)],
-) -> JSONResponse:
-    """
-    OAuth2 JSON Web Key Set endpoint.
-    """
-    logger.debug("received JWKS request")
-    jwks = jwks_service.get_jwks()
-    return JSONResponse(status_code=200, content=jwks)
 
 
 @router.post(
-    "/token",
+    "",
     summary="Creates a new token",
     response_model=None,
 )
@@ -73,12 +47,19 @@ def oauth_token(
     try:
         result = credentials_grant.process(request, form)
     except OAuthInvalidClientError as e:
-        return invalid_client(e.description)
+        return JSONResponse(
+            status_code=401,
+            content={"error": "invalid_client", "error_description": e.description},
+            headers={"WWW-Authenticate": 'Basic realm="oauth"'},
+        )
     except Exception:
         logger.exception("failed to generate tokens during token grant.")
         return JSONResponse(
             status_code=500,
-            content={"error": "server_error", "error_description": "Failed to generate tokens."},
+            content={
+                "error": "server_error",
+                "error_description": "Failed to generate tokens.",
+            },
         )
 
     return JSONResponse(

@@ -13,7 +13,9 @@ from app.dependencies import (
 from app.models.oin import Oin
 from app.models.token_grants import TokenResult
 from app.oauth_exceptions import OAuthInvalidClientError
-from app.services.oauth_grants.client_credential_service import ClientCredentialsGrantService
+from app.services.oauth_grants.client_credential_service import (
+    ClientCredentialsGrantService,
+)
 
 _OIN = Oin("00000001000000000001")
 
@@ -27,7 +29,9 @@ def mock_jwks(fastapi_app: FastAPI) -> Generator[MagicMock, None, None]:
 
 
 @pytest.fixture()
-def mock_client_credentials_grant(fastapi_app: FastAPI) -> Generator[MagicMock, None, None]:
+def mock_client_credentials_grant(
+    fastapi_app: FastAPI,
+) -> Generator[MagicMock, None, None]:
     mock = MagicMock(spec=ClientCredentialsGrantService)
     fastapi_app.dependency_overrides[get_client_credentials_grant_service] = lambda: mock
     yield mock
@@ -35,7 +39,9 @@ def mock_client_credentials_grant(fastapi_app: FastAPI) -> Generator[MagicMock, 
 
 
 @pytest.fixture()
-def management_api_enabled_config(fastapi_app: FastAPI) -> Generator[MagicMock, None, None]:
+def management_api_enabled_config(
+    fastapi_app: FastAPI,
+) -> Generator[MagicMock, None, None]:
     mock_config = MagicMock()
     mock_config.management_api.enabled = True
     mock_config.oauth.ldn_uzi_enabled = False
@@ -48,7 +54,7 @@ def test_jwks(fastapi_app: FastAPI, test_client: TestClient) -> None:
     mock_jwks_service = MagicMock()
     mock_jwks_service.get_jwks.return_value = {"keys": []}
     fastapi_app.dependency_overrides[get_jwks_service] = lambda: mock_jwks_service
-    response = test_client.get("/oauth/jwks.json")
+    response = test_client.get("/jwks.json")
     fastapi_app.dependency_overrides.clear()
     assert response.status_code == 200
     assert "keys" in response.json()
@@ -59,7 +65,7 @@ def test_jwks(fastapi_app: FastAPI, test_client: TestClient) -> None:
 def test_token_unsupported_grant_type(
     test_client: TestClient,
 ) -> None:
-    response = test_client.post("/oauth/token", data={"grant_type": "password"})
+    response = test_client.post("/token", data={"grant_type": "password"})
     assert response.status_code == 400
     assert response.json()["error"] == "unsupported_grant_type"
 
@@ -67,7 +73,7 @@ def test_token_unsupported_grant_type(
 def test_token_client_credentials_unknown_cert(
     test_client: TestClient,
 ) -> None:
-    response = test_client.post("/oauth/token", data={"grant_type": "client_credentials"})
+    response = test_client.post("/token", data={"grant_type": "client_credentials"})
     assert response.status_code == 401
     assert "Unknown client certificate authority" in response.json()["error_description"]
 
@@ -81,8 +87,11 @@ def test_token_client_credentials_ldn_invalid_assertion_type(
     )
 
     response = test_client.post(
-        "/oauth/token",
-        data={"grant_type": "client_credentials", "client_assertion_type": "wrong_type"},
+        "/token",
+        data={
+            "grant_type": "client_credentials",
+            "client_assertion_type": "wrong_type",
+        },
     )
 
     assert response.status_code == 401
@@ -98,7 +107,7 @@ def test_token_client_credentials_ldn_missing_assertion(
     )
 
     response = test_client.post(
-        "/oauth/token",
+        "/token",
         data={
             "grant_type": "client_credentials",
             "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
@@ -118,7 +127,7 @@ def test_token_client_credentials_ldn_invalid_jwt(
     )
 
     response = test_client.post(
-        "/oauth/token",
+        "/token",
         data={
             "grant_type": "client_credentials",
             "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
@@ -137,7 +146,7 @@ def test_token_client_credentials_ldn_generate_error(
     mock_client_credentials_grant.process.side_effect = Exception("generate error")
 
     response = test_client.post(
-        "/oauth/token",
+        "/token",
         data={
             "grant_type": "client_credentials",
             "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
@@ -160,7 +169,7 @@ def test_token_client_credentials_ldn_success(
     )
 
     response = test_client.post(
-        "/oauth/token",
+        "/token",
         data={
             "grant_type": "client_credentials",
             "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
@@ -180,7 +189,7 @@ def test_token_client_credentials_uzi_missing_cert(
         "Failed to extract UZI server certificate from request."
     )
 
-    response = test_client.post("/oauth/token", data={"grant_type": "client_credentials"})
+    response = test_client.post("/token", data={"grant_type": "client_credentials"})
 
     assert response.status_code == 401
     assert "extract UZI server certificate" in response.json()["error_description"]
@@ -194,7 +203,7 @@ def test_token_client_credentials_uzi_missing_scope(
         "Scope is required for UZI server certificates."
     )
 
-    response = test_client.post("/oauth/token", data={"grant_type": "client_credentials"})
+    response = test_client.post("/token", data={"grant_type": "client_credentials"})
 
     assert response.status_code == 401
     assert "Scope is required" in response.json()["error_description"]
@@ -209,7 +218,7 @@ def test_token_client_credentials_uzi_missing_audience(
     )
 
     response = test_client.post(
-        "/oauth/token",
+        "/token",
         data={"grant_type": "client_credentials", "scope": "scope"},
     )
 
@@ -224,8 +233,12 @@ def test_token_client_credentials_uzi_invalid_scope(
     mock_client_credentials_grant.process.side_effect = OAuthInvalidClientError("Scope not recognized")
 
     response = test_client.post(
-        "/oauth/token",
-        data={"grant_type": "client_credentials", "scope": "bad_scope", "target_audience": "aud"},
+        "/token",
+        data={
+            "grant_type": "client_credentials",
+            "scope": "bad_scope",
+            "target_audience": "aud",
+        },
     )
 
     assert response.status_code == 401
@@ -239,8 +252,12 @@ def test_token_client_credentials_uzi_generate_error(
     mock_client_credentials_grant.process.side_effect = Exception("generate error")
 
     response = test_client.post(
-        "/oauth/token",
-        data={"grant_type": "client_credentials", "scope": "scope", "target_audience": "aud"},
+        "/token",
+        data={
+            "grant_type": "client_credentials",
+            "scope": "scope",
+            "target_audience": "aud",
+        },
     )
 
     assert response.status_code == 500
@@ -258,8 +275,12 @@ def test_token_client_credentials_uzi_success(
     )
 
     response = test_client.post(
-        "/oauth/token",
-        data={"grant_type": "client_credentials", "scope": "scope", "target_audience": "aud"},
+        "/token",
+        data={
+            "grant_type": "client_credentials",
+            "scope": "scope",
+            "target_audience": "aud",
+        },
     )
 
     assert response.status_code == 200
@@ -278,7 +299,7 @@ def test_token_client_credentials_uzi_success(
 )
 def test_token_client_credentials_oin_errors(test_client, mock_client_credentials_grant, msg):
     mock_client_credentials_grant.process.side_effect = OAuthInvalidClientError(msg)
-    r = test_client.post("/oauth/token", data={"grant_type": "client_credentials"})
+    r = test_client.post("/token", data={"grant_type": "client_credentials"})
     assert r.status_code == 401 and msg in r.json()["error_description"]
 
 
@@ -288,5 +309,5 @@ def test_token_client_credentials_oin_success(test_client, mock_client_credentia
         scope="scope",
         ura_number=str(_OIN),
     )
-    r = test_client.post("/oauth/token", data={"grant_type": "client_credentials", "scope": "scope"})
+    r = test_client.post("/token", data={"grant_type": "client_credentials", "scope": "scope"})
     assert r.status_code == 200 and r.json()["access_token"] == "acc"
