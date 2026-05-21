@@ -1,10 +1,10 @@
 publiccodeYmlVersion: "0.5"
-name: GFModules OAuth Autorisatieservice
+name: Generieke Functies OAuth Autorisatieservice
 url: https://github.com/minvws/gfmodules-oauth-authorization-service
 platforms:
   - web
 categories:
-  - authorization
+  - application-development
 developmentStatus: development
 softwareType: standalone/backend
 intendedAudience:
