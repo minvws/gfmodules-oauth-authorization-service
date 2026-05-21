@@ -51,12 +51,6 @@ After this you can simply run `docker compose up`.
 
 The application will be available at `http://localhost:8532` when the startup is completed.
 
-## Using the OAuth server
-
-For FastAPI users, we provide a ready-to-use OAuth client service to integrate with your application. Please refer to
-the [OAuth Client Service README](oauth_client/README.md) for detailed instructions on how to easily connect and
-authenticate your FastAPI apps with this OAuth server.
-
 ### Local testing and development
 
 For local testing and development, you can use the provided tools to generate dummy certificates and JWKS.
