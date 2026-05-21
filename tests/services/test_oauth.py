@@ -250,8 +250,8 @@ class TestGetWellKnownMetadata:
         metadata = oauth_service.get_well_known_metadata()
 
         assert metadata["issuer"] == mock_config.base_url
-        assert metadata["token_endpoint"] == f"{mock_config.base_url}/oauth/token"
-        assert metadata["jwks_uri"] == f"{mock_config.base_url}/oauth/jwks.json"
+        assert metadata["token_endpoint"] == f"{mock_config.base_url}/token"
+        assert metadata["jwks_uri"] == f"{mock_config.base_url}/jwks.json"
         assert "client_credentials" in metadata["grant_types_supported"]
         assert "tls_client_auth" in metadata["token_endpoint_auth_methods_supported"]
         assert "private_key_jwt" in metadata["token_endpoint_auth_methods_supported"]
@@ -264,7 +264,7 @@ class TestGetWellKnownMetadata:
 
         metadata = service.get_well_known_metadata()
         assert metadata["issuer"] == ""
-        assert metadata["token_endpoint"] == "/oauth/token"
+        assert metadata["token_endpoint"] == "/token"
 
     def test_get_well_known_metadata_none_base_url(self, mock_config):
         mock_config.base_url = None

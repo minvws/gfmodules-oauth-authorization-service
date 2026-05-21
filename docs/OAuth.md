@@ -11,13 +11,13 @@ with a LDN server with a URA number.
 
 To do this, and to make sure we can accept different types of identification later on, we use OAuth for this. First, a
 client with a UZI Server certificate will create a JWT token containing information about the client (the URA number).
-This token is then sent to the NVI by the LDN client with only the LDN client certificate to the /oauth/token endpoint.
+This token is then sent to the NVI by the LDN client with only the LDN client certificate to the /token endpoint.
 
 The NVI will validate if the JWT token is signed by a UZI Server client, and will return an OAuth token that the LDN
 client can use for accessing the rest of the NVI services. The OAuth token will contain the URA number from the JWT
 token so we can identify the clients' URA number without having an actual UZI server certificate.
 
-Clients that want to connect to the NVI with a UZI Server certificate must also use the /oauth/token endpoint to collect
+Clients that want to connect to the NVI with a UZI Server certificate must also use the /token endpoint to collect
 a valid OAUth token. However, these clients will not need to send a JWT token, as we can extract the URA number
 directly from the UZI Server certificate.
 
@@ -30,7 +30,7 @@ Quick overview of the settings:
 
 ```ini
     [oauth]
-    base_url = https://example.com/oauth
+    base_url = https://example.com
     access_token_lifetime_seconds = 3600
     x5c_ca_certs = secrets/uzi-server-ca.crt
     ldn_ca_cert = secrets/ldn-chain.crt
@@ -69,7 +69,7 @@ The payload looks like this:
 {
   "iss": "URA_NUMBER",
   "sub": "URA_NUMBER",
-  "aud": "https://example.com/oauth/token",
+  "aud": "https://example.com/token",
   "iat": 1700000000,
   "exp": 1700000300,
   "jti": "550e8400-e29b-41d4-a716-446655440000",

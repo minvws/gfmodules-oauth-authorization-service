@@ -65,8 +65,8 @@ class OAuthService:
 
         return {
             "issuer": f"{base_url}",
-            "token_endpoint": f"{base_url}/oauth/token",
-            "jwks_uri": f"{base_url}/oauth/jwks.json",
+            "token_endpoint": f"{base_url}/token",
+            "jwks_uri": f"{base_url}/jwks.json",
             "grant_types_supported": ["client_credentials"],
             "token_endpoint_auth_methods_supported": ["tls_client_auth", "private_key_jwt"],
             "token_endpoint_auth_signing_alg_values_supported": ["RS256"],

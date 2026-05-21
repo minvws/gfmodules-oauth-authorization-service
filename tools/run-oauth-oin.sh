@@ -13,7 +13,7 @@ CERT=$(tr -d '\n' <./secrets/${CLIENT_CERT})
 
 # Get OAuth token
 curl -s -X POST \
-  localhost:8532/oauth/token \
+  localhost:8532/token \
   -H "Content-Type: application/x-www-form-urlencoded" \
   --data-urlencode "grant_type=client_credentials" \
   --data-urlencode "scope=epd:write" \

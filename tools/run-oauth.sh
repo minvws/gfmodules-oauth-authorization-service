@@ -19,7 +19,7 @@ poetry run python tools/generate-oauth-jwt.py \
   --target-audience 'service.nvi' \
   --expires-in 86400 \
   --include-x5c \
-  --token-url 'http://localhost:8532/oauth/token' \
+  --token-url 'http://localhost:8532/token' \
   --out test.jwt
 
 JWT=$(tr -d '\n' <./test.jwt)
@@ -28,7 +28,7 @@ CERT=$(tr -d '\n' <./secrets/${CLIENT_CERT})
 echo "Exchanging JWT for OAuth token..."
 # Get OAuth token using the generated JWT and mTLS client cert
 curl -s -X POST \
-  localhost:8532/oauth/token \
+  localhost:8532/token \
   -H "Content-Type: application/x-www-form-urlencoded" \
   --data-urlencode "grant_type=client_credentials" \
   --data-urlencode "scope=foo:bar" \

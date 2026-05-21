@@ -23,7 +23,7 @@ Usage:
         --expires-in 86400 \
         --include-x5c \
         --scope "read write" \
-        --token-url <url>/oauth/token \
+        --token-url <url>/token \
         --out test.jwt
 
     - Signing-cert and signing-key are the certificates that created the UZI server TLS cert (UZI server CA).
