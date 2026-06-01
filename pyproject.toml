@@ -14,7 +14,6 @@ uvicorn = "0.48.0"
 fastapi = ">=0.135,<0.137"
 pydantic-settings = "^2.13.1"
 inject = "^5.3.0"
-types-requests = "^2.33.0.20260408"
 opentelemetry-sdk = "^1.39.1"
 opentelemetry-exporter-otlp-proto-grpc = "^1.39.1"
 opentelemetry-instrumentation = "^0.60b1"
@@ -40,6 +39,7 @@ httpx = "^0.28.1"
 ruff = "0.15.15"
 codespell = "^2.4.2"
 pip-audit = "^2.10.0"
+types-requests = "^2.33.0.20260518"
 
 [build-system]
 requires = ["poetry-core"]
