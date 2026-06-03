@@ -68,7 +68,7 @@ class ConfigStats(BaseModel):
 class ConfigManagementApi(BaseModel):
     enabled: bool = Field(default=True)
     base_url: str = Field(default="http://localhost")
-    subroute: str = Field(default="/example")
+    subroute: str = Field(default="example")
     client_cert: str | None = Field(default=None)
     client_key: str | None = Field(default=None)
     verify_ca: str | bool = Field(default=True)
