@@ -97,6 +97,9 @@ active_kid = oauth-issuer-2026-03
 enabled = True
 # Management API base URL for fetching provider information
 base_url = http://management-api:8000
+# subroute for the target validation, the app will takecare of
+# building the full url
+subroute = /healthcare-providers
 # mTLS client certificate for Management API communication
 client_cert = secrets/dummy-oin.crt
 client_key = secrets/dummy-oin.key
