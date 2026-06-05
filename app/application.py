@@ -182,7 +182,6 @@ def _emit_app_started(conf: ConfigApp) -> None:
         "Application started",
         version=_read_version(),
         config_path=os.environ.get(_CONFIG_ENV, _DEFAULT_CONFIG_PATH),
-        ldn_uzi_enabled=cfg.oauth.ldn_uzi_enabled,
         management_api_enabled=cfg.management_api.enabled,
     )
 

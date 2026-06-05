@@ -9,7 +9,6 @@ from app.models.token_request import CLIENT_CREDENTIALS, TokenRequest
 from app.models.ura import UraNumber
 from app.oauth_exceptions import OAuthInvalidClientError
 from app.services.client_certificate import ClientCertificateInfo
-from app.services.jwt import JsonException
 from app.services.oauth_grants.client_credential_service import (
     CLIENT_ASSERTION_TYPE,
     ClientCredentialsGrantService,
@@ -95,68 +94,6 @@ def test_process_routes_oin_to_oin_handler(
     issue_tokens.assert_called_once_with(request, creds)
 
 
-def test_process_routes_uzi_to_uzi_handler(
-    grant_service: ClientCredentialsGrantService,
-    cert_service: Mock,
-) -> None:
-    service = grant_service
-    request = Mock(spec=Request)
-    form = _form()
-    cert_service.resolve.return_value = ClientCertificateInfo(cert_type="uzi", fingerprint="fp", cert_pem="pem")
-
-    creds = CertCredentials(
-        ura_number=UraNumber("12345678"),
-        fingerprint="fp",
-        granted_scope="epd:read",
-        target_audience="https://api.example.com",
-    )
-    expected = TokenResult(access_token="acc", scope="epd:read", ura_number="12345678")
-
-    with patch.object(service, "_process_uzi_cert", return_value=creds) as process_uzi:
-        with patch.object(service, "_issue_tokens", return_value=expected) as issue_tokens:
-            result = service.process(request, form)
-
-    assert result == expected
-    process_uzi.assert_called_once_with(
-        cert_service.resolve.return_value,
-        form.scope,
-        form.target_audience,
-        form.authorized_role,
-    )
-    issue_tokens.assert_called_once_with(request, creds)
-
-
-def test_process_routes_ldn_to_ldn_handler(
-    grant_service: ClientCredentialsGrantService,
-    cert_service: Mock,
-) -> None:
-    service = grant_service
-    request = Mock(spec=Request)
-    form = _form()
-    cert_service.resolve.return_value = ClientCertificateInfo(cert_type="ldn", fingerprint="fp", cert_pem="pem")
-
-    creds = CertCredentials(
-        ura_number=UraNumber("12345678"),
-        fingerprint="fp",
-        granted_scope="epd:read",
-        target_audience="https://api.example.com",
-    )
-    expected = TokenResult(access_token="acc", scope="epd:read", ura_number="12345678")
-
-    with patch.object(service, "_process_ldn_cert", return_value=creds) as process_ldn:
-        with patch.object(service, "_issue_tokens", return_value=expected) as issue_tokens:
-            result = service.process(request, form)
-
-    assert result == expected
-    process_ldn.assert_called_once_with(
-        request,
-        form.client_assertion_type,
-        form.client_assertion,
-        form.authorized_role,
-    )
-    issue_tokens.assert_called_once_with(request, creds)
-
-
 def test_process_raises_on_unknown_cert_type(
     grant_service: ClientCredentialsGrantService,
     cert_service: Mock,
@@ -227,80 +164,6 @@ def test_process_oin_cert_raises_when_oin_missing(
 
     with pytest.raises(OAuthInvalidClientError, match="oin is required"):
         service._process_oin_cert(cert_info, "epd:read", "src-1", "https://api.example.com", "source")
-
-
-def test_process_uzi_cert_raises_when_scope_invalid(
-    grant_service: ClientCredentialsGrantService,
-    jwt_service: Mock,
-) -> None:
-    service = grant_service
-    cert_info = ClientCertificateInfo(cert_type="uzi", fingerprint="fp", cert_pem="pem")
-    jwt_service.validate_scope.return_value = False
-
-    with patch(
-        "app.services.oauth_grants.client_credential_service.UziServer",
-        return_value={"SubscriberNumber": "12345678"},
-    ):
-        with pytest.raises(OAuthInvalidClientError, match="Scope not recognized"):
-            service._process_uzi_cert(cert_info, "epd:read", "https://api.example.com", "source")
-
-
-def test_process_uzi_cert_raises_when_audience_not_allowed(
-    grant_service: ClientCredentialsGrantService,
-    jwt_service: Mock,
-) -> None:
-    service = grant_service
-    cert_info = ClientCertificateInfo(cert_type="uzi", fingerprint="fp", cert_pem="pem")
-    jwt_service.validate_scope.return_value = True
-    jwt_service.validate_audience.return_value = False
-
-    with patch(
-        "app.services.oauth_grants.client_credential_service.UziServer",
-        return_value={"SubscriberNumber": "12345678"},
-    ):
-        with pytest.raises(OAuthInvalidClientError, match="Target audience not recognized"):
-            service._process_uzi_cert(cert_info, "epd:read", "https://evil.example.com", "source")
-
-
-def test_process_uzi_cert_success(
-    grant_service: ClientCredentialsGrantService,
-    jwt_service: Mock,
-) -> None:
-    service = grant_service
-    cert_info = ClientCertificateInfo(cert_type="uzi", fingerprint="fp", cert_pem="pem")
-    jwt_service.validate_scope.return_value = True
-    jwt_service.validate_audience.return_value = True
-
-    with patch(
-        "app.services.oauth_grants.client_credential_service.UziServer",
-        return_value={"SubscriberNumber": "12345678"},
-    ):
-        creds = service._process_uzi_cert(cert_info, "epd:read", "https://api.example.com", "source")
-
-    assert creds.ura_number == UraNumber("12345678")
-    assert creds.fingerprint == "fp"
-    assert creds.granted_scope == "epd:read"
-    assert creds.target_audience == "https://api.example.com"
-
-
-def test_process_ldn_cert_raises_when_client_assertion_type_invalid(
-    grant_service: ClientCredentialsGrantService,
-) -> None:
-    service = grant_service
-
-    with pytest.raises(OAuthInvalidClientError, match="unsupported client_assertion_type"):
-        service._process_ldn_cert(Mock(spec=Request), "invalid", "jwt", "source")
-
-
-def test_process_ldn_cert_raises_when_jwt_validation_fails(
-    grant_service: ClientCredentialsGrantService,
-    jwt_service: Mock,
-) -> None:
-    service = grant_service
-    jwt_service.validate.side_effect = JsonException("invalid")
-
-    with pytest.raises(OAuthInvalidClientError, match="OAuth validation failed for LDN certificate"):
-        service._process_ldn_cert(Mock(spec=Request), CLIENT_ASSERTION_TYPE, "jwt", "source")
 
 
 def test_issue_tokens_falls_back_to_empty_target_audience(

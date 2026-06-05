@@ -27,11 +27,8 @@ def get_test_config() -> Config:
         stats=ConfigStats(enabled=False, host=None, port=None, module_name=None),
         management_api=ConfigManagementApi(),
         oauth=ConfigOAuth(
-            ldn_uzi_enabled=False,
             x5c_ca_certs="/test/secrets/ca.crt",
             access_token_lifetime_seconds=30,
-            ldn_ca_cert="/test/secrets/ldn_ca.crt",
-            uzi_ca_cert="/test/secrets/uzi_ca.crt",
             oin_ca_cert="/test/secrets/oin_ca.crt",
             allowed_scopes=["scope1", "scope2"],
             allowed_audiences=["audience1", "audience2"],

@@ -30,7 +30,7 @@ def load_config(mock_oauth_config: ConfigOAuth) -> None:
 def use_config(mock_oauth_config: ConfigOAuth) -> Config:
     cfg = SimpleNamespace(
         app=SimpleNamespace(),
-        oauth=SimpleNamespace(ldn_uzi_enabled=True),
+        # oauth=SimpleNamespace(ldn_uzi_enabled=True),
         telemetry=SimpleNamespace(enabled=False),
         stats=SimpleNamespace(enabled=False),
         management_api=SimpleNamespace(enabled=False),
@@ -111,11 +111,8 @@ def mock_oauth_config(tmp_path: Any, sample_ca_cert: Any) -> ConfigOAuth:
     oin_ca_file.write_bytes(ca_pem)
 
     return ConfigOAuth(
-        ldn_uzi_enabled=True,
         x5c_ca_certs="/test/secrets/ca.crt",
         access_token_lifetime_seconds=30,
-        ldn_ca_cert=str(ldn_ca_file),
-        uzi_ca_cert=str(uzi_ca_file),
         oin_ca_cert=str(oin_ca_file),
         allowed_scopes=["scope1", "scope2"],
         allowed_audiences=["audience1", "audience2"],

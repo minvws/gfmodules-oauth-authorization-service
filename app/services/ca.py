@@ -20,16 +20,6 @@ class CaService:
     """
 
     def __init__(self, config: ConfigOAuth) -> None:
-        if not os.path.exists(config.uzi_ca_cert):
-            raise ValueError(f"CA certificate file not found: {config.uzi_ca_cert}")
-        self._uzi_store = crypto.X509Store()
-        self._uzi_store.load_locations(cafile=config.uzi_ca_cert)
-
-        if not os.path.exists(config.ldn_ca_cert):
-            raise ValueError(f"CA certificate file not found: {config.ldn_ca_cert}")
-        self._ldn_store = crypto.X509Store()
-        self._ldn_store.load_locations(cafile=config.ldn_ca_cert)
-
         if not os.path.exists(config.oin_ca_cert):
             raise ValueError(f"CA certificate file not found: {config.oin_ca_cert}")
         self._oin_store = crypto.X509Store()
@@ -39,6 +29,7 @@ class CaService:
         """
         Determines if the server certificate is an OIN certificate signed by the OIN CA.
         """
+
         if not self._is_server_certificate(request, self._oin_store):
             logger.debug("server certificate not found or CA verification failed.")
             return False, None
@@ -66,18 +57,6 @@ class CaService:
             return False, None
 
         return True, Oin(serial)
-
-    def is_uzi_server_certificate(self, request: Request) -> bool:
-        """
-        Determines if the server certificate is an UZI certificate signed by the UZI CA.
-        """
-        return self._is_server_certificate(request, self._uzi_store)
-
-    def is_ldn_server_certificate(self, request: Request) -> bool:
-        """
-        Determines if the server certificate is an LDN certificate signed by the LDN CA.
-        """
-        return self._is_server_certificate(request, self._ldn_store)
 
     def _is_server_certificate(self, request: Request, store: crypto.X509Store) -> bool:
         """
