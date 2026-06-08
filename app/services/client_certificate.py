@@ -13,7 +13,7 @@ from app.services.ca import CaService
 
 logger = logging.getLogger(__name__)
 
-ClientCertificateType = Literal["oin", "uzi", "ldn"]
+ClientCertificateType = Literal["oin"]
 
 
 @dataclass(frozen=True)
@@ -25,7 +25,12 @@ class ClientCertificateInfo:
 
 
 class ClientCertificateService:
-    def __init__(self, oauth_config: ConfigOAuth, ca_service: CaService, management_api_enabled: bool = True) -> None:
+    def __init__(
+        self,
+        oauth_config: ConfigOAuth,
+        ca_service: CaService,
+        management_api_enabled: bool = True,
+    ) -> None:
         self.config = oauth_config
         self.ca_service = ca_service
         self.management_api_enabled = management_api_enabled
@@ -39,10 +44,6 @@ class ClientCertificateService:
         cert_type: ClientCertificateType | None = None
         if oin_match:
             cert_type = "oin"
-        elif self.config.ldn_uzi_enabled and self.ca_service.is_uzi_server_certificate(request):
-            cert_type = "uzi"
-        elif self.config.ldn_uzi_enabled and self.ca_service.is_ldn_server_certificate(request):
-            cert_type = "ldn"
 
         if cert_type is None:
             Log.event(

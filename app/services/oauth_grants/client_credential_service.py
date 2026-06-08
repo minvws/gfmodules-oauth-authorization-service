@@ -1,7 +1,6 @@
 import logging
 
 from fastapi import Request
-from uzireader.uziserver import UziServer
 
 from app.logging.events import Log
 from app.logging.utils import (
@@ -14,13 +13,12 @@ from app.logging.utils import (
 )
 from app.models.token_grants import CertCredentials, ExtraClaims, TokenResult
 from app.models.token_request import TokenRequest
-from app.models.ura import UraNumber
 from app.oauth_exceptions import OAuthInvalidClientError
 from app.services.client_certificate import (
     ClientCertificateInfo,
     ClientCertificateService,
 )
-from app.services.jwt import JsonException, JwtService
+from app.services.jwt import JwtService
 from app.services.management_api import ManagementApiService
 from app.services.oauth import OAuthService
 
@@ -51,30 +49,21 @@ class ClientCredentialsGrantService:
         cert_info = self.client_certificate_service.resolve(request)
         cert_type = cert_info.cert_type
 
-        if cert_type == "oin":
-            creds = self._process_oin_cert(
-                cert_info,
-                form.scope,
-                form.source_id,
-                form.target_audience,
-                form.authorized_role,
-            )
-        elif cert_type == "uzi":
-            creds = self._process_uzi_cert(cert_info, form.scope, form.target_audience, form.authorized_role)
-        elif cert_type == "ldn":
-            creds = self._process_ldn_cert(
-                request,
-                form.client_assertion_type,
-                form.client_assertion,
-                form.authorized_role,
-            )
-        else:
+        if cert_type != "oin":
             Log.event(
                 logger,
                 Log.AUTH_CA_NOT_KNOWN,
                 "unknown client certificate authority",
             )
             raise OAuthInvalidClientError("Unknown client certificate authority.")
+
+        creds = self._process_oin_cert(
+            cert_info,
+            form.scope,
+            form.source_id,
+            form.target_audience,
+            form.authorized_role,
+        )
 
         return self._issue_tokens(request, creds)
 
@@ -139,93 +128,6 @@ class ClientCredentialsGrantService:
             granted_scope=scope,
             extra_claims=extra_claims,
             target_audience=target_audience,
-        )
-
-    def _process_uzi_cert(
-        self,
-        cert_info: ClientCertificateInfo,
-        scope: str | None,
-        target_audience: str | None,
-        authorized_role: str | None,
-    ) -> CertCredentials:
-        uzi_data = UziServer(verify="SUCCESS", cert=cert_info.cert_pem)
-        ura_number = UraNumber(uzi_data["SubscriberNumber"])
-
-        if scope is None:
-            log_missing_scope(logger)
-            raise OAuthInvalidClientError("Scope is required for UZI server certificates.")
-
-        if target_audience is None:
-            log_missing_target_audience(logger)
-            raise OAuthInvalidClientError("Target audience is required for UZI server certificates.")
-
-        if not self.jwt_service.validate_audience(target_audience):
-            log_target_audience_not_recognized(logger, target_audience=target_audience)
-            raise OAuthInvalidClientError("Target audience not recognized")
-
-        if authorized_role is None:
-            log_missing_authorized_role(logger)
-            raise OAuthInvalidClientError("Authorized role is required for UZI certificates")
-
-        if not self.jwt_service.validate_scope(scope):
-            log_invalid_scope(logger, scope=scope)
-            raise OAuthInvalidClientError("Scope not recognized")
-
-        extra_claims = ExtraClaims(authorized_role=authorized_role)
-
-        return CertCredentials(
-            ura_number=ura_number,
-            fingerprint=cert_info.fingerprint,
-            granted_scope=scope,
-            target_audience=target_audience,
-            extra_claims=extra_claims,
-        )
-
-    def _process_ldn_cert(
-        self,
-        request: Request,
-        client_assertion_type: str | None,
-        client_assertion: str | None,
-        authorized_role: str | None,
-    ) -> CertCredentials:
-        if client_assertion_type != CLIENT_ASSERTION_TYPE:
-            Log.event(
-                logger,
-                Log.AUTH_INVALID_REQUEST,
-                "missing or unsupported client_assertion_type",
-                client_assertion_type=client_assertion_type,
-            )
-            raise OAuthInvalidClientError("Missing or unsupported client_assertion_type.")
-        if not client_assertion:
-            Log.event(
-                logger,
-                Log.AUTH_INVALID_REQUEST,
-                "missing client_assertion",
-            )
-            raise OAuthInvalidClientError("Missing or unsupported client_assertion.")
-
-        if authorized_role is None:
-            log_missing_authorized_role(logger)
-            raise OAuthInvalidClientError("Authorized role is required for LDN certificates")
-
-        try:
-            claims = self.jwt_service.validate(client_assertion, request)
-        except JsonException:
-            Log.event(
-                logger,
-                Log.AUTH_JWT_VERIFICATION_FAILED,
-                "OAuth validation failed for LDN certificate",
-            )
-            raise OAuthInvalidClientError("OAuth validation failed for LDN certificate.")
-
-        extra_claims = ExtraClaims(authorized_role=authorized_role)
-
-        return CertCredentials(
-            ura_number=UraNumber(claims["sub"]),
-            fingerprint=claims["cnf"]["x5t#S256"],
-            granted_scope=claims["scope"],
-            target_audience=claims["target_audience"],
-            extra_claims=extra_claims,
         )
 
     def _issue_tokens(self, request: Request, creds: CertCredentials) -> TokenResult:

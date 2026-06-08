@@ -9,7 +9,6 @@ from cryptography.hazmat.primitives.serialization import Encoding
 from cryptography.x509 import BasicConstraints, KeyUsage
 from cryptography.x509.oid import NameOID
 from fastapi import Request
-from OpenSSL import crypto
 
 from app.config import ConfigOAuth
 from app.services.ca import (
@@ -130,18 +129,12 @@ def mock_config(tmp_path, sample_ca_cert):
     ca_cert, _ca_key = sample_ca_cert
 
     # Write CA certificate to temporary files
-    uzi_ca_file = tmp_path / "uzi_ca.pem"
-    ldn_ca_file = tmp_path / "ldn_ca.pem"
     oin_ca_file = tmp_path / "oin_ca.pem"
 
     ca_pem: bytes = ca_cert.public_bytes(Encoding.PEM)
-    uzi_ca_file.write_bytes(ca_pem)
-    ldn_ca_file.write_bytes(ca_pem)
     oin_ca_file.write_bytes(ca_pem)
 
     config = Mock(spec=ConfigOAuth)
-    config.uzi_ca_cert = str(uzi_ca_file)
-    config.ldn_ca_cert = str(ldn_ca_file)
     config.oin_ca_cert = str(oin_ca_file)
 
     return config
@@ -168,20 +161,9 @@ def mock_request_with_signed_cert(signed_certificate):
 
 
 class TestCaServiceInit:
-    def test_init_loads_uzi_ca_cert(self, mock_config):
-        service = CaService(mock_config)
-        assert service._uzi_store is not None
-        assert isinstance(service._uzi_store, crypto.X509Store)
-
-    def test_init_loads_ldn_ca_cert(self, mock_config):
-        service = CaService(mock_config)
-        assert service._ldn_store is not None
-        assert isinstance(service._ldn_store, crypto.X509Store)
-
     def test_init_with_invalid_uzi_ca_path(self):
         config = Mock(spec=ConfigOAuth)
         config.uzi_ca_cert = "/non/existent/path.pem"
-        config.ldn_ca_cert = "/non/existent/path2.pem"
         config.oin_ca_cert = "/non/existent/path3.pem"
 
         with pytest.raises(Exception):  # OpenSSL will raise an error
@@ -244,56 +226,6 @@ class TestGetPemFromRequest:
         assert "client certificate not found or verification failed" in mock_logger.debug.call_args[0][0]
 
 
-class TestIsUziServerCertificate:
-    def test_is_uzi_cert_with_signed_certificate(self, ca_service, mock_request_with_signed_cert):
-        result = ca_service.is_uzi_server_certificate(mock_request_with_signed_cert)
-        assert result is True
-
-    def test_is_uzi_cert_with_self_signed_certificate(self, ca_service, mock_request_with_cert):
-        result = ca_service.is_uzi_server_certificate(mock_request_with_cert)
-        assert result is False
-
-    def test_is_uzi_cert_missing_certificate(self, ca_service):
-        request = Mock(spec=Request)
-        request.headers = {}
-
-        result = ca_service.is_uzi_server_certificate(request)
-        assert result is False
-
-    def test_is_uzi_cert_with_invalid_pem(self, ca_service):
-        request = Mock(spec=Request)
-        request.headers = {SSL_CLIENT_CERT_HEADER_NAME: "invalid pem data"}
-
-        # Should raise an exception when trying to load invalid certificate
-        with pytest.raises(Exception):
-            ca_service.is_uzi_server_certificate(request)
-
-
-class TestIsLdnServerCertificate:
-    def test_is_ldn_cert_with_signed_certificate(self, ca_service, mock_request_with_signed_cert):
-        result = ca_service.is_ldn_server_certificate(mock_request_with_signed_cert)
-        assert result is True
-
-    def test_is_ldn_cert_with_self_signed_certificate(self, ca_service, mock_request_with_cert):
-        result = ca_service.is_ldn_server_certificate(mock_request_with_cert)
-        assert result is False
-
-    def test_is_ldn_cert_missing_certificate(self, ca_service):
-        request = Mock(spec=Request)
-        request.headers = {}
-
-        result = ca_service.is_ldn_server_certificate(request)
-        assert result is False
-
-    def test_is_ldn_cert_with_invalid_pem(self, ca_service):
-        request = Mock(spec=Request)
-        request.headers = {SSL_CLIENT_CERT_HEADER_NAME: "invalid pem data"}
-
-        # Should raise an exception when trying to load invalid certificate
-        with pytest.raises(Exception):
-            ca_service.is_ldn_server_certificate(request)
-
-
 def _make_ca(common_name: str, serial: int) -> tuple[x509.Certificate, rsa.RSAPrivateKey]:
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     now = datetime.datetime.now(datetime.UTC)
@@ -315,7 +247,10 @@ def _make_ca(common_name: str, serial: int) -> tuple[x509.Certificate, rsa.RSAPr
 
 
 def _make_leaf(
-    common_name: str, serial: int, issuer_cert: x509.Certificate, issuer_key: rsa.RSAPrivateKey
+    common_name: str,
+    serial: int,
+    issuer_cert: x509.Certificate,
+    issuer_key: rsa.RSAPrivateKey,
 ) -> tuple[x509.Certificate, rsa.RSAPrivateKey]:
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     now = datetime.datetime.now(datetime.UTC)
@@ -334,41 +269,3 @@ def _make_leaf(
         .sign(private_key=issuer_key, algorithm=hashes.SHA256())
     )
     return cert, key
-
-
-class TestCaServiceIntegration:
-    def test_different_cas_for_uzi_and_ldn(self, tmp_path):
-        # Create two different CA certs
-        uzi_ca_cert, uzi_ca_key = _make_ca("UZI CA", serial=1)
-        ldn_ca_cert, _ldn_ca_key = _make_ca("LDN CA", serial=2)
-
-        # Write CA certificates to files
-        uzi_ca_file = tmp_path / "uzi_ca.pem"
-        ldn_ca_file = tmp_path / "ldn_ca.pem"
-        oin_ca_file = tmp_path / "oin_ca.pem"
-        uzi_ca_file.write_bytes(uzi_ca_cert.public_bytes(Encoding.PEM))
-        ldn_ca_file.write_bytes(ldn_ca_cert.public_bytes(Encoding.PEM))
-        oin_ca_file.write_bytes(uzi_ca_cert.public_bytes(Encoding.PEM))
-
-        # Create config
-        config = Mock(spec=ConfigOAuth)
-        config.uzi_ca_cert = str(uzi_ca_file)
-        config.ldn_ca_cert = str(ldn_ca_file)
-        config.oin_ca_cert = str(oin_ca_file)
-
-        # Create service
-        service = CaService(config)
-
-        # Generate a certificate signed by UZI CA
-        uzi_leaf_cert, _uzi_leaf_key = _make_leaf(
-            "UZI Cert", serial=100, issuer_cert=uzi_ca_cert, issuer_key=uzi_ca_key
-        )
-
-        # Create request with UZI-signed certificate
-        uzi_pem = uzi_leaf_cert.public_bytes(Encoding.PEM).decode("ascii")
-        request = Mock(spec=Request)
-        request.headers = {SSL_CLIENT_CERT_HEADER_NAME: uzi_pem}
-
-        # Verify that it's recognized as UZI but not LDN
-        assert service.is_uzi_server_certificate(request) is True
-        assert service.is_ldn_server_certificate(request) is False
