@@ -69,7 +69,7 @@ def test_process_routes_oin_to_oin_handler(
     service = grant_service
     request = Mock(spec=Request)
     form = _form()
-    cert_service.resolve.return_value = ClientCertificateInfo(cert_type="oin", fingerprint="fp", cert_pem="pem")
+    cert_service.resolve.return_value = ClientCertificateInfo(fingerprint="fp", cert_pem="pem")
 
     creds = CertCredentials(
         ura_number=UraNumber("12345678"),
@@ -101,9 +101,9 @@ def test_process_raises_on_unknown_cert_type(
     service = grant_service
     request = Mock(spec=Request)
     form = _form()
-    cert_service.resolve.return_value = Mock(cert_type="unknown")
+    cert_service.resolve.side_effect = OAuthInvalidClientError("Invalid server certificate")
 
-    with pytest.raises(OAuthInvalidClientError, match="Unknown client certificate authority"):
+    with pytest.raises(OAuthInvalidClientError, match="Invalid server certificate"):
         service.process(request, form)
 
 
@@ -114,7 +114,6 @@ def test_process_oin_cert_success(
 ) -> None:
     service = grant_service
     cert_info = ClientCertificateInfo(
-        cert_type="oin",
         fingerprint="fp",
         cert_pem="pem",
         oin=Oin("00000001000000000001"),
@@ -141,7 +140,6 @@ def test_process_oin_cert_raises_when_audience_not_allowed(
 ) -> None:
     service = grant_service
     cert_info = ClientCertificateInfo(
-        cert_type="oin",
         fingerprint="fp",
         cert_pem="pem",
         oin=Oin("00000001000000000001"),
@@ -158,7 +156,7 @@ def test_process_oin_cert_raises_when_oin_missing(
     jwt_service: Mock,
 ) -> None:
     service = grant_service
-    cert_info = ClientCertificateInfo(cert_type="oin", fingerprint="fp", cert_pem="pem", oin=None)
+    cert_info = ClientCertificateInfo(fingerprint="fp", cert_pem="pem", oin=None)
     jwt_service.validate_scope.return_value = True
     jwt_service.validate_audience.return_value = True
 

@@ -1,6 +1,5 @@
 import logging
 from dataclasses import dataclass
-from typing import Literal
 
 from fastapi import Request
 
@@ -13,12 +12,12 @@ from app.services.ca import CaService
 
 logger = logging.getLogger(__name__)
 
-ClientCertificateType = Literal["oin"]
+
+SSL_CLIENT_CERT_HEADER_NAME = "x-forwarded-tls-client-cert"
 
 
 @dataclass(frozen=True)
 class ClientCertificateInfo:
-    cert_type: ClientCertificateType
     fingerprint: str
     cert_pem: str
     oin: Oin | None = None
@@ -29,45 +28,41 @@ class ClientCertificateService:
         self,
         oauth_config: ConfigOAuth,
         ca_service: CaService,
-        management_api_enabled: bool = True,
     ) -> None:
         self.config = oauth_config
         self.ca_service = ca_service
-        self.management_api_enabled = management_api_enabled
 
     def resolve(self, request: Request) -> ClientCertificateInfo:
-        oin_match = False
-        oin = None
-        if self.management_api_enabled:
-            oin_match, oin = self.ca_service.is_oin_certificate(request)
-
-        cert_type: ClientCertificateType | None = None
-        if oin_match:
-            cert_type = "oin"
-
-        if cert_type is None:
-            Log.event(
-                logger,
-                Log.AUTH_CA_NOT_KNOWN,
-                "unknown client certificate authority",
-            )
-            raise OAuthInvalidClientError("Unknown client certificate authority.")
-
-        certs = self.ca_service.get_pem_from_request(request)
-        if not certs:
+        certs_header = request.headers.get(SSL_CLIENT_CERT_HEADER_NAME)
+        if certs_header is None:
             Log.event(
                 logger,
                 Log.AUTH_INVALID_REQUEST,
-                "failed to extract client certificate from request",
+                "missing client certificater in header",
             )
-            raise OAuthInvalidClientError("Failed to extract client certificate from request.")
+            raise OAuthInvalidClientError("Missing client certificate")
 
-        cert_pem = certs[0]
+        pem_certs = self.ca_service.get_pem_from_cert(certs_header)
+        x509_certs = self.ca_service.get_x509_from_pem(pem_certs)
+
+        valid_server_cert = self.ca_service.is_server_certificate(x509_certs)
+        if not valid_server_cert:
+            Log.event(
+                logger,
+                Log.AUTH_INVALID_REQUEST,
+                "Invalid server certificate",
+            )
+            raise OAuthInvalidClientError("Invalid server certificate")
+
+        cert_pem = pem_certs[0]
         fingerprint = generate_fingerprint(cert_pem.encode("ascii"))
+        oin = self.ca_service.get_oin(x509_certs[0])
+        if oin is None:
+            Log.event(
+                logger,
+                Log.AUTH_INVALID_REQUEST,
+                "Failed to extract OIN number from certificate",
+            )
+            raise OAuthInvalidClientError("Invalid server certificate")
 
-        return ClientCertificateInfo(
-            cert_type=cert_type,
-            fingerprint=fingerprint,
-            cert_pem=cert_pem,
-            oin=oin,
-        )
+        return ClientCertificateInfo(fingerprint=fingerprint, cert_pem=cert_pem, oin=oin)

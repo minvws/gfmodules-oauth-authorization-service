@@ -13,6 +13,7 @@ from app.dependencies import (
 from app.models.oin import Oin
 from app.models.token_grants import TokenResult
 from app.oauth_exceptions import OAuthInvalidClientError
+from app.services.ca import SSL_CLIENT_CERT_HEADER_NAME
 from app.services.oauth_grants.client_credential_service import (
     ClientCredentialsGrantService,
 )
@@ -73,9 +74,31 @@ def test_token_unsupported_grant_type(
 def test_token_client_credentials_unknown_cert(
     test_client: TestClient,
 ) -> None:
-    response = test_client.post("/token", data={"grant_type": "client_credentials"})
+    response = test_client.post(
+        "/token",
+        data={
+            "grant_type": "client_credentials",
+        },
+        headers={
+            SSL_CLIENT_CERT_HEADER_NAME: "some-cert",
+        },
+    )
     assert response.status_code == 401
-    assert "Unknown client certificate authority" in response.json()["error_description"]
+    assert "Invalid server certificate" in response.json()["error_description"]
+
+
+def test_token_client_credentials_missing_cert_in_headers(
+    test_client: TestClient,
+) -> None:
+
+    response = test_client.post(
+        "/token",
+        data={
+            "grant_type": "client_credentials",
+        },
+    )
+    assert response.status_code == 401
+    assert "Missing client certificate" in response.json()["error_description"]
 
 
 def test_token_client_credentials_ldn_invalid_assertion_type(

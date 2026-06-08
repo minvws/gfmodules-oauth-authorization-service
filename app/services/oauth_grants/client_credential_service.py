@@ -42,20 +42,10 @@ class ClientCredentialsGrantService:
 
     def process(self, request: Request, form: TokenRequest) -> TokenResult:
         """
-        Process a client_credentials grant. Dispatches to the appropriate handler based on
-        the certificate type (OIN, UZI server, or LDN server).
+        Process a client_credentials grant.
         Raises OAuthInvalidClientError on auth failure.
         """
         cert_info = self.client_certificate_service.resolve(request)
-        cert_type = cert_info.cert_type
-
-        if cert_type != "oin":
-            Log.event(
-                logger,
-                Log.AUTH_CA_NOT_KNOWN,
-                "unknown client certificate authority",
-            )
-            raise OAuthInvalidClientError("Unknown client certificate authority.")
 
         creds = self._process_oin_cert(
             cert_info,
@@ -79,7 +69,7 @@ class ClientCredentialsGrantService:
 
         if scope is None:
             log_missing_scope(logger)
-            raise OAuthInvalidClientError("Scope is required for OIN certificates.")
+            raise OAuthInvalidClientError("Scope is required for certificates.")
 
         if not self.jwt_service.validate_scope(scope):
             log_invalid_scope(logger, scope=scope)
@@ -91,11 +81,11 @@ class ClientCredentialsGrantService:
                 Log.AUTH_INVALID_REQUEST,
                 "oin number missing from certificate",
             )
-            raise OAuthInvalidClientError("oin is required for OIN certificates.")
+            raise OAuthInvalidClientError("oin is required for certificates.")
 
         if target_audience is None:
             log_missing_target_audience(logger)
-            raise OAuthInvalidClientError("Target audience is required for OIN certificates.")
+            raise OAuthInvalidClientError("Target audience is required for certificates.")
 
         if not self.jwt_service.validate_audience(target_audience):
             log_target_audience_not_recognized(logger, target_audience=target_audience)
@@ -103,7 +93,7 @@ class ClientCredentialsGrantService:
 
         if authorized_role is None:
             log_missing_authorized_role(logger)
-            raise OAuthInvalidClientError("Authorized role is required for OIN certificates")
+            raise OAuthInvalidClientError("Authorized role is required for certificates")
 
         ura = self.management_api_service.find_oin(oin, source_id)
         if ura is None:
