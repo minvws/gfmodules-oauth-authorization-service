@@ -4,62 +4,6 @@ from typing import Optional
 logger = logging.getLogger(__name__)
 
 
-class JsonException(Exception):
-    """
-    Base exception for JSON Web Token errors.
-    """
-
-    pass
-
-
-class JsonInvalidAudienceException(JsonException):
-    """
-    Raised when the JWT audience does not match the expected value.
-    """
-
-    pass
-
-
-class JsonInvalidScopeException(JsonException):
-    """
-    Raised when the requested scope is invalid.
-    """
-
-    pass
-
-
-class JsonCertificateException(JsonException):
-    """
-    Raised when there is an issue with the certificate in the JWT.
-    """
-
-    pass
-
-
-class JsonExpiredException(JsonException):
-    """
-    Raised when a JWT has expired.
-    """
-
-    pass
-
-
-class JsonInvalidSignatureException(JsonException):
-    """
-    Raised when a JWT has an invalid signature.
-    """
-
-    pass
-
-
-class JsonReplayException(JsonException):
-    """
-    Raised when a JWT replay is detected.
-    """
-
-    pass
-
-
 class JwtService:
     def __init__(
         self,

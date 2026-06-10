@@ -12,11 +12,9 @@ from cryptography.x509.oid import NameOID
 from fastapi import Request
 
 from app.mtls import (
-    SSL_CLIENT_CERT_HEADER_NAME,
-    MtlsException,
     generate_fingerprint,
-    get_mtls_fingerprint_s256,
 )
+from app.services.ca import SSL_CLIENT_CERT_HEADER_NAME
 
 
 @pytest.fixture
@@ -119,39 +117,3 @@ class TestGenerateFingerprint:
             .sign(private_key, hashes.SHA256(), default_backend())
         )
         return cert.public_bytes(serialization.Encoding.PEM)
-
-
-class TestGetMtlsFingerprintS256:
-    def test_get_fingerprint_success(self, mock_request_with_cert, sample_certificate):
-        fingerprint = get_mtls_fingerprint_s256(mock_request_with_cert)
-
-        assert isinstance(fingerprint, str)
-        assert len(fingerprint) == 43
-
-        expected_fingerprint = generate_fingerprint(sample_certificate)
-        assert fingerprint == expected_fingerprint
-
-    def test_missing_client_cert_header(self):
-        request = Mock(spec=Request)
-        request.headers = {}
-
-        with pytest.raises(MtlsException) as exc_info:
-            get_mtls_fingerprint_s256(request)
-
-        assert "Missing client certificate" in str(exc_info.value)
-
-    def test_invalid_certificate_format(self):
-        request = Mock(spec=Request)
-        request.headers = {
-            SSL_CLIENT_CERT_HEADER_NAME: "invalid certificate data",
-        }
-
-        with pytest.raises(Exception):  # Will raise from cryptography library
-            get_mtls_fingerprint_s256(request)
-
-    def test_empty_certificate(self):
-        request = Mock(spec=Request)
-        request.headers = {SSL_CLIENT_CERT_HEADER_NAME: ""}
-
-        with pytest.raises(Exception):
-            get_mtls_fingerprint_s256(request)
