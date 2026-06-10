@@ -52,6 +52,7 @@ def oauth_token(
             content={"error": "invalid_client", "error_description": e.description},
             headers={"WWW-Authenticate": 'Basic realm="oauth"'},
         )
+
     except Exception:
         logger.exception("failed to generate tokens during token grant.")
         return JSONResponse(

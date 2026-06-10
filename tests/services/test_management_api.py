@@ -35,7 +35,9 @@ def _mock_response(entries: list[dict[str, str]]) -> MagicMock:
     return response
 
 
-def test_known_oin_returns_ura(service_management_api_enabled: ManagementApiService) -> None:
+def test_known_oin_returns_ura(
+    service_management_api_enabled: ManagementApiService,
+) -> None:
     with patch(
         "app.services.management_api.HttpService.do_request",
         return_value=_mock_response([{"ura_number": "00000001", "source_id": "src-1"}]),
@@ -44,7 +46,9 @@ def test_known_oin_returns_ura(service_management_api_enabled: ManagementApiServ
     assert isinstance(result, UraNumber)
 
 
-def test_known_oin_returns_correct_ura(service_management_api_enabled: ManagementApiService) -> None:
+def test_known_oin_returns_correct_ura(
+    service_management_api_enabled: ManagementApiService,
+) -> None:
     with patch(
         "app.services.management_api.HttpService.do_request",
         return_value=_mock_response([{"ura_number": "00000001", "source_id": "src-1"}]),
@@ -53,8 +57,13 @@ def test_known_oin_returns_correct_ura(service_management_api_enabled: Managemen
     assert result == UraNumber("00000001")
 
 
-def test_unknown_oin_returns_none(service: ManagementApiService) -> None:
+def test_unknown_oin_returns_none(
+    service_management_api_enabled: ManagementApiService,
+) -> None:
     oin = Oin("99999999999999999999")
-    with patch("app.services.management_api.HttpService.do_request", return_value=_mock_response([])):
-        result = service.find_oin(oin)
+    with patch(
+        "app.services.management_api.HttpService.do_request",
+        return_value=_mock_response([]),
+    ):
+        result = service_management_api_enabled.find_oin(oin)
     assert result is None

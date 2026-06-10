@@ -3,8 +3,9 @@ import os
 from typing import List
 from urllib.parse import unquote
 
-from fastapi import Request
+import OpenSSL
 from OpenSSL import crypto
+from OpenSSL.crypto import X509, X509Store
 
 from app.config import ConfigOAuth
 from app.models.oin import Oin
@@ -22,27 +23,30 @@ class CaService:
     def __init__(self, config: ConfigOAuth) -> None:
         if not os.path.exists(config.oin_ca_cert):
             raise ValueError(f"CA certificate file not found: {config.oin_ca_cert}")
-        self._oin_store = crypto.X509Store()
+        self._oin_store = X509Store()
         self._oin_store.load_locations(cafile=config.oin_ca_cert)
 
-    def is_oin_certificate(self, request: Request) -> tuple[bool, Oin | None]:
+    def is_server_certificate(self, x509_certs: List[X509]) -> bool:
         """
-        Determines if the server certificate is an OIN certificate signed by the OIN CA.
+        Verifies the client certificate against the provided CA store.
         """
-
-        if not self._is_server_certificate(request, self._oin_store):
-            logger.debug("server certificate not found or CA verification failed.")
-            return False, None
-
-        # Check for OIN inside the cert
-        certs = self.get_pem_from_request(request)
-        if not certs:
+        if not x509_certs:
             logger.debug("client certificate not found or verification failed.")
-            return False, None
+            return False
 
-        x509_certs = [crypto.load_certificate(crypto.FILETYPE_PEM, cert_pem.encode("ascii")) for cert_pem in certs]
-        leaf = x509_certs[0]
+        leaf, *chain = x509_certs
+        ctx = crypto.X509StoreContext(self._oin_store, leaf, chain)
+        try:
+            ctx.verify_certificate()
+            return True
+        except crypto.X509StoreContextError:
+            return False
+        except Exception:
+            logger.exception("unexpected error during certificate verification.")
+            return False
 
+    @staticmethod
+    def get_oin(leaf: X509) -> Oin | None:
         # Fetch serialNumber from components
         subject = leaf.get_subject()
         serial = None
@@ -54,43 +58,25 @@ class CaService:
         # Check if serial is 20 chars long, and contains only numbers
         if serial is None or len(serial) != 20 or not str(serial).isdigit():
             logger.debug("serial number %r is not a valid OIN", serial)
-            return False, None
+            return None
 
-        return True, Oin(serial)
-
-    def _is_server_certificate(self, request: Request, store: crypto.X509Store) -> bool:
-        """
-        Verifies the client certificate against the provided CA store.
-        """
-        certs = self.get_pem_from_request(request)
-        if not certs:
-            logger.debug("client certificate not found or verification failed.")
-            return False
-
-        x509_certs = [crypto.load_certificate(crypto.FILETYPE_PEM, cert_pem.encode("ascii")) for cert_pem in certs]
-        leaf, *chain = x509_certs
-        ctx = crypto.X509StoreContext(store, leaf, chain)
-        try:
-            ctx.verify_certificate()
-            return True
-        except crypto.X509StoreContextError:
-            return False
-        except Exception:
-            logger.exception("unexpected error during certificate verification.")
-            return False
+        return Oin(serial)
 
     @staticmethod
-    def get_pem_from_request(request: Request) -> List[str]:
+    def get_pem_from_cert(cert: str) -> List[str]:
         """
-        Extracts and returns the PEM-encoded client certificate from the request headers.
+        Extracts and returns the PEM-encoded client certificate from the cert
         """
-        header_value = request.headers.get(SSL_CLIENT_CERT_HEADER_NAME)
-        if not header_value:
-            logger.debug("client certificate not found or verification failed.")
-            return []
-
-        certs = unquote(header_value).split(",")
+        certs = unquote(cert).split(",")
         return [CaService.fixup_cert_headers_and_footers(cert) for cert in certs]
+
+    @staticmethod
+    def get_x509_from_pem(certs: List[str]) -> List[X509]:
+        try:
+            return [crypto.load_certificate(crypto.FILETYPE_PEM, cert_pem.encode("ascii")) for cert_pem in certs]
+        except OpenSSL.crypto.Error as e:
+            logger.warning(f"Error occurred while extracting X509 from pem: {e}")
+            return []
 
     @staticmethod
     def fixup_cert_headers_and_footers(cert: str) -> str:

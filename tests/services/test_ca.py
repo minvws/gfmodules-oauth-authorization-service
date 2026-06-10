@@ -9,8 +9,10 @@ from cryptography.hazmat.primitives.serialization import Encoding
 from cryptography.x509 import BasicConstraints, KeyUsage
 from cryptography.x509.oid import NameOID
 from fastapi import Request
+from OpenSSL.crypto import X509, X509StoreContextError
 
 from app.config import ConfigOAuth
+from app.models.oin import Oin
 from app.services.ca import (
     SSL_CLIENT_CERT_HEADER_NAME,
     CaService,
@@ -160,112 +162,54 @@ def mock_request_with_signed_cert(signed_certificate):
     return request
 
 
-class TestCaServiceInit:
-    def test_init_with_invalid_uzi_ca_path(self):
-        config = Mock(spec=ConfigOAuth)
-        config.uzi_ca_cert = "/non/existent/path.pem"
-        config.oin_ca_cert = "/non/existent/path3.pem"
+def test_init_with_invalid_uzi_ca_path() -> None:
+    config = Mock(spec=ConfigOAuth)
+    config.oin_ca_cert = "/non/existent/path3.pem"
 
-        with pytest.raises(Exception):  # OpenSSL will raise an error
-            CaService(config)
+    with pytest.raises(Exception):  # OpenSSL will raise an error
+        CaService(config)
 
 
-class TestGetPemFromRequest:
-    def test_get_pem_with_valid_cert(self, sample_certificate):
-        request = Mock(spec=Request)
-        request.headers = {SSL_CLIENT_CERT_HEADER_NAME: sample_certificate}
+def test_is_server_certificate_should_succeed(ca_service: Mock) -> None:
+    ca_service._oin_store = Mock()
+    x509_certs = ["some-x509-cert"]
+    with patch("app.services.ca.crypto.X509StoreContext.verify_certificate", return_value=None) as mock_ctx_verify:
+        actual = ca_service.is_server_certificate(x509_certs)
 
-        result = CaService.get_pem_from_request(request)
-
-        assert result is not None
-        assert len(result) == 1
-        assert "-----BEGIN CERTIFICATE-----" in result[0]
-        assert "-----END CERTIFICATE-----" in result[0]
-
-    def test_get_pem_missing_cert_header(self):
-        request = Mock(spec=Request)
-        request.headers = {}
-
-        result = CaService.get_pem_from_request(request)
-
-        assert result == []
-
-    def test_get_pem_reformats_single_line_cert(self):
-        single_line_cert = (
-            "-----BEGIN CERTIFICATE-----MIIDXTCCAkWgAwIBAgIJAKL0UG+---MORE CERT DATA--------END CERTIFICATE-----"
-        )
-
-        request = Mock(spec=Request)
-        request.headers = {SSL_CLIENT_CERT_HEADER_NAME: single_line_cert}
-
-        result = CaService.get_pem_from_request(request)
-
-        assert result is not None
-        assert len(result) == 1
-
-        # Check that newlines are added
-        assert result[0].startswith("-----BEGIN CERTIFICATE-----\n")
-        assert result[0].endswith("\n-----END CERTIFICATE-----")
-
-    def test_get_pem_empty_cert(self):
-        request = Mock(spec=Request)
-        request.headers = {SSL_CLIENT_CERT_HEADER_NAME: ""}
-
-        result = CaService.get_pem_from_request(request)
-
-        assert result == []
-
-    @patch("app.services.ca.logger")
-    def test_get_pem_logs_debug_on_failure(self, mock_logger):
-        request = Mock(spec=Request)
-        request.headers = {SSL_CLIENT_CERT_HEADER_NAME: None}
-
-        CaService.get_pem_from_request(request)
-
-        mock_logger.debug.assert_called_once()
-        assert "client certificate not found or verification failed" in mock_logger.debug.call_args[0][0]
+    assert actual is True
+    mock_ctx_verify.assert_called_once()
 
 
-def _make_ca(common_name: str, serial: int) -> tuple[x509.Certificate, rsa.RSAPrivateKey]:
-    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    now = datetime.datetime.now(datetime.UTC)
+def test_is_server_certificate_should_return_false_with_failed_verification(
+    ca_service: Mock,
+) -> None:
+    ca_service._oin_store = Mock()
+    x509_certs = ["some-broken-x509-cert"]
+    with patch(
+        "app.services.ca.crypto.X509StoreContext.verify_certificate",
+    ) as mock_ctx_verify:
+        mock_ctx_verify.side_effect = X509StoreContextError
+        actual = ca_service.is_server_certificate(x509_certs)
 
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, common_name)])
-
-    cert = (
-        x509.CertificateBuilder()
-        .subject_name(name)
-        .issuer_name(name)  # self-signed
-        .public_key(key.public_key())
-        .serial_number(serial)
-        .not_valid_before(now - datetime.timedelta(minutes=1))
-        .not_valid_after(now + datetime.timedelta(days=10 * 365))
-        .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
-        .sign(private_key=key, algorithm=hashes.SHA256())
-    )
-    return cert, key
+    assert actual is False
 
 
-def _make_leaf(
-    common_name: str,
-    serial: int,
-    issuer_cert: x509.Certificate,
-    issuer_key: rsa.RSAPrivateKey,
-) -> tuple[x509.Certificate, rsa.RSAPrivateKey]:
-    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    now = datetime.datetime.now(datetime.UTC)
+def test_get_oin_should_succeed(ca_service: Mock) -> None:
+    oin_value = b"00000001000000000001"
+    oin = Oin(oin_value.decode())
+    mock_leaf = Mock(spec=X509)
+    mock_leaf.get_subject.return_value.get_components.return_value = [(b"serialNumber", oin_value)]
 
-    subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, common_name)])
+    actual = ca_service.get_oin(mock_leaf)
 
-    cert = (
-        x509.CertificateBuilder()
-        .subject_name(subject)
-        .issuer_name(issuer_cert.subject)
-        .public_key(key.public_key())
-        .serial_number(serial)
-        .not_valid_before(now - datetime.timedelta(minutes=1))
-        .not_valid_after(now + datetime.timedelta(days=365))
-        .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
-        .sign(private_key=issuer_key, algorithm=hashes.SHA256())
-    )
-    return cert, key
+    assert actual == oin
+
+
+def test_get_oin_should_return_none(ca_service: Mock) -> None:
+    not_oin_value = b"123456"
+    mock_leaf = Mock(spec=X509)
+    mock_leaf.get_subject.return_value.get_components.return_value = [(b"serialNumber", not_oin_value)]
+
+    actual = ca_service.get_oin(mock_leaf)
+
+    assert actual is None

@@ -9,7 +9,9 @@ from app.services.jwks import JwksService
 from app.services.jwt import JwtService
 from app.services.management_api import ManagementApiService
 from app.services.oauth import OAuthService
-from app.services.oauth_grants.client_credential_service import ClientCredentialsGrantService
+from app.services.oauth_grants.client_credential_service import (
+    ClientCredentialsGrantService,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -36,9 +38,7 @@ def container_config(binder: inject.Binder) -> None:
     ca_service = CaService(config.oauth)
     binder.bind(CaService, ca_service)
 
-    client_certificate_service = ClientCertificateService(
-        config.oauth, ca_service, management_api_enabled=config.management_api.enabled
-    )
+    client_certificate_service = ClientCertificateService(config.oauth, ca_service)
     binder.bind(ClientCertificateService, client_certificate_service)
 
     management_api_service = ManagementApiService(config.management_api)
