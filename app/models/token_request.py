@@ -11,3 +11,5 @@ class TokenRequest(BaseModel):
     client_assertion: str | None = None
     source_id: str | None = None
     authorized_role: str | None = None
+    common_name: str | None = None
+    mandate_id: str | None = None

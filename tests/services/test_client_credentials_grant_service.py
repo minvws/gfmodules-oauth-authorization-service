@@ -4,14 +4,14 @@ import pytest
 from fastapi import Request
 
 from app.models.oin import Oin
-from app.models.token_grants import CertCredentials, TokenResult
+from app.models.token_grants import NviCertCredentials, NviTokenResult
 from app.models.token_request import CLIENT_CREDENTIALS, TokenRequest
 from app.models.ura import UraNumber
 from app.oauth_exceptions import OAuthInvalidClientError
 from app.services.client_certificate import ClientCertificateInfo
 from app.services.oauth_grants.client_credential_service import (
     CLIENT_ASSERTION_TYPE,
-    ClientCredentialsGrantService,
+    NVIClientCredentialsGrantService,
 )
 
 
@@ -41,8 +41,8 @@ def grant_service(
     jwt_service: Mock,
     cert_service: Mock,
     management_api_service: Mock,
-) -> ClientCredentialsGrantService:
-    return ClientCredentialsGrantService(
+) -> NVIClientCredentialsGrantService:
+    return NVIClientCredentialsGrantService(
         oauth_service=oauth_service,
         jwt_service=jwt_service,
         client_certificate_service=cert_service,
@@ -63,7 +63,7 @@ def _form() -> TokenRequest:
 
 
 def test_process_routes_oin_to_oin_handler(
-    grant_service: ClientCredentialsGrantService,
+    grant_service: NVIClientCredentialsGrantService,
     cert_service: Mock,
 ) -> None:
     service = grant_service
@@ -71,13 +71,13 @@ def test_process_routes_oin_to_oin_handler(
     form = _form()
     cert_service.resolve.return_value = ClientCertificateInfo(fingerprint="fp", cert_pem="pem")
 
-    creds = CertCredentials(
+    creds = NviCertCredentials(
         ura_number=UraNumber("12345678"),
         fingerprint="fp",
         granted_scope="epd:read",
         target_audience="https://api.example.com",
     )
-    expected = TokenResult(access_token="acc", scope="epd:read", ura_number="12345678")
+    expected = NviTokenResult(access_token="acc", scope="epd:read", ura_number="12345678")
 
     with patch.object(service, "_process_oin_cert", return_value=creds) as process_oin:
         with patch.object(service, "_issue_tokens", return_value=expected) as issue_tokens:
@@ -95,7 +95,7 @@ def test_process_routes_oin_to_oin_handler(
 
 
 def test_process_raises_on_unknown_cert_type(
-    grant_service: ClientCredentialsGrantService,
+    grant_service: NVIClientCredentialsGrantService,
     cert_service: Mock,
 ) -> None:
     service = grant_service
@@ -108,7 +108,7 @@ def test_process_raises_on_unknown_cert_type(
 
 
 def test_process_oin_cert_success(
-    grant_service: ClientCredentialsGrantService,
+    grant_service: NVIClientCredentialsGrantService,
     jwt_service: Mock,
     management_api_service: Mock,
 ) -> None:
@@ -135,7 +135,7 @@ def test_process_oin_cert_success(
 
 
 def test_process_oin_cert_raises_when_audience_not_allowed(
-    grant_service: ClientCredentialsGrantService,
+    grant_service: NVIClientCredentialsGrantService,
     jwt_service: Mock,
 ) -> None:
     service = grant_service
@@ -152,7 +152,7 @@ def test_process_oin_cert_raises_when_audience_not_allowed(
 
 
 def test_process_oin_cert_raises_when_oin_missing(
-    grant_service: ClientCredentialsGrantService,
+    grant_service: NVIClientCredentialsGrantService,
     jwt_service: Mock,
 ) -> None:
     service = grant_service
@@ -165,12 +165,12 @@ def test_process_oin_cert_raises_when_oin_missing(
 
 
 def test_issue_tokens_falls_back_to_empty_target_audience(
-    grant_service: ClientCredentialsGrantService,
+    grant_service: NVIClientCredentialsGrantService,
     oauth_service: Mock,
 ) -> None:
     service = grant_service
     request = Mock(spec=Request)
-    creds = CertCredentials(
+    creds = NviCertCredentials(
         ura_number=UraNumber("12345678"),
         fingerprint="fp",
         granted_scope="epd:read",
@@ -180,7 +180,7 @@ def test_issue_tokens_falls_back_to_empty_target_audience(
     with patch("app.services.oauth_grants.client_credential_service.log_token_issued") as log_mock:
         result = service._issue_tokens(request, creds)
 
-    assert result == TokenResult(access_token="acc", scope="epd:read", ura_number="12345678")
+    assert result == NviTokenResult(access_token="acc", scope="epd:read", ura_number="12345678")
     oauth_service.generate_tokens.assert_called_once_with(
         UraNumber("12345678"),
         "",

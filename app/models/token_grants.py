@@ -6,18 +6,19 @@ from app.models.oin import Oin
 from app.models.ura import UraNumber
 
 
-class TokenResult(BaseModel):
+class NviTokenResult(BaseModel):
     access_token: str
     scope: str
     ura_number: str
 
 
-class ExtraClaims(BaseModel):
+class NviExtraClaims(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
     oin: Oin | None = None
     source_id: str | None = None
     authorized_role: str | None = None
+    mandate_id: str | None = None
 
     @field_validator("oin", mode="before")
     @classmethod
@@ -31,11 +32,33 @@ class ExtraClaims(BaseModel):
         return str(value)
 
 
-class CertCredentials(BaseModel):
+class NviCertCredentials(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
+    fingerprint: str
+    granted_scope: str
     ura_number: UraNumber
+    target_audience: str | None = None
+    extra_claims: NviExtraClaims | None = None
+
+
+class PrsTokenResult(BaseModel):
+    access_token: str
+    scope: str
+    oin: str
+
+
+class PrsExtraClaims(BaseModel):
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    mandate_id: str | None = None
+
+
+class PrsCertCredentials(BaseModel):
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    oin: Oin
     fingerprint: str
     granted_scope: str
     target_audience: str | None = None
-    extra_claims: ExtraClaims | None = None
+    extra_claims: PrsExtraClaims | None = None

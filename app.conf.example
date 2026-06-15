@@ -86,6 +86,9 @@ kid_list = oauth-issuer-2026-01 oauth-issuer-2026-02 oauth-issuer-2026-03
 active_kid = oauth-issuer-2026-03
 
 [management_api]
+# Api type, could be only `nvi` or `prs`. Parameters and resolving responses might
+# change based on the choice
+app = nvi
 # boolean use oin enabled
 enabled = True
 # Management API base URL for fetching provider information

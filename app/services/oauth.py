@@ -6,7 +6,7 @@ from typing import Any, Dict
 import jwt
 
 from app.config import ConfigOAuth
-from app.models.token_grants import ExtraClaims
+from app.models.token_grants import NviExtraClaims
 from app.models.ura import UraNumber
 from app.services.jwks import JwksService
 
@@ -24,7 +24,7 @@ class OAuthService:
         target_aud: str,
         scopes: str,
         fingerprint: str,
-        extra_claims: ExtraClaims | None = None,
+        extra_claims: NviExtraClaims | None = None,
     ) -> str:
         """
         Generate an OAuth2 access token
@@ -68,7 +68,10 @@ class OAuthService:
             "token_endpoint": f"{base_url}/token",
             "jwks_uri": f"{base_url}/jwks.json",
             "grant_types_supported": ["client_credentials"],
-            "token_endpoint_auth_methods_supported": ["tls_client_auth", "private_key_jwt"],
+            "token_endpoint_auth_methods_supported": [
+                "tls_client_auth",
+                "private_key_jwt",
+            ],
             "token_endpoint_auth_signing_alg_values_supported": ["RS256"],
             "tls_client_certificate_bound_access_tokens": True,
         }

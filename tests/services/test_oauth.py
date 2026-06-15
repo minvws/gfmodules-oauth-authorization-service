@@ -8,9 +8,13 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 from app.config import ConfigOAuth
 from app.models.oin import Oin
-from app.models.token_grants import ExtraClaims
+from app.models.token_grants import NviExtraClaims
 from app.models.ura import UraNumber
-from app.oauth_exceptions import OAuthError, OAuthInvalidClientError, OAuthInvalidRequestError
+from app.oauth_exceptions import (
+    OAuthError,
+    OAuthInvalidClientError,
+    OAuthInvalidRequestError,
+)
 from app.services.jwks import JwksService
 from app.services.oauth import OAuthService
 
@@ -222,7 +226,7 @@ class TestGenerateTokens:
             target_aud="https://api.example.com",
             scopes="epd:read",
             fingerprint="fp",
-            extra_claims=ExtraClaims(
+            extra_claims=NviExtraClaims(
                 oin=Oin("00000001000000000001"),
                 source_id="src-42",
                 authorized_role="test-role",

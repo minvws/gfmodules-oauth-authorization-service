@@ -11,11 +11,11 @@ from app.dependencies import (
     get_jwks_service,
 )
 from app.models.oin import Oin
-from app.models.token_grants import TokenResult
+from app.models.token_grants import NviTokenResult
 from app.oauth_exceptions import OAuthInvalidClientError
 from app.services.ca import SSL_CLIENT_CERT_HEADER_NAME
 from app.services.oauth_grants.client_credential_service import (
-    ClientCredentialsGrantService,
+    NVIClientCredentialsGrantService,
 )
 
 _OIN = Oin("00000001000000000001")
@@ -33,7 +33,7 @@ def mock_jwks(fastapi_app: FastAPI) -> Generator[MagicMock, None, None]:
 def mock_client_credentials_grant(
     fastapi_app: FastAPI,
 ) -> Generator[MagicMock, None, None]:
-    mock = MagicMock(spec=ClientCredentialsGrantService)
+    mock = MagicMock(spec=NVIClientCredentialsGrantService)
     fastapi_app.dependency_overrides[get_client_credentials_grant_service] = lambda: mock
     yield mock
     fastapi_app.dependency_overrides.clear()
@@ -185,7 +185,7 @@ def test_token_client_credentials_ldn_success(
     test_client: TestClient,
     mock_client_credentials_grant: MagicMock,
 ) -> None:
-    mock_client_credentials_grant.process.return_value = TokenResult(
+    mock_client_credentials_grant.process.return_value = NviTokenResult(
         access_token="access_token",
         scope="test_scope",
         ura_number="123456",
@@ -291,7 +291,7 @@ def test_token_client_credentials_uzi_success(
     test_client: TestClient,
     mock_client_credentials_grant: MagicMock,
 ) -> None:
-    mock_client_credentials_grant.process.return_value = TokenResult(
+    mock_client_credentials_grant.process.return_value = NviTokenResult(
         access_token="uzi_access",
         scope="scope",
         ura_number="12345",
@@ -327,7 +327,7 @@ def test_token_client_credentials_oin_errors(test_client, mock_client_credential
 
 
 def test_token_client_credentials_oin_success(test_client, mock_client_credentials_grant):
-    mock_client_credentials_grant.process.return_value = TokenResult(
+    mock_client_credentials_grant.process.return_value = NviTokenResult(
         access_token="acc",
         scope="scope",
         ura_number=str(_OIN),

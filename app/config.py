@@ -2,7 +2,7 @@ import configparser
 import logging
 import os
 from enum import Enum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
@@ -66,6 +66,7 @@ class ConfigStats(BaseModel):
 
 
 class ConfigManagementApi(BaseModel):
+    app: Literal["nvi", "prs"] = Field(default="nvi")
     enabled: bool = Field(default=True)
     base_url: str = Field(default="http://localhost")
     subroute: str = Field(default="example")

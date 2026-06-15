@@ -42,7 +42,7 @@ def test_known_oin_returns_ura(
         "app.services.management_api.HttpService.do_request",
         return_value=_mock_response([{"ura_number": "00000001", "source_id": "src-1"}]),
     ):
-        result = service_management_api_enabled.find_oin(_OIN)
+        result = service_management_api_enabled.resolve(_OIN)
     assert isinstance(result, UraNumber)
 
 
@@ -53,7 +53,7 @@ def test_known_oin_returns_correct_ura(
         "app.services.management_api.HttpService.do_request",
         return_value=_mock_response([{"ura_number": "00000001", "source_id": "src-1"}]),
     ):
-        result = service_management_api_enabled.find_oin(_OIN)
+        result = service_management_api_enabled.resolve(_OIN)
     assert result == UraNumber("00000001")
 
 
@@ -65,5 +65,5 @@ def test_unknown_oin_returns_none(
         "app.services.management_api.HttpService.do_request",
         return_value=_mock_response([]),
     ):
-        result = service_management_api_enabled.find_oin(oin)
+        result = service_management_api_enabled.resolve(oin)
     assert result is None

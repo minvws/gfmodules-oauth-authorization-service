@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import Request
 
 from app.logging.events import Log
-from app.services.oauth import OAuthService
+from app.services.oauth.service import OAuthService
 
 
 def log_missing_scope(logger: logging.Logger) -> None:
@@ -37,9 +37,10 @@ def log_token_issued(
     request: Request,
     oauth_service: OAuthService,
     *,
-    ura_number: str,
+    ura_number: str | None = None,
     source_identifier: str | None = None,
     client_id: str | None = None,
+    oin: str | None = None,
 ) -> None:
     Log.event(
         logger,
