@@ -72,10 +72,6 @@ class PrsClientCredentialsGrantService(ClientCredentialsService):
             log_missing_scope(logger)
             raise OAuthInvalidClientError("Scope is required for certificates.")
 
-        if not self.jwt_service.validate_scope(scope):
-            log_invalid_scope(logger, scope=scope)
-            raise OAuthInvalidClientError("Scope not recognized")
-
         if oin is None:
             Log.event(
                 logger,
@@ -108,6 +104,10 @@ class PrsClientCredentialsGrantService(ClientCredentialsService):
                 oin=oin,
             )
             raise OAuthInvalidClientError("OIN or Source-ID not recognized")
+
+        if scope not in registered_scopes:
+            log_invalid_scope(logger, scope=(scope))
+            raise OAuthInvalidClientError("Scope not recognized")
 
         extra_claims = PrsExtraClaims(
             mandate_id=mandate_id,
