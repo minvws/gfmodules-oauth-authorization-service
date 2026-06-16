@@ -35,8 +35,6 @@ class PRSManagementApi(ManagementApiService):
             common_name,
             mandate_id,
         )
-        if not self.config.enabled:
-            return None
 
         body = {"oin": oin.value, "common_name": common_name, "mandate_id": mandate_id}
         r = self._http_service.do_request(

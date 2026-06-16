@@ -29,9 +29,6 @@ class NVIManagementApi(ManagementApiService):
         Returns a UraNumber, or None if not found.
         """
         logger.debug("looking up OIN %s (source_id=%r) in OIN registry", oin, source_id)
-        if not self.config.enabled:
-            return None
-
         params = {
             "oin": str(oin),
             "status": "active",
