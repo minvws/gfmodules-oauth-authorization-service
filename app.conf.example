@@ -93,8 +93,7 @@ app = nvi
 enabled = True
 # Management API base URL for fetching provider information
 base_url = http://management-api:8000
-# subroute for the target validation, only include the name of the subroute
-# and not the prefix as the app will takecare building the full url
+# subroute for the target validation, eg (clients/target)
 subroute = healthcare-providers
 # mTLS client certificate for Management API communication
 client_cert = secrets/dummy-oin.crt

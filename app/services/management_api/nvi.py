@@ -43,7 +43,8 @@ class NVIManagementApi(ManagementApiService):
             sub_route=self.config.subroute,
             params=params,
         )
-        r.raise_for_status()
+        if r.status_code > 400:
+            return None
 
         entries = r.json()
         if entries is None:

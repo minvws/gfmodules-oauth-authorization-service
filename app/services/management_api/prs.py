@@ -44,7 +44,8 @@ class PRSManagementApi(ManagementApiService):
             sub_route=self.config.subroute,
             data=body,
         )
-        r.raise_for_status()
+        if r.status_code > 400:
+            return None
 
         entries = r.json()
         if entries is None:
