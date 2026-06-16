@@ -36,7 +36,7 @@ class PrsOAuthService(OAuthService):
         private_key = self.jwks_service.get_private_key(kid)
 
         logger.debug(
-            "issuing access token (kid=%s, ura=%s, aud=%r, scope=%r, lifetime=%ds)",
+            "issuing access token (kid=%s, aud=%r, scope=%r, lifetime=%ds)",
             kid,
             target_aud,
             scopes,

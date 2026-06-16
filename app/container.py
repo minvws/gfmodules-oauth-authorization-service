@@ -27,7 +27,6 @@ def container_config(binder: inject.Binder) -> None:
     jwks_service = JwksService(config.jwks)
     binder.bind(JwksService, jwks_service)
 
-    # oauth_service = OAuthService(config.oauth, jwks_service)
     oauth_service = OAuthServiceFactory.create(
         app=config.management_api.app, config=config.oauth, jwks_service=jwks_service
     )

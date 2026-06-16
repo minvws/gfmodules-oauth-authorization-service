@@ -51,5 +51,6 @@ def log_token_issued(
         ura_number=ura_number,
         source_identifier=source_identifier,
         client_id=client_id,
+        oin=oin,
         token_lifetime_seconds=oauth_service.config.access_token_lifetime_seconds,
     )

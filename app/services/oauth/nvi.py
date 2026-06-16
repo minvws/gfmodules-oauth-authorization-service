@@ -33,7 +33,6 @@ class NVIOAuthService(OAuthService):
         now = int(time.time())
         kid = self.jwks_service.get_active_kid()
         private_key = self.jwks_service.get_private_key(kid)
-
         logger.debug(
             "issuing access token (kid=%s, ura=%s, aud=%r, scope=%r, lifetime=%ds)",
             kid,
@@ -60,19 +59,3 @@ class NVIOAuthService(OAuthService):
 
         headers = {"kid": kid, "typ": "JWT"}
         return jwt.encode(payload, private_key, algorithm="RS256", headers=headers)
-
-    def get_well_known_metadata(self) -> Dict[str, Any]:
-        base_url = self.config.base_url or ""
-
-        return {
-            "issuer": f"{base_url}",
-            "token_endpoint": f"{base_url}/token",
-            "jwks_uri": f"{base_url}/jwks.json",
-            "grant_types_supported": ["client_credentials"],
-            "token_endpoint_auth_methods_supported": [
-                "tls_client_auth",
-                "private_key_jwt",
-            ],
-            "token_endpoint_auth_signing_alg_values_supported": ["RS256"],
-            "tls_client_certificate_bound_access_tokens": True,
-        }

@@ -14,8 +14,8 @@ from app.models.oin import Oin
 from app.models.token_grants import NviTokenResult
 from app.oauth_exceptions import OAuthInvalidClientError
 from app.services.ca import SSL_CLIENT_CERT_HEADER_NAME
-from app.services.oauth_grants.client_credential_service import (
-    NVIClientCredentialsGrantService,
+from app.services.oauth_grants.nvi_credentials_grant import (
+    NviClientCredentialsGrantService,
 )
 
 _OIN = Oin("00000001000000000001")
@@ -33,7 +33,7 @@ def mock_jwks(fastapi_app: FastAPI) -> Generator[MagicMock, None, None]:
 def mock_client_credentials_grant(
     fastapi_app: FastAPI,
 ) -> Generator[MagicMock, None, None]:
-    mock = MagicMock(spec=NVIClientCredentialsGrantService)
+    mock = MagicMock(spec=NviClientCredentialsGrantService)
     fastapi_app.dependency_overrides[get_client_credentials_grant_service] = lambda: mock
     yield mock
     fastapi_app.dependency_overrides.clear()
