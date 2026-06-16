@@ -1,6 +1,7 @@
 import logging
 
 from app.config import ConfigManagementApi
+from app.models.management_api.responses import NviResponse
 from app.models.oin import Oin
 from app.services.http import HttpService
 from app.services.management_api.api import ManagementApiService
@@ -22,23 +23,25 @@ class NVIManagementApi(ManagementApiService):
     def resolve(
         self,
         oin: Oin,
-        source_id: str | None = None,
-    ) -> str | None:
+        common_name: str,
+        org_ura: str,
+    ) -> NviResponse | None:
         """
         Find ura number based on OIN and source.
         Returns a UraNumber, or None if not found.
         """
-        logger.debug("looking up OIN %s (source_id=%r) in OIN registry", oin, source_id)
-        params = {
-            "oin": str(oin),
-            "status": "active",
-        }
-        if source_id is not None:
-            params["source_id"] = source_id
+        logger.debug(
+            "looking up OIN %s (common_name=%s, org_ura=%s) in OIN registry",
+            oin.value,
+            common_name,
+            org_ura,
+        )
+        body = {"oin": oin.value, "common_name": common_name, "org_ura": org_ura}
+
         r = self._http_service.do_request(
-            method="GET",
+            method="POST",
             sub_route=self.config.subroute,
-            params=params,
+            data=body,
         )
         if r.status_code > 400:
             return None
@@ -48,11 +51,4 @@ class NVIManagementApi(ManagementApiService):
             logger.debug("OIN %s not found in management API", oin)
             return None
 
-        for entry in entries:
-            if source_id is None or source_id == entry["source_id"]:
-                logger.debug("OIN %s/%s resolved to URA %s", oin, source_id, entry["ura_number"])
-                ura: str = entry["ura_number"]
-                return ura
-
-        logger.debug("No source-id entry found for OIN %s/%s", oin, source_id)
-        return None
+        return NviResponse(**entries)

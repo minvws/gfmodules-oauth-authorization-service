@@ -106,10 +106,9 @@ class ConfigOAuth(BaseModel):
     expected_audience: str | None = Field(default=None)
     x5c_ca_certs: str | None = Field(default=None)
     oin_ca_cert: str
-    allowed_scopes: list[str] | None = Field(default=None)
     allowed_audiences: list[str] | None = Field(default=None)
 
-    @field_validator("allowed_scopes", "allowed_audiences", mode="before")
+    @field_validator("allowed_audiences", mode="before")
     @classmethod
     def parse_space_separated(cls, v: Any) -> list[str] | None:
         if isinstance(v, str):

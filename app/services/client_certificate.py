@@ -71,7 +71,7 @@ class ClientCertificateService:
             Log.event(
                 logger,
                 Log.AUTH_INVALID_REQUEST,
-                "Failed to extract CN number from certificate",
+                "Failed to extract CN from certificate",
             )
             raise OAuthInvalidClientError("Invalid server certificate")
 

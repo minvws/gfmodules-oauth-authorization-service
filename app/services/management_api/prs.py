@@ -1,6 +1,7 @@
 import logging
 
 from app.config import ConfigManagementApi
+from app.models.management_api.responses import PrsResponse
 from app.models.oin import Oin
 from app.services.http import HttpService
 from app.services.management_api.api import ManagementApiService
@@ -23,8 +24,8 @@ class PRSManagementApi(ManagementApiService):
         self,
         oin: Oin,
         common_name: str,
-        mandate_id: str,
-    ) -> str | None:
+        org_oin: str,
+    ) -> PrsResponse | None:
         """
         Find ura number based on OIN and source.
         Returns a UraNumber, or None if not found.
@@ -33,10 +34,10 @@ class PRSManagementApi(ManagementApiService):
             "looking up OIN %s (common_name=%r, mandate_id=%r) in OIN registry",
             oin,
             common_name,
-            mandate_id,
+            org_oin,
         )
 
-        body = {"oin": oin.value, "common_name": common_name, "mandate_id": mandate_id}
+        body = {"oin": oin.value, "common_name": common_name, "org_oin": org_oin}
         r = self._http_service.do_request(
             method="POST",
             sub_route=self.config.subroute,
@@ -50,4 +51,4 @@ class PRSManagementApi(ManagementApiService):
             logger.debug("OIN %s not found in management API", oin)
             return None
 
-        return str(entries)
+        return PrsResponse(**entries)

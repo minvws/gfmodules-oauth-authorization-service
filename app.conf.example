@@ -70,8 +70,6 @@ expected_audience = http://localhost:8532/token
 # The CA cert that is allowed to sign JWTs for exchanging with OAuth. This is normally the UZI server CA. Meaning
 # that all uzi-server certificates can generate a valid JWT for OAuth exchange.
 x5c_ca_certs = secrets/uzi-server-ca.crt
-# Allowed scopes for client applications, space separated
-allowed_scopes = epd:read epd:write
 # Allowed audiences for client applications, space separated
 allowed_audiences = service.nvi service.other
 # oin CA cert

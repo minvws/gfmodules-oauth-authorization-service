@@ -1,11 +1,12 @@
 import logging
+from typing import List
 
 from fastapi import Request
 
 from app.logging.events import Log
 from app.logging.utils import (
+    log_invalid_request,
     log_invalid_scope,
-    log_missing_authorized_role,
     log_missing_scope,
     log_missing_target_audience,
     log_target_audience_not_recognized,
@@ -48,11 +49,10 @@ class NviClientCredentialsGrantService(ClientCredentialsService):
         cert_info = self.client_certificate_service.resolve(request)
 
         creds = self._process_oin_cert(
-            cert_info,
-            form.scope,
-            form.source_id,
-            form.target_audience,
-            form.authorized_role,
+            cert_info=cert_info,
+            scope=form.sanitized_scopes,
+            target_audience=form.target_audience,
+            org_ura=form.org_ura,
         )
 
         return self._issue_tokens(request, creds)
@@ -60,54 +60,53 @@ class NviClientCredentialsGrantService(ClientCredentialsService):
     def _process_oin_cert(
         self,
         cert_info: ClientCertificateInfo,
-        scope: str | None,
-        source_id: str | None,
+        scope: List[str] | None,
         target_audience: str | None,
-        authorized_role: str | None,
+        org_ura: str | None,
     ) -> NviCertCredentials:
         oin = cert_info.oin
 
         if scope is None:
             log_missing_scope(logger)
-            raise OAuthInvalidClientError("Scope is required for certificates.")
-
-        if not self.jwt_service.validate_scope(scope):
-            log_invalid_scope(logger, scope=scope)
-            raise OAuthInvalidClientError("Scope not recognized")
+            raise OAuthInvalidClientError("Scope is required")
 
         if target_audience is None:
             log_missing_target_audience(logger)
-            raise OAuthInvalidClientError("Target audience is required for certificates.")
+            raise OAuthInvalidClientError("Target audience is required")
+
+        if org_ura is None:
+            log_invalid_request(logger, "Organization Ura missing from request headers")
+            raise OAuthInvalidClientError("Oranizaiton Ura is required")
 
         if not self.jwt_service.validate_audience(target_audience):
             log_target_audience_not_recognized(logger, target_audience=target_audience)
             raise OAuthInvalidClientError("Target audience not recognized")
 
-        if authorized_role is None:
-            log_missing_authorized_role(logger)
-            raise OAuthInvalidClientError("Authorized role is required for certificates")
-
-        ura = self.management_api_service.resolve(oin, source_id)
-        if ura is None:
+        registerd_scopes = self.management_api_service.resolve(
+            oin=cert_info.oin, common_name=cert_info.common_name, org_ura=org_ura
+        )
+        if registerd_scopes is None:
             Log.event(
                 logger,
                 Log.URA_NOT_FOUND,
                 "No URA found for OIN and Source-ID",
-                source_identifier=source_id,
                 oin=oin,
             )
-            raise OAuthInvalidClientError("OIN or Source-ID not recognized")
+            raise OAuthInvalidClientError("OIN not recognized")
+
+        if not registerd_scopes.valid_target(scope):
+            log_invalid_scope(logger, scope=(" ".join(scope)))
+            raise OAuthInvalidClientError("Scope not recognized")
 
         extra_claims = NviExtraClaims(
             oin=oin,
-            source_id=source_id or None,
-            authorized_role=authorized_role,
+            source_id=registerd_scopes.source_id,
         )
 
         return NviCertCredentials(
-            ura_number=UraNumber(ura),
+            ura_number=UraNumber(org_ura),
             fingerprint=cert_info.fingerprint,
-            granted_scope=scope,
+            granted_scope=(" ").join(scope),
             extra_claims=extra_claims,
             target_audience=target_audience,
         )

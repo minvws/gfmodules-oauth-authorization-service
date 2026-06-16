@@ -18,7 +18,6 @@ class NviExtraClaims(BaseModel):
     oin: Oin | None = None
     source_id: str | None = None
     authorized_role: str | None = None
-    mandate_id: str | None = None
 
     @field_validator("oin", mode="before")
     @classmethod
@@ -51,7 +50,7 @@ class PrsTokenResult(BaseModel):
 class PrsExtraClaims(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
-    mandate_id: str | None = None
+    org_oin: str | None = None
 
 
 class PrsCertCredentials(BaseModel):

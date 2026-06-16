@@ -27,7 +27,6 @@ def container_config(binder: inject.Binder) -> None:
     jwks_service = JwksService(config.jwks)
     binder.bind(JwksService, jwks_service)
 
-    # oauth_service = OAuthService(config.oauth, jwks_service)
     oauth_service = OAuthServiceFactory.create(
         app=config.management_api.app, config=config.oauth, jwks_service=jwks_service
     )
@@ -36,7 +35,6 @@ def container_config(binder: inject.Binder) -> None:
     jwt_service = JwtService(
         expected_audience=config.oauth.expected_audience or config.oauth.base_url + "/token",
         x5c_ca_certs=config.oauth.x5c_ca_certs,
-        allowed_scopes=config.oauth.allowed_scopes,
         allowed_audiences=config.oauth.allowed_audiences,
     )
     binder.bind(JwtService, jwt_service)

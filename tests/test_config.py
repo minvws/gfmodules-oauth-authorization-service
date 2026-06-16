@@ -30,7 +30,6 @@ def get_test_config() -> Config:
             x5c_ca_certs="/test/secrets/ca.crt",
             access_token_lifetime_seconds=30,
             oin_ca_cert="/test/secrets/oin_ca.crt",
-            allowed_scopes=["scope1", "scope2"],
             allowed_audiences=["audience1", "audience2"],
         ),
         jwks=ConfigJwks(

@@ -114,6 +114,5 @@ def mock_oauth_config(tmp_path: Any, sample_ca_cert: Any) -> ConfigOAuth:
         x5c_ca_certs="/test/secrets/ca.crt",
         access_token_lifetime_seconds=30,
         oin_ca_cert=str(oin_ca_file),
-        allowed_scopes=["scope1", "scope2"],
         allowed_audiences=["audience1", "audience2"],
     )

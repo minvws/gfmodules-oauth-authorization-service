@@ -1,4 +1,5 @@
 import logging
+from typing import List
 
 from fastapi import Request
 
@@ -52,9 +53,9 @@ class PrsClientCredentialsGrantService(ClientCredentialsService):
 
         creds = self._process_oin_cert(
             cert_info,
-            form.scope,
+            form.sanitized_scopes,
             form.target_audience,
-            form.mandate_id,
+            form.org_oin,
         )
 
         return self._issue_tokens(request, creds)
@@ -62,15 +63,15 @@ class PrsClientCredentialsGrantService(ClientCredentialsService):
     def _process_oin_cert(
         self,
         cert_info: ClientCertificateInfo,
-        scope: str | None,
+        scope: List[str] | None,
         target_audience: str | None,
-        mandate_id: str | None,
+        org_oin: str | None,
     ) -> PrsCertCredentials:
         oin = cert_info.oin
 
         if scope is None:
             log_missing_scope(logger)
-            raise OAuthInvalidClientError("Scope is required for certificates.")
+            raise OAuthInvalidClientError("Scope is required")
 
         if oin is None:
             Log.event(
@@ -78,22 +79,22 @@ class PrsClientCredentialsGrantService(ClientCredentialsService):
                 Log.AUTH_INVALID_REQUEST,
                 "oin number missing from certificate",
             )
-            raise OAuthInvalidClientError("oin is required for certificates.")
+            raise OAuthInvalidClientError("Oin is required")
 
         if target_audience is None:
             log_missing_target_audience(logger)
-            raise OAuthInvalidClientError("Target audience is required for certificates.")
+            raise OAuthInvalidClientError("Target audience is required")
 
         if not self.jwt_service.validate_audience(target_audience):
             log_target_audience_not_recognized(logger, target_audience=target_audience)
             raise OAuthInvalidClientError("Target audience not recognized")
 
-        if mandate_id is None:
+        if org_oin is None:
             log_missing_authorized_role(logger)
-            raise OAuthInvalidClientError("Mandate id is required for certificates")
+            raise OAuthInvalidClientError("Org URA is required")
 
         registered_scopes = self.management_api_service.resolve(
-            oin=cert_info.oin, common_name=cert_info.common_name, mandate_id=mandate_id
+            oin=cert_info.oin, common_name=cert_info.common_name, org_oin=org_oin
         )
         if registered_scopes is None:
             Log.event(
@@ -103,20 +104,20 @@ class PrsClientCredentialsGrantService(ClientCredentialsService):
                 resgitered_scopes=registered_scopes,
                 oin=oin,
             )
-            raise OAuthInvalidClientError("OIN or Source-ID not recognized")
+            raise OAuthInvalidClientError("OIN not recognized")
 
-        if scope not in registered_scopes:
-            log_invalid_scope(logger, scope=(scope))
+        if not registered_scopes.valid_target(scope):
+            log_invalid_scope(logger, scope=(" ".join(scope)))
             raise OAuthInvalidClientError("Scope not recognized")
 
         extra_claims = PrsExtraClaims(
-            mandate_id=mandate_id,
+            org_oin=org_oin,
         )
 
         return PrsCertCredentials(
             oin=oin,
             fingerprint=cert_info.fingerprint,
-            granted_scope=scope,
+            granted_scope=(" ").join(scope),
             extra_claims=extra_claims,
             target_audience=target_audience,
         )

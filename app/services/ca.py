@@ -66,7 +66,6 @@ class CaService:
     def get_common_name(leaf: X509) -> str | None:
         subject = leaf.get_subject()
         serial = None
-        print(subject.commonName)
         for key, value in subject.get_components():
             if key == b"CN":
                 serial = value.decode("ascii")
