@@ -69,8 +69,8 @@ openssl req \
   -keyout "$SECRET_DIR"/dummy-uzi.key \
   -newkey rsa:2048 \
   -out "$SECRET_DIR"/dummy-uzi.csr \
-  -subj "/C=NL/O=MockTest Cert/CN=test.example.org/serialNumber=1234ABCD" \
-  -addext "subjectAltName = otherName:2.5.5.5;IA5STRING:2.16.528.1.1003.1.3.5.5.2-1-12345678-S-$URA_NUMBER-00.000-00000000" \
+  -subj "/C=NL/O=MockTest Cert/CN=localhost/serialNumber=1234ABCD" \
+  -addext "subjectAltName = otherName:2.5.5.5;IA5STRING:2.16.528.1.1003.1.3.5.5.2-1-12345678-S-$URA_NUMBER-00.000-00000000,DNS:localhost,IP:127.0.0.1" \
    2>/dev/null
 sign_cert dummy-uzi uzi-server-ca
 
@@ -80,7 +80,8 @@ openssl req \
   -keyout "$SECRET_DIR"/dummy-ldn.key \
   -newkey rsa:2048 \
   -out "$SECRET_DIR"/dummy-ldn.csr \
-  -subj "/C=NL/O=MockTest Cert/CN=test.example.org/serialNumber=1234ABCD" \
+  -subj "/C=NL/O=MockTest Cert/CN=localhost/serialNumber=1234ABCD" \
+  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
   -addext "keyUsage=critical,digitalSignature,keyEncipherment" \
   -addext "basicConstraints=critical,CA:FALSE" \
   -addext "extendedKeyUsage=serverAuth,clientAuth" \
@@ -93,7 +94,8 @@ openssl req \
   -keyout "$SECRET_DIR"/dummy-oin.key \
   -newkey rsa:2048 \
   -out "$SECRET_DIR"/dummy-oin.csr \
-  -subj "/C=NL/O=MockTest Cert/CN=test.example.org/serialNumber=$OIN_NUMBER" \
+  -subj "/C=NL/O=MockTest Cert/CN=localhost/serialNumber=$OIN_NUMBER" \
+  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
   -addext "keyUsage=critical,digitalSignature,keyEncipherment" \
   -addext "basicConstraints=critical,CA:FALSE" \
   -addext "extendedKeyUsage=serverAuth,clientAuth" \
