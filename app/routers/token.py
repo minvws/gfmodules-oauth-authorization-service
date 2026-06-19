@@ -9,7 +9,7 @@ from app.logging.utils import log_invalid_request
 from app.models.token_request import CLIENT_CREDENTIALS, TokenRequest
 from app.oauth_exceptions import OAuthInvalidClientError
 from app.services.oauth_grants.client_credential_service import (
-    ClientCredentialsGrantService,
+    ClientCredentialsService,
 )
 
 logger = logging.getLogger(__name__)
@@ -26,7 +26,7 @@ router = APIRouter(
 )
 def oauth_token(
     request: Request,
-    credentials_grant: Annotated[ClientCredentialsGrantService, Depends(get_client_credentials_grant_service)],
+    credentials_grant: Annotated[ClientCredentialsService, Depends(get_client_credentials_grant_service)],
     form: Annotated[TokenRequest, Form()],
 ) -> JSONResponse:
     """

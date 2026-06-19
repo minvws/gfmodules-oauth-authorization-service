@@ -1,0 +1,136 @@
+from unittest.mock import Mock
+
+import pytest
+from fastapi import Request
+
+from app.models.management_api.responses import NviResponse
+from app.models.oin import Oin
+from app.models.token_request import CLIENT_CREDENTIALS, TokenRequest
+from app.models.ura import UraNumber
+from app.oauth_exceptions import OAuthInvalidClientError
+from app.services.client_certificate import ClientCertificateInfo
+from app.services.oauth_grants.client_credential_service import (
+    CLIENT_ASSERTION_TYPE,
+)
+from app.services.oauth_grants.nvi_credentials_grant import (
+    NviClientCredentialsGrantService,
+)
+
+
+@pytest.fixture
+def oin() -> Oin:
+    return Oin("12345678901234567890")
+
+
+@pytest.fixture
+def oauth_service() -> Mock:
+    return Mock()
+
+
+@pytest.fixture
+def jwt_service() -> Mock:
+    return Mock()
+
+
+@pytest.fixture
+def cert_service() -> Mock:
+    return Mock()
+
+
+@pytest.fixture
+def management_api_service() -> Mock:
+    return Mock()
+
+
+@pytest.fixture
+def grant_service(
+    oauth_service: Mock,
+    jwt_service: Mock,
+    cert_service: Mock,
+    management_api_service: Mock,
+) -> NviClientCredentialsGrantService:
+    return NviClientCredentialsGrantService(
+        oauth_service=oauth_service,
+        jwt_service=jwt_service,
+        client_certificate_service=cert_service,
+        management_api_service=management_api_service,
+    )
+
+
+def _form() -> TokenRequest:
+    return TokenRequest(
+        grant_type=CLIENT_CREDENTIALS,
+        scope="epd:read",
+        target_audience="https://api.example.com",
+        source_id="src-1",
+        client_assertion_type=CLIENT_ASSERTION_TYPE,
+        client_assertion="jwt",
+    )
+
+
+def test_process_raises_on_unknown_cert_type(
+    grant_service: NviClientCredentialsGrantService,
+    cert_service: Mock,
+) -> None:
+    service = grant_service
+    request = Mock(spec=Request)
+    form = _form()
+    cert_service.resolve.side_effect = OAuthInvalidClientError("Invalid server certificate")
+
+    with pytest.raises(OAuthInvalidClientError, match="Invalid server certificate"):
+        service.process(request, form)
+
+
+def test_process_oin_cert_success(
+    grant_service: NviClientCredentialsGrantService,
+    jwt_service: Mock,
+    management_api_service: Mock,
+) -> None:
+    service = grant_service
+    cert_info = ClientCertificateInfo(
+        fingerprint="fp",
+        cert_pem="pem",
+        oin=Oin("00000001000000000001"),
+        common_name="some-name",
+    )
+    jwt_service.validate_scope.return_value = True
+    jwt_service.validate_audience.return_value = True
+    management_api_service.resolve.return_value = NviResponse(scopes=["epd:read"], source_id="src-1")
+
+    creds = service._process_oin_cert(
+        cert_info=cert_info,
+        scope=["epd:read"],
+        target_audience="https://api.example.com",
+        org_ura="12345678",
+    )
+
+    assert creds.ura_number == UraNumber("12345678")
+    assert creds.fingerprint == "fp"
+    assert creds.granted_scope == "epd:read"
+    assert creds.target_audience == "https://api.example.com"
+    assert creds.extra_claims is not None
+    assert creds.extra_claims.oin == Oin("00000001000000000001")
+    assert creds.extra_claims.source_id == "src-1"
+
+
+def test_process_oin_cert_raises_when_audience_not_allowed(
+    grant_service: NviClientCredentialsGrantService,
+    jwt_service: Mock,
+) -> None:
+    service = grant_service
+    cert_info = ClientCertificateInfo(
+        fingerprint="fp",
+        cert_pem="pem",
+        oin=Oin("00000001000000000001"),
+        common_name="some-name",
+    )
+    jwt_service.validate_scope.return_value = True
+    jwt_service.validate_audience.return_value = False
+
+    with pytest.raises(OAuthInvalidClientError, match="Target audience not recognized"):
+        service._process_oin_cert(
+            cert_info=cert_info,
+            scope=["epd:read"],
+            target_audience="https://evil.example.com",
+            org_ura="12345678",
+        )

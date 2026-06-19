@@ -2,9 +2,9 @@ import configparser
 import logging
 import os
 from enum import Enum
-from typing import Any
+from typing import Any, List, Literal, Self
 
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 logger = logging.getLogger(__name__)
 
@@ -66,13 +66,38 @@ class ConfigStats(BaseModel):
 
 
 class ConfigManagementApi(BaseModel):
+    app: Literal["nvi", "prs"] = Field(default="nvi")
     enabled: bool = Field(default=True)
     base_url: str = Field(default="http://localhost")
     subroute: str = Field(default="example")
+    mock_scopes: List[str] | None = Field(default=None)
     client_cert: str | None = Field(default=None)
     client_key: str | None = Field(default=None)
     verify_ca: str | bool = Field(default=True)
     timeout_seconds: int = Field(default=5, gt=0)
+
+    @model_validator(mode="after")
+    def validate_enabled(self) -> Self:
+
+        if not self.enabled:
+            if self.mock_scopes is None:
+                raise ValueError(
+                    "mock_scopes cannot be empty when management_api is disabled. Check config `management_api`"
+                )
+
+            if not self.mock_scopes and len(self.mock_scopes) == 0:
+                raise ValueError(
+                    "mock_scopes cannot be empty when management_api is disabled. Check config `management_api`"
+                )
+
+        return self
+
+    @field_validator("mock_scopes", mode="before")
+    @classmethod
+    def validate_mock_scopes(cls, v: Any) -> List[str] | None:
+        if isinstance(v, str):
+            return v.split() or None
+        return v if v is None or isinstance(v, list) else None
 
 
 class ConfigOAuth(BaseModel):
@@ -81,10 +106,9 @@ class ConfigOAuth(BaseModel):
     expected_audience: str | None = Field(default=None)
     x5c_ca_certs: str | None = Field(default=None)
     oin_ca_cert: str
-    allowed_scopes: list[str] | None = Field(default=None)
     allowed_audiences: list[str] | None = Field(default=None)
 
-    @field_validator("allowed_scopes", "allowed_audiences", mode="before")
+    @field_validator("allowed_audiences", mode="before")
     @classmethod
     def parse_space_separated(cls, v: Any) -> list[str] | None:
         if isinstance(v, str):

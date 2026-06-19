@@ -142,7 +142,6 @@ def mock_request():
 def jwt_service():
     return JwtService(
         expected_audience="https://test.example.com/token",
-        allowed_scopes=["scope1", "scope2", "scope3"],
         allowed_audiences=["audience1", "audience2", "audience3"],
     )
 
@@ -158,33 +157,6 @@ class TestJwtServiceInit:
             x5c_ca_certs="/path/to/ca.pem",
         )
         assert service.x5c_ca_certs == "/path/to/ca.pem"
-
-
-class TestValidateScope:
-    def test_validate_single_allowed_scope(self, jwt_service):
-        assert jwt_service.validate_scope("scope1") is True
-
-    def test_validate_multiple_allowed_scopes(self, jwt_service):
-        assert jwt_service.validate_scope("scope1 scope2") is True
-        assert jwt_service.validate_scope("scope1 scope3") is True
-
-    def test_validate_all_allowed_scopes(self, jwt_service):
-        assert jwt_service.validate_scope("scope1 scope2 scope3") is True
-
-    def test_validate_invalid_scope(self, jwt_service):
-        assert jwt_service.validate_scope("invalid:scope") is False
-
-    def test_validate_mixed_valid_invalid_scopes(self, jwt_service):
-        assert jwt_service.validate_scope("epd:read invalid:scope") is False
-
-    def test_validate_none_scope(self, jwt_service):
-        assert jwt_service.validate_scope(None) is False
-
-    def test_validate_empty_scope(self, jwt_service):
-        assert jwt_service.validate_scope("") is False
-
-    def test_validate_whitespace_only_scope(self, jwt_service):
-        assert jwt_service.validate_scope("   ") is False
 
 
 class TestValidateAudience:

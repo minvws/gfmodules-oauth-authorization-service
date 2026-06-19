@@ -1,9 +1,13 @@
+from typing import cast
+
 import inject
 
 from app.config import Config
 from app.services.jwks import JwksService
-from app.services.oauth import OAuthService
-from app.services.oauth_grants.client_credential_service import ClientCredentialsGrantService
+from app.services.oauth.service import OAuthService
+from app.services.oauth_grants.client_credential_service import (
+    ClientCredentialsService,
+)
 
 
 def get_default_config() -> Config:
@@ -15,8 +19,8 @@ def get_jwks_service() -> JwksService:
 
 
 def get_oauth_service() -> OAuthService:
-    return inject.instance(OAuthService)
+    return cast(OAuthService, inject.instance(OAuthService))
 
 
-def get_client_credentials_grant_service() -> ClientCredentialsGrantService:
-    return inject.instance(ClientCredentialsGrantService)
+def get_client_credentials_grant_service() -> ClientCredentialsService:
+    return cast(ClientCredentialsService, inject.instance(ClientCredentialsService))

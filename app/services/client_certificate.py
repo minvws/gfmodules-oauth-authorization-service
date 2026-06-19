@@ -20,7 +20,8 @@ SSL_CLIENT_CERT_HEADER_NAME = "x-forwarded-tls-client-cert"
 class ClientCertificateInfo:
     fingerprint: str
     cert_pem: str
-    oin: Oin | None = None
+    common_name: str
+    oin: Oin
 
 
 class ClientCertificateService:
@@ -65,4 +66,13 @@ class ClientCertificateService:
             )
             raise OAuthInvalidClientError("Invalid server certificate")
 
-        return ClientCertificateInfo(fingerprint=fingerprint, cert_pem=cert_pem, oin=oin)
+        common_name = self.ca_service.get_common_name(x509_certs[0])
+        if common_name is None:
+            Log.event(
+                logger,
+                Log.AUTH_INVALID_REQUEST,
+                "Failed to extract CN from certificate",
+            )
+            raise OAuthInvalidClientError("Invalid server certificate")
+
+        return ClientCertificateInfo(fingerprint=fingerprint, cert_pem=cert_pem, oin=oin, common_name=common_name)

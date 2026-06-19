@@ -63,6 +63,16 @@ class CaService:
         return Oin(serial)
 
     @staticmethod
+    def get_common_name(leaf: X509) -> str | None:
+        subject = leaf.get_subject()
+        serial = None
+        for key, value in subject.get_components():
+            if key == b"CN":
+                serial = value.decode("ascii")
+
+        return serial
+
+    @staticmethod
     def get_pem_from_cert(cert: str) -> List[str]:
         """
         Extracts and returns the PEM-encoded client certificate from the cert

@@ -70,8 +70,6 @@ expected_audience = http://localhost:8532/token
 # The CA cert that is allowed to sign JWTs for exchanging with OAuth. This is normally the UZI server CA. Meaning
 # that all uzi-server certificates can generate a valid JWT for OAuth exchange.
 x5c_ca_certs = secrets/uzi-server-ca.crt
-# Allowed scopes for client applications, space separated
-allowed_scopes = epd:read epd:write
 # Allowed audiences for client applications, space separated
 allowed_audiences = service.nvi service.other
 # oin CA cert
@@ -86,13 +84,17 @@ kid_list = oauth-issuer-2026-01 oauth-issuer-2026-02 oauth-issuer-2026-03
 active_kid = oauth-issuer-2026-03
 
 [management_api]
+# Api type, could be only `nvi` or `prs`. Parameters and resolving responses might
+# change based on the choice
+app = nvi
 # boolean use oin enabled
 enabled = True
 # Management API base URL for fetching provider information
 base_url = http://management-api:8000
-# subroute for the target validation, only include the name of the subroute
-# and not the prefix as the app will takecare building the full url
+# subroute for the target validation, eg (clients/target)
 subroute = healthcare-providers
+# a mock response for the scopes, only used in development when enabled is set to False
+mock_scopes = epd:read epd:write
 # mTLS client certificate for Management API communication
 client_cert = secrets/dummy-oin.crt
 client_key = secrets/dummy-oin.key
