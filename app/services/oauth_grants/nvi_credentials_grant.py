@@ -76,7 +76,7 @@ class NviClientCredentialsGrantService(ClientCredentialsService):
 
         if org_ura is None:
             log_invalid_request(logger, "Organization Ura missing from request headers")
-            raise OAuthInvalidClientError("Oranizaiton Ura is required")
+            raise OAuthInvalidClientError("Organization Ura is required")
 
         if not self.jwt_service.validate_audience(target_audience):
             log_target_audience_not_recognized(logger, target_audience=target_audience)
