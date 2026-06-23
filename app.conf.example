@@ -65,8 +65,6 @@ ssl_key_file = server.key
 base_url = http://localhost:8532
 # Lifetime of a oauth access token in seconds
 access_token_lifetime_seconds = 600
-# The expected audience value in JWT access token requests, used to validate client assertions
-expected_audience = http://localhost:8532/token
 # The CA cert that is allowed to sign JWTs for exchanging with OAuth. This is normally the UZI server CA. Meaning
 # that all uzi-server certificates can generate a valid JWT for OAuth exchange.
 x5c_ca_certs = secrets/uzi-server-ca.crt
