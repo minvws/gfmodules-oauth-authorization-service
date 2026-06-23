@@ -13,9 +13,9 @@ public_inspect_path = syslog:5516
 # Logs for debugging purposes
 debug_path = syslog:5517
 # Include exception/stack traces in JSON logs
-include_traces = False
+include_traces = True
 # Whether to display debug logs in the console
-debug_logs_in_console = False
+debug_logs_in_console = True
 
 [telemetry]
 # Telemetry is enabled or not
@@ -84,9 +84,9 @@ active_kid = oauth-issuer-2026-03
 [management_api]
 # Api type, could be only `nvi` or `prs`. Parameters and resolving responses might
 # change based on the choice
-app = nvi
+app = prs
 # boolean use oin enabled
-enabled = True
+enabled = False
 # Management API base URL for fetching provider information
 base_url = http://management-api:8000
 # subroute for the target validation, eg (clients/target)

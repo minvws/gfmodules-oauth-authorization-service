@@ -1,4 +1,5 @@
 import logging
+from typing import Any
 
 from app.config import ConfigManagementApi
 from app.models.management_api.responses import ResponseBase
@@ -12,12 +13,12 @@ class MockManagementApi(ManagementApiService):
     def __init__(self, config: ConfigManagementApi) -> None:
         self.config = config
 
-    def resolve(self, oin: Oin, common_name: str, mandate_id: str) -> ResponseBase:
+    def resolve(self, oin: Oin, *args: Any, **kwargs: Any) -> ResponseBase:
         logger.debug(
             "looking up OIN %s (common_name=%r, mandate_id=%r) in Mock server",
             oin,
-            common_name,
-            mandate_id,
+            kwargs.get("common_name"),
+            kwargs.get("org_oin") or kwargs.get("org_ura"),
         )
 
         return ResponseBase(scopes=self.config.mock_scopes or [])

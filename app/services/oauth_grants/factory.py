@@ -2,6 +2,7 @@ from app.config import ConfigManagementApi
 from app.services.client_certificate import ClientCertificateService
 from app.services.jwt import JwtService
 from app.services.management_api.api import ManagementApiService
+from app.services.management_api.mock import MockManagementApi
 from app.services.management_api.nvi import NVIManagementApi
 from app.services.management_api.prs import PRSManagementApi
 from app.services.oauth.nvi import NVIOAuthService
@@ -30,10 +31,11 @@ class OAuthGrandServiceFactory:
         client_certificate_service: ClientCertificateService,
         management_api_service: ManagementApiService,
     ) -> ClientCredentialsService:
-
         match config.app:
             case "prs":
-                if not isinstance(management_api_service, PRSManagementApi):
+                no_mock = not isinstance(management_api_service, MockManagementApi)
+                no_prs = not isinstance(management_api_service, PRSManagementApi)
+                if no_mock and no_prs:
                     raise InvalidClassException("ManagementApi", "PrsManagementApi", "prs")
 
                 if not isinstance(oauth_service, PrsOAuthService):
@@ -45,8 +47,10 @@ class OAuthGrandServiceFactory:
                     management_api_service=management_api_service,
                 )
             case "nvi":
-                if not isinstance(management_api_service, NVIManagementApi):
-                    raise InvalidClassException("ManagementApi", "NviManagementService", "nvi")
+                no_mock = not isinstance(management_api_service, MockManagementApi)
+                no_nvi = not isinstance(management_api_service, NVIManagementApi)
+                if no_mock and no_nvi:
+                    raise InvalidClassException("ManagementApi", "NviManagementApi", "nvi")
 
                 if not isinstance(oauth_service, NVIOAuthService):
                     raise InvalidClassException("OAuthService", "NviOauthService", "nvi")

@@ -9,6 +9,8 @@ services:
       target: dev
     volumes:
       - ./:/src
+    ports:
+      - "8532:8532"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8532/health"]
       start_interval: 1s
@@ -22,7 +24,7 @@ services:
   app_ssl:
     image: httpd
     ports:
-      - "8532:443"
+      - "8533:443"
     volumes:
       - ./secrets:/usr/local/secrets
       - ./docker/httpd.conf:/usr/local/apache2/conf/httpd.conf

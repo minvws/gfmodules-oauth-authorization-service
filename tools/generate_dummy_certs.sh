@@ -117,5 +117,13 @@ openssl pkcs12 -export \
   -certfile "$SECRET_DIR"/uzi-server-ca.crt \
   -passout pass:password
 
+echo "Generating pfx file from dummy-oin.crt and dummy-oin.key"
+openssl pkcs12 -export \
+  -out "$SECRET_DIR"/dummy-oin.pfx \
+  -inkey "$SECRET_DIR"/dummy-oin.key \
+  -in "$SECRET_DIR"/dummy-oin.crt \
+  -certfile "$SECRET_DIR"/oin-server-ca.crt \
+  -passout pass:password
+
 echo "Import PFX into your browser to connect to the test server with mTLS authentication. \
  Use password 'password' when importing the PFX file."

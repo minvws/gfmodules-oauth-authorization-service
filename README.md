@@ -49,7 +49,12 @@ export NEW_GID=$(id -g)
 
 After this you can simply run `docker compose up`.
 
-The application will be available at `http://localhost:8532` when the startup is completed.
+For local development, both endpoints are available when startup is completed:
+
+- HTTP: `http://localhost:8532`
+- HTTPS (mTLS via Apache sidecar): `https://localhost:8533`
+
+Using both HTTP and HTTPS on the exact same host port is not supported in this setup.
 
 ### Local testing and development
 
@@ -64,7 +69,8 @@ necessary files in the `secrets/` directory.
 Replace `<URA_NUMBER>` with an eight-digit number.
 
 > [!NOTE]
-> Be sure to start or restart the docker container **after** generating new certificates to ensure that the application picks up the
+> Be sure to start or restart the docker container **after** generating new
+> certificates to ensure that the application picks up the
 > changes.
 
 After generating the certificates, you can use the `run-oauth.sh` script to see how the OAuth server works.
