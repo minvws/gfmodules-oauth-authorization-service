@@ -5,7 +5,14 @@ from typing import Any, Iterator
 
 import pytest
 
-from app.logging.context import client_trace_id_var, ip_var, request_id_var
+from app.logging.context import (
+    client_trace_id_var,
+    endpoint_var,
+    ip_var,
+    method_var,
+    request_id_var,
+)
+from app.logging.filters import LoggingStreams
 from app.logging.formatter import JsonFormatter, PlainTextFormatter
 
 
@@ -32,12 +39,16 @@ def context_vars() -> Iterator[None]:
     t1 = request_id_var.set("req-1")
     t2 = ip_var.set("10.0.0.1")
     t3 = client_trace_id_var.set("trace-1")
+    t4 = endpoint_var.set("/token")
+    t5 = method_var.set("POST")
     try:
         yield
     finally:
         request_id_var.reset(t1)
         ip_var.reset(t2)
         client_trace_id_var.reset(t3)
+        endpoint_var.reset(t4)
+        method_var.reset(t5)
 
 
 def _format_json(record: logging.LogRecord, include_traces: bool = True) -> Any:
@@ -79,6 +90,15 @@ def test_json_formatter_includes_extras(context_vars: None) -> None:
     assert msg["another"] == 42
     assert msg["request_id"] == "req-1"
     assert msg["ip"] == "10.0.0.1"
+    assert msg["endpoint"] == "/token"
+    assert msg["method"] == "POST"
+
+
+def test_formatter_omits_unset_endpoint_and_method() -> None:
+    # With no request context, endpoint/method default to "-" and must be dropped.
+    out = _format_json(_record())
+    assert "endpoint" not in out["message"]
+    assert "method" not in out["message"]
 
 
 def test_plaintext_formatter_includes_basic_fields(context_vars: None) -> None:
@@ -93,3 +113,63 @@ def test_plaintext_formatter_includes_basic_fields(context_vars: None) -> None:
 def test_plaintext_formatter_appends_exception() -> None:
     out = PlainTextFormatter().format(_exc_record())
     assert "ValueError" in out
+
+
+# --- per-field stream routing (stroom 2 == APP, stroom 3 == SIEM) ---
+
+# Mirrors Log.AUTH_CA_NOT_KNOWN: cert_subject_dn and method belong to APP only.
+_CA_FIELD_STREAMS = {
+    LoggingStreams.APP: ("cert_issuer_dn", "cert_subject_dn", "endpoint", "method"),
+    LoggingStreams.SIEM: ("cert_issuer_dn", "endpoint"),
+}
+
+
+def _routed_record() -> logging.LogRecord:
+    return _record(
+        event_id="094501",
+        field_streams=_CA_FIELD_STREAMS,
+        cert_issuer_dn="CN=Issuer",
+        cert_subject_dn="CN=Subject",
+    )
+
+
+def test_routing_siem_drops_app_only_fields(context_vars: None) -> None:
+    msg = json.loads(JsonFormatter(stream=LoggingStreams.SIEM).format(_routed_record()))["message"]
+    # SIEM allow-list keeps these
+    assert msg["cert_issuer_dn"] == "CN=Issuer"
+    assert msg["endpoint"] == "/token"
+    # APP-only fields are dropped from the SIEM stream
+    assert "cert_subject_dn" not in msg
+    assert "method" not in msg
+    # correlation metadata is always retained
+    assert msg["request_id"] == "req-1"
+    assert msg["ip"] == "10.0.0.1"
+
+
+def test_routing_app_keeps_app_fields(context_vars: None) -> None:
+    msg = json.loads(JsonFormatter(stream=LoggingStreams.APP).format(_routed_record()))["message"]
+    assert msg["cert_subject_dn"] == "CN=Subject"
+    assert msg["method"] == "POST"
+    assert msg["cert_issuer_dn"] == "CN=Issuer"
+    assert msg["endpoint"] == "/token"
+
+
+def test_routing_unbound_formatter_keeps_everything(context_vars: None) -> None:
+    # No stream binding (console/debug) => no filtering.
+    msg = json.loads(JsonFormatter(stream=None).format(_routed_record()))["message"]
+    assert msg["cert_subject_dn"] == "CN=Subject"
+    assert msg["method"] == "POST"
+
+
+def test_routing_ignored_when_event_has_no_field_map(context_vars: None) -> None:
+    # Event without field_streams => stream-bound formatter still keeps all fields.
+    record = _record(event_id="100601", custom="x")
+    msg = json.loads(JsonFormatter(stream=LoggingStreams.SIEM).format(record))["message"]
+    assert msg["custom"] == "x"
+    assert msg["method"] == "POST"
+
+
+def test_routing_applies_to_plaintext(context_vars: None) -> None:
+    out = PlainTextFormatter(stream=LoggingStreams.SIEM).format(_routed_record())
+    assert "cert_issuer_dn=CN=Issuer" in out
+    assert "cert_subject_dn" not in out

@@ -39,7 +39,8 @@ class ClientCertificateService:
             Log.event(
                 logger,
                 Log.AUTH_INVALID_REQUEST,
-                "missing client certificater in header",
+                "missing client certificate in header",
+                error_reason="missing_client_certificate",
             )
             raise OAuthInvalidClientError("Missing client certificate")
 
@@ -52,6 +53,7 @@ class ClientCertificateService:
                 logger,
                 Log.AUTH_INVALID_REQUEST,
                 "Invalid server certificate",
+                error_reason="invalid_server_certificate",
             )
             raise OAuthInvalidClientError("Invalid server certificate")
 
@@ -63,6 +65,7 @@ class ClientCertificateService:
                 logger,
                 Log.AUTH_INVALID_REQUEST,
                 "Failed to extract OIN number from certificate",
+                error_reason="oin_extraction_failed",
             )
             raise OAuthInvalidClientError("Invalid server certificate")
 
@@ -72,6 +75,7 @@ class ClientCertificateService:
                 logger,
                 Log.AUTH_INVALID_REQUEST,
                 "Failed to extract CN from certificate",
+                error_reason="common_name_extraction_failed",
             )
             raise OAuthInvalidClientError("Invalid server certificate")
 

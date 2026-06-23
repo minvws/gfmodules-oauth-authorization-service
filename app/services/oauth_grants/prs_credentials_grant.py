@@ -58,7 +58,7 @@ class PrsClientCredentialsGrantService(ClientCredentialsService):
             form.org_oin,
         )
 
-        return self._issue_tokens(request, creds)
+        return self._issue_tokens(creds)
 
     def _process_oin_cert(
         self,
@@ -78,6 +78,7 @@ class PrsClientCredentialsGrantService(ClientCredentialsService):
                 logger,
                 Log.AUTH_INVALID_REQUEST,
                 "oin number missing from certificate",
+                error_reason="oin_missing_from_certificate",
             )
             raise OAuthInvalidClientError("Oin is required")
 
@@ -101,7 +102,7 @@ class PrsClientCredentialsGrantService(ClientCredentialsService):
                 logger,
                 Log.URA_NOT_FOUND,
                 "No URA found for OIN and Source-ID",
-                resgitered_scopes=registered_scopes,
+                # PRS has no URA in scope; oin is kept for the console/debug view only.
                 oin=oin,
             )
             raise OAuthInvalidClientError("OIN not recognized")
@@ -122,7 +123,7 @@ class PrsClientCredentialsGrantService(ClientCredentialsService):
             target_audience=target_audience,
         )
 
-    def _issue_tokens(self, request: Request, creds: PrsCertCredentials) -> PrsTokenResult:
+    def _issue_tokens(self, creds: PrsCertCredentials) -> PrsTokenResult:
         logger.debug("generating access token with scopes: %r", creds.granted_scope)
 
         access_token = self.oauth_service.generate_token(
@@ -135,7 +136,6 @@ class PrsClientCredentialsGrantService(ClientCredentialsService):
 
         log_token_issued(
             logger,
-            request,
             self.oauth_service,
             oin=creds.oin.value,
             client_id=Log.hash_thumbprint(creds.fingerprint),

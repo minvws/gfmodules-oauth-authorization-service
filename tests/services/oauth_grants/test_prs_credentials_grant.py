@@ -96,7 +96,7 @@ def test_process_routes_oin_to_oin_handler(
         form.target_audience,
         form.org_oin,
     )
-    issue_tokens.assert_called_once_with(request, creds)
+    issue_tokens.assert_called_once_with(creds)
 
 
 def test_process_raises_on_unknown_cert_type(
