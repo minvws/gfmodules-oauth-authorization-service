@@ -47,29 +47,43 @@ class ClientCertificateService:
         pem_certs = self.ca_service.get_pem_from_cert(certs_header)
         x509_certs = self.ca_service.get_x509_from_pem(pem_certs)
 
-        valid_server_cert = self.ca_service.is_server_certificate(x509_certs)
-        if not valid_server_cert:
+        if not x509_certs:
             Log.event(
                 logger,
                 Log.AUTH_INVALID_REQUEST,
-                "Invalid server certificate",
-                error_reason="invalid_server_certificate",
+                "could not parse client certificate",
+                error_reason="certificate_parse_failed",
+            )
+            raise OAuthInvalidClientError("Invalid server certificate")
+
+        leaf = x509_certs[0]
+
+        valid_server_cert = self.ca_service.is_server_certificate(x509_certs)
+        if not valid_server_cert:
+            # Certificate presented but its issuing CA is not in the trust store.
+            Log.event(
+                logger,
+                Log.AUTH_CA_NOT_KNOWN,
+                "client certificate issuing CA is not trusted",
+                cert_issuer_dn=self.ca_service.get_issuer_dn(leaf),
+                cert_subject_dn=self.ca_service.get_subject_dn(leaf),
             )
             raise OAuthInvalidClientError("Invalid server certificate")
 
         cert_pem = pem_certs[0]
         fingerprint = generate_fingerprint(cert_pem.encode("ascii"))
-        oin = self.ca_service.get_oin(x509_certs[0])
+        oin = self.ca_service.get_oin(leaf)
         if oin is None:
+            # OIN (serialNumber) is missing or malformed in the certificate.
             Log.event(
                 logger,
-                Log.AUTH_INVALID_REQUEST,
-                "Failed to extract OIN number from certificate",
-                error_reason="oin_extraction_failed",
+                Log.OIN_VALIDATION_FAILED,
+                "OIN could not be extracted from certificate",
+                oin_value_presented=self.ca_service.get_serial_number(leaf),
             )
             raise OAuthInvalidClientError("Invalid server certificate")
 
-        common_name = self.ca_service.get_common_name(x509_certs[0])
+        common_name = self.ca_service.get_common_name(leaf)
         if common_name is None:
             Log.event(
                 logger,

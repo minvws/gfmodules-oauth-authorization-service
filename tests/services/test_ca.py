@@ -213,3 +213,26 @@ def test_get_oin_should_return_none(ca_service: Mock) -> None:
     actual = ca_service.get_oin(mock_leaf)
 
     assert actual is None
+
+
+def test_get_serial_number_returns_raw_value(ca_service: Mock) -> None:
+    mock_leaf = Mock(spec=X509)
+    mock_leaf.get_subject.return_value.get_components.return_value = [(b"CN", b"x"), (b"serialNumber", b"123456")]
+
+    assert ca_service.get_serial_number(mock_leaf) == "123456"
+
+
+def test_get_serial_number_returns_none_when_absent(ca_service: Mock) -> None:
+    mock_leaf = Mock(spec=X509)
+    mock_leaf.get_subject.return_value.get_components.return_value = [(b"CN", b"x")]
+
+    assert ca_service.get_serial_number(mock_leaf) is None
+
+
+def test_get_issuer_and_subject_dn_format_components(ca_service: Mock) -> None:
+    mock_leaf = Mock(spec=X509)
+    mock_leaf.get_issuer.return_value.get_components.return_value = [(b"C", b"NL"), (b"CN", b"Issuer CA")]
+    mock_leaf.get_subject.return_value.get_components.return_value = [(b"O", b"Org"), (b"CN", b"leaf")]
+
+    assert ca_service.get_issuer_dn(mock_leaf) == "C=NL,CN=Issuer CA"
+    assert ca_service.get_subject_dn(mock_leaf) == "O=Org,CN=leaf"
