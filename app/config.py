@@ -103,7 +103,6 @@ class ConfigManagementApi(BaseModel):
 class ConfigOAuth(BaseModel):
     base_url: str = Field(default="http://localhost")
     access_token_lifetime_seconds: int = Field(default=3600, gt=0)
-    expected_audience: str | None = Field(default=None)
     x5c_ca_certs: str | None = Field(default=None)
     oin_ca_cert: str
     allowed_audiences: list[str] | None = Field(default=None)

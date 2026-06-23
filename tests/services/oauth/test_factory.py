@@ -12,7 +12,6 @@ def test_create_prs_oauth_service() -> None:
     config = ConfigOAuth(
         base_url="https://api.example.com",
         access_token_lifetime_seconds=3600,
-        expected_audience="test-audience",
         x5c_ca_certs="/path/to/cert.pem",
         oin_ca_cert="/path/to/oin-cert.pem",
         allowed_audiences=["aud1", "aud2"],
@@ -32,7 +31,6 @@ def test_create_nvi_oauth_service() -> None:
     config = ConfigOAuth(
         base_url="https://api.example.com",
         access_token_lifetime_seconds=3600,
-        expected_audience="test-audience",
         x5c_ca_certs="/path/to/cert.pem",
         oin_ca_cert="/path/to/oin-cert.pem",
         allowed_audiences=["aud1", "aud2"],

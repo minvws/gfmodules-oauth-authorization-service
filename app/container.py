@@ -33,7 +33,6 @@ def container_config(binder: inject.Binder) -> None:
     binder.bind(OAuthService, oauth_service)
 
     jwt_service = JwtService(
-        expected_audience=config.oauth.expected_audience or config.oauth.base_url + "/token",
         x5c_ca_certs=config.oauth.x5c_ca_certs,
         allowed_audiences=config.oauth.allowed_audiences,
     )
