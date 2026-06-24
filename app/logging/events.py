@@ -75,24 +75,6 @@ class Log:
             _SIEM: ("ura_number",),
         },
     )
-    EXPIRED_REFRESH_TOKEN = NVIEvent(  # NVI-AUTH-106
-        "094505",
-        logging.WARNING,
-        (_APP, _SIEM),
-        {
-            _APP: ("ura_number", "token_expiry", "endpoint"),
-            _SIEM: ("ura_number", "endpoint"),
-        },
-    )
-    AUTH_JWT_VERIFICATION_FAILED = NVIEvent(  # NVI-AUTH-107
-        "094506",
-        logging.WARNING,
-        (_APP, _SIEM),
-        {
-            _APP: ("failure_reason", "endpoint", "method"),
-            _SIEM: ("failure_reason", "endpoint"),
-        },
-    )
     OIN_VALIDATION_FAILED = NVIEvent(  # NVI-AUTH-108
         "094507",
         logging.WARNING,
