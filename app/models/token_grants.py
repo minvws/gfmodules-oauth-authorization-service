@@ -18,6 +18,7 @@ class NviExtraClaims(BaseModel):
     oin: Oin | None = None
     source_id: str | None = None
     authorized_role: str | None = None
+    organization_name: str | None = None
 
     @field_validator("oin", mode="before")
     @classmethod

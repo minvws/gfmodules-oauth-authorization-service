@@ -101,8 +101,7 @@ class NviClientCredentialsGrantService(ClientCredentialsService):
             raise OAuthInvalidClientError("Scope not recognized")
 
         extra_claims = NviExtraClaims(
-            oin=oin,
-            source_id=registerd_scopes.source_id,
+            oin=oin, source_id=registerd_scopes.source_id, organization_name=registerd_scopes.organization_name
         )
 
         return NviCertCredentials(

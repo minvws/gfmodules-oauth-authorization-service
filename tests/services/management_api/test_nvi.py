@@ -34,12 +34,12 @@ def test_resolve_success(nvi_management_api: NVIManagementApi, mock_oin_nvi: Oin
     # Mock the HTTP service response
     mock_response = Mock()
     mock_response.status_code = 200
-    mock_response.json.return_value = {"source_id": "source1", "scopes": "epd:read"}
+    mock_response.json.return_value = {"source_id": "source1", "scopes": "epd:read", "organization_name": "org1"}
 
     with patch.object(nvi_management_api._http_service, "do_request", return_value=mock_response):
         result = nvi_management_api.resolve(oin=mock_oin_nvi, common_name="cn", org_ura="123456789")
 
-        assert result == NviResponse(scopes=["epd:read"], source_id="source1")
+        assert result == NviResponse(scopes=["epd:read"], source_id="source1", organization_name="org1")
         nvi_management_api._http_service.do_request.assert_called_once_with(  # type: ignore
             method="POST",
             sub_route="/resolve",

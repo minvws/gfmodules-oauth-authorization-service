@@ -95,7 +95,9 @@ def test_process_oin_cert_success(
     )
     jwt_service.validate_scope.return_value = True
     jwt_service.validate_audience.return_value = True
-    management_api_service.resolve.return_value = NviResponse(scopes=["epd:read"], source_id="src-1")
+    management_api_service.resolve.return_value = NviResponse(
+        scopes=["epd:read"], source_id="src-1", organization_name="org1"
+    )
 
     creds = service._process_oin_cert(
         cert_info=cert_info,
@@ -111,6 +113,7 @@ def test_process_oin_cert_success(
     assert creds.extra_claims is not None
     assert creds.extra_claims.oin == Oin("00000001000000000001")
     assert creds.extra_claims.source_id == "src-1"
+    assert creds.extra_claims.organization_name == "org1"
 
 
 def test_process_oin_cert_raises_when_audience_not_allowed(
