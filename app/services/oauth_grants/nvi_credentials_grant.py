@@ -55,7 +55,7 @@ class NviClientCredentialsGrantService(ClientCredentialsService):
             org_ura=form.org_ura,
         )
 
-        return self._issue_tokens(request, creds)
+        return self._issue_tokens(creds)
 
     def _process_oin_cert(
         self,
@@ -90,6 +90,8 @@ class NviClientCredentialsGrantService(ClientCredentialsService):
                 logger,
                 Log.URA_NOT_FOUND,
                 "No URA found for OIN and Source-ID",
+                ura_number=org_ura,
+                # oin is kept for the console/debug view only (not in the stream allow-list).
                 oin=oin,
             )
             raise OAuthInvalidClientError("OIN not recognized")
@@ -111,7 +113,7 @@ class NviClientCredentialsGrantService(ClientCredentialsService):
             target_audience=target_audience,
         )
 
-    def _issue_tokens(self, request: Request, creds: NviCertCredentials) -> NviTokenResult:
+    def _issue_tokens(self, creds: NviCertCredentials) -> NviTokenResult:
         logger.debug("generating access token with scopes: %r", creds.granted_scope)
 
         access_token = self.oauth_service.generate_token(
@@ -125,7 +127,6 @@ class NviClientCredentialsGrantService(ClientCredentialsService):
         source_identifier = creds.extra_claims.source_id if creds.extra_claims else None
         log_token_issued(
             logger,
-            request,
             self.oauth_service,
             ura_number=str(creds.ura_number),
             source_identifier=source_identifier,

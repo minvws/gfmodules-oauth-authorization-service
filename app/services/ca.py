@@ -5,7 +5,7 @@ from urllib.parse import unquote
 
 import OpenSSL
 from OpenSSL import crypto
-from OpenSSL.crypto import X509, X509Store
+from OpenSSL.crypto import X509, X509Name, X509Store
 
 from app.config import ConfigOAuth
 from app.models.oin import Oin
@@ -61,6 +61,33 @@ class CaService:
             return None
 
         return Oin(serial)
+
+    @staticmethod
+    def get_serial_number(leaf: X509) -> str | None:
+        """Return the raw serialNumber from the certificate subject, if present.
+
+        Unlike :meth:`get_oin` this does not validate the value, so it can be
+        used to report the OIN value that was actually presented.
+        """
+        for key, value in leaf.get_subject().get_components():
+            if key == b"serialNumber":
+                return value.decode("ascii", "replace")
+        return None
+
+    @staticmethod
+    def _format_dn(name: X509Name) -> str:
+        return ",".join(
+            f"{key.decode('ascii', 'replace')}={value.decode('utf-8', 'replace')}"
+            for key, value in name.get_components()
+        )
+
+    @staticmethod
+    def get_issuer_dn(leaf: X509) -> str:
+        return CaService._format_dn(leaf.get_issuer())
+
+    @staticmethod
+    def get_subject_dn(leaf: X509) -> str:
+        return CaService._format_dn(leaf.get_subject())
 
     @staticmethod
     def get_common_name(leaf: X509) -> str | None:

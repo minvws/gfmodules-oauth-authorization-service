@@ -3,6 +3,7 @@ from typing import Any
 from app.config import ConfigLogging
 from app.logging.filters import (
     AppFilter,
+    LoggingStreams,
     PublicInspectFilter,
     SiemFilter,
 )
@@ -63,6 +64,19 @@ class LogConfigBuilder:
                     "()": JsonFormatter,
                     "include_traces": True,
                 },
+                # Stream-bound formatters apply the per-event field allow-list so each
+                # syslog stream only receives the data the spec assigns to it.
+                # APP == "stroom 2", SIEM == "stroom 3".
+                "json_app": {
+                    "()": JsonFormatter,
+                    "include_traces": False,
+                    "stream": LoggingStreams.APP,
+                },
+                "json_siem": {
+                    "()": JsonFormatter,
+                    "include_traces": False,
+                    "stream": LoggingStreams.SIEM,
+                },
                 "plain": {
                     "()": PlainTextFormatter,
                 },
@@ -106,13 +120,17 @@ class LogConfigBuilder:
         uvicorn_error_handlers = conf["loggers"]["uvicorn.error"]["handlers"]
 
         if self.logging_config.app_path:
-            conf["handlers"]["app_syslog"] = self._syslog_handler(self.logging_config.app_path, filters=["app_filter"])
+            conf["handlers"]["app_syslog"] = self._syslog_handler(
+                self.logging_config.app_path, formatter="json_app", filters=["app_filter"]
+            )
             app_logger_handlers.append("app_syslog")
             uvicorn_handlers.append("app_syslog")
             uvicorn_error_handlers.append("app_syslog")
 
         if self.logging_config.siem_path:
-            conf["handlers"]["siem"] = self._syslog_handler(self.logging_config.siem_path, filters=["siem_filter"])
+            conf["handlers"]["siem"] = self._syslog_handler(
+                self.logging_config.siem_path, formatter="json_siem", filters=["siem_filter"]
+            )
             app_logger_handlers.append("siem")
 
         if self.logging_config.public_inspect_path:

@@ -2,8 +2,6 @@ import logging
 from logging import Logger
 from typing import Any
 
-from fastapi import Request
-
 from app.logging.events import Log
 from app.services.oauth.service import OAuthService
 
@@ -29,12 +27,14 @@ def log_invalid_scope(logger: logging.Logger, scope: str) -> None:
 
 
 def log_invalid_request(logger: logging.Logger, reason: str, **kwargs: Any) -> None:
-    Log.event(logger, Log.AUTH_INVALID_REQUEST, reason, **kwargs)
+    # ``error_reason`` is the spec field name (NVI-AUTH-104); endpoint/method come
+    # from the request context. Any extra kwargs are kept for the console/debug
+    # view but are not part of the stream allow-list.
+    Log.event(logger, Log.AUTH_INVALID_REQUEST, reason, error_reason=reason, **kwargs)
 
 
 def log_token_issued(
     logger: Logger,
-    request: Request,
     oauth_service: OAuthService,
     *,
     ura_number: str | None = None,
@@ -42,12 +42,11 @@ def log_token_issued(
     client_id: str | None = None,
     oin: str | None = None,
 ) -> None:
+    # endpoint and method are attached automatically from the request context.
     Log.event(
         logger,
         Log.TOKEN_ISSUED,
         "token issued",
-        endpoint=request.url.path,
-        method=request.method,
         ura_number=ura_number,
         source_identifier=source_identifier,
         client_id=client_id,

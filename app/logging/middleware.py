@@ -7,7 +7,13 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.requests import Request
 from starlette.responses import Response
 
-from app.logging.context import client_trace_id_var, ip_var, request_id_var
+from app.logging.context import (
+    client_trace_id_var,
+    endpoint_var,
+    ip_var,
+    method_var,
+    request_id_var,
+)
 from app.logging.events import Log
 
 REQUEST_ID_HEADER = "X-Request-ID"
@@ -30,6 +36,8 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         token_id = request_id_var.set(request_id)
         token_ip = ip_var.set(ip)
         token_trace = client_trace_id_var.set(client_trace_id)
+        token_endpoint = endpoint_var.set(request.url.path)
+        token_method = method_var.set(request.method)
         response: Response | None = None
         start = time.perf_counter()
         try:
@@ -40,15 +48,16 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
             return response
         finally:
             duration_ms = round((time.perf_counter() - start) * 1000)
+            # endpoint and method are attached automatically from the request context.
             Log.event(
                 _access_logger,
                 Log.ACCESS_REQUEST,
                 "access",
-                method=request.method,
-                path=request.url.path,
                 status_code=response.status_code if response is not None else None,
                 duration_ms=duration_ms,
             )
             request_id_var.reset(token_id)
             ip_var.reset(token_ip)
             client_trace_id_var.reset(token_trace)
+            endpoint_var.reset(token_endpoint)
+            method_var.reset(token_method)
