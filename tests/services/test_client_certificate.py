@@ -3,6 +3,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 from fastapi import Request
+from pytest_mock import MockerFixture
 
 from app.logging.events import Log
 from app.models.oin import Oin
@@ -68,57 +69,62 @@ def test_resolve_raises_on_missing_header(oauth_config: Mock, ca_service: Mock) 
     assert "Missing client certificate" in str(exec_info.value)
 
 
-def test_resolve_logs_ca_not_known_with_dn_fields(
-    oauth_config: Mock, ca_service: Mock, caplog: pytest.LogCaptureFixture
-) -> None:
+def test_resolve_logs_ca_not_known_with_dn_fields(oauth_config: Mock, ca_service: Mock, mocker: MockerFixture) -> None:
     service = ClientCertificateService(oauth_config, ca_service)
     ca_service.get_pem_from_cert.return_value = ["pem"]
     ca_service.get_x509_from_pem.return_value = ["x509"]
     ca_service.is_server_certificate.return_value = False
     ca_service.get_issuer_dn.return_value = "CN=Some Issuer"
     ca_service.get_subject_dn.return_value = "CN=Some Subject"
+    log_event = mocker.patch("app.services.client_certificate.Log.event")
 
-    with caplog.at_level(logging.WARNING, logger=_LOGGER):
-        with pytest.raises(OAuthInvalidClientError):
-            service.resolve(Mock())
+    with pytest.raises(OAuthInvalidClientError):
+        service.resolve(Mock())
 
-    record = caplog.records[-1]
-    assert record.event_id == Log.AUTH_CA_NOT_KNOWN.event_id  # type: ignore[attr-defined]
-    assert record.cert_issuer_dn == "CN=Some Issuer"  # type: ignore[attr-defined]
-    assert record.cert_subject_dn == "CN=Some Subject"  # type: ignore[attr-defined]
+    log_event.assert_called_once_with(
+        logging.getLogger(_LOGGER),
+        Log.AUTH_CA_NOT_KNOWN,
+        "client certificate issuing CA is not trusted",
+        cert_issuer_dn="CN=Some Issuer",
+        cert_subject_dn="CN=Some Subject",
+    )
 
 
-def test_resolve_logs_oin_validation_failed(
-    oauth_config: Mock, ca_service: Mock, caplog: pytest.LogCaptureFixture
-) -> None:
+def test_resolve_logs_oin_validation_failed(oauth_config: Mock, ca_service: Mock, mocker: MockerFixture) -> None:
     service = ClientCertificateService(oauth_config, ca_service)
     ca_service.get_pem_from_cert.return_value = ["pem"]
     ca_service.get_x509_from_pem.return_value = ["x509"]
     ca_service.is_server_certificate.return_value = True
     ca_service.get_oin.return_value = None
     ca_service.get_serial_number.return_value = "not-a-valid-oin"
+    mocker.patch("app.services.client_certificate.generate_fingerprint", return_value="fp")
+    log_event = mocker.patch("app.services.client_certificate.Log.event")
 
-    with caplog.at_level(logging.WARNING, logger=_LOGGER):
-        with patch("app.services.client_certificate.generate_fingerprint", return_value="fp"):
-            with pytest.raises(OAuthInvalidClientError):
-                service.resolve(Mock())
+    with pytest.raises(OAuthInvalidClientError):
+        service.resolve(Mock())
 
-    record = caplog.records[-1]
-    assert record.event_id == Log.OIN_VALIDATION_FAILED.event_id  # type: ignore[attr-defined]
-    assert record.oin_value_presented == "not-a-valid-oin"  # type: ignore[attr-defined]
+    log_event.assert_called_once_with(
+        logging.getLogger(_LOGGER),
+        Log.OIN_VALIDATION_FAILED,
+        "OIN could not be extracted from certificate",
+        oin_value_presented="not-a-valid-oin",
+    )
 
 
 def test_resolve_logs_invalid_request_on_parse_failure(
-    oauth_config: Mock, ca_service: Mock, caplog: pytest.LogCaptureFixture
+    oauth_config: Mock, ca_service: Mock, mocker: MockerFixture
 ) -> None:
     service = ClientCertificateService(oauth_config, ca_service)
     ca_service.get_pem_from_cert.return_value = ["pem"]
     ca_service.get_x509_from_pem.return_value = []  # parse failure
+    log_event = mocker.patch("app.services.client_certificate.Log.event")
 
-    with caplog.at_level(logging.WARNING, logger=_LOGGER):
-        with pytest.raises(OAuthInvalidClientError):
-            service.resolve(Mock())
+    with pytest.raises(OAuthInvalidClientError):
+        service.resolve(Mock())
 
-    record = caplog.records[-1]
-    assert record.event_id == Log.AUTH_INVALID_REQUEST.event_id  # type: ignore[attr-defined]
-    assert record.error_reason == "certificate_parse_failed"  # type: ignore[attr-defined]
+    log_event.assert_called_once_with(
+        logging.getLogger(_LOGGER),
+        Log.AUTH_INVALID_REQUEST,
+        "could not parse client certificate",
+        error_reason="certificate_parse_failed",
+    )

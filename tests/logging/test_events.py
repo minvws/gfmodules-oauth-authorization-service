@@ -7,9 +7,9 @@ from app.logging.filters import LoggingStreams
 
 
 def test_log_event_attaches_event_id_and_streams(caplog: pytest.LogCaptureFixture) -> None:
-    logger = logging.getLogger("app.test_events")
+    logger = logging.getLogger("test_events")
     logger.setLevel(logging.DEBUG)
-    with caplog.at_level(logging.DEBUG, logger="app.test_events"):
+    with caplog.at_level(logging.DEBUG, logger="test_events"):
         Log.event(logger, Log.SYS_APP_STARTED, "started", version="1.0")
 
     record = caplog.records[-1]
@@ -28,17 +28,17 @@ def test_log_event_attaches_event_id_and_streams(caplog: pytest.LogCaptureFixtur
     ],
 )
 def test_log_event_uses_event_level(caplog: pytest.LogCaptureFixture, event: object, expected_level: int) -> None:
-    logger = logging.getLogger("app.test_events_levels")
+    logger = logging.getLogger("test_events_levels")
     logger.setLevel(logging.DEBUG)
-    with caplog.at_level(logging.DEBUG, logger="app.test_events_levels"):
+    with caplog.at_level(logging.DEBUG, logger="test_events_levels"):
         Log.event(logger, event, "msg")  # type: ignore[arg-type]
     assert caplog.records[-1].levelno == expected_level
 
 
 def test_log_event_attaches_field_streams_for_routed_events(caplog: pytest.LogCaptureFixture) -> None:
-    logger = logging.getLogger("app.test_events_routing")
+    logger = logging.getLogger("test_events_routing")
     logger.setLevel(logging.DEBUG)
-    with caplog.at_level(logging.DEBUG, logger="app.test_events_routing"):
+    with caplog.at_level(logging.DEBUG, logger="test_events_routing"):
         Log.event(logger, Log.AUTH_CA_NOT_KNOWN, "ca unknown", cert_issuer_dn="CN=Issuer")
 
     record = caplog.records[-1]
@@ -50,9 +50,9 @@ def test_log_event_attaches_field_streams_for_routed_events(caplog: pytest.LogCa
 def test_invalid_request_emits_error_reason_field(caplog: pytest.LogCaptureFixture) -> None:
     from app.logging.utils import log_invalid_request
 
-    logger = logging.getLogger("app.test_events_error_reason")
+    logger = logging.getLogger("test_events_error_reason")
     logger.setLevel(logging.DEBUG)
-    with caplog.at_level(logging.DEBUG, logger="app.test_events_error_reason"):
+    with caplog.at_level(logging.DEBUG, logger="test_events_error_reason"):
         log_invalid_request(logger, reason="scope not in allowed scopes", scope="bad")
 
     record = caplog.records[-1]
@@ -62,21 +62,21 @@ def test_invalid_request_emits_error_reason_field(caplog: pytest.LogCaptureFixtu
 
 
 def test_log_event_omits_field_streams_for_plain_events(caplog: pytest.LogCaptureFixture) -> None:
-    logger = logging.getLogger("app.test_events_plain")
+    logger = logging.getLogger("test_events_plain")
     logger.setLevel(logging.DEBUG)
-    with caplog.at_level(logging.DEBUG, logger="app.test_events_plain"):
+    with caplog.at_level(logging.DEBUG, logger="test_events_plain"):
         Log.event(logger, Log.SYS_APP_STARTED, "started")
 
     assert not hasattr(caplog.records[-1], "field_streams")
 
 
 def test_log_event_includes_exc_info(caplog: pytest.LogCaptureFixture) -> None:
-    logger = logging.getLogger("app.test_events_exc")
+    logger = logging.getLogger("test_events_exc")
     logger.setLevel(logging.DEBUG)
     try:
         raise ValueError("boom")
     except ValueError as e:
-        with caplog.at_level(logging.DEBUG, logger="app.test_events_exc"):
+        with caplog.at_level(logging.DEBUG, logger="test_events_exc"):
             Log.event(logger, Log.SYS_UNHANDLED_EXCEPTION, "fail", exc_info=e)
 
     assert caplog.records[-1].exc_info is not None
