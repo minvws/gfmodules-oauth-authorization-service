@@ -28,6 +28,7 @@ class ResponseBase(BaseModel):
 
 class NviResponse(ResponseBase):
     source_id: str
+    organization_name: str
 
 
 class PrsResponse(ResponseBase):
