@@ -1,7 +1,6 @@
 import logging
 import time
 import uuid
-from typing import Any, Dict
 
 import jwt
 
@@ -9,6 +8,7 @@ from app.config import ConfigOAuth
 from app.models.token_grants import NviExtraClaims
 from app.models.ura import UraNumber
 from app.services.jwks import JwksService
+from app.services.jwt import JwtService
 from app.services.oauth.service import OAuthService
 
 logger = logging.getLogger(__name__)
@@ -42,20 +42,18 @@ class NVIOAuthService(OAuthService):
             self.config.access_token_lifetime_seconds,
         )
 
-        payload: Dict[str, Any] = {
-            "iss": self.config.base_url,
-            "aud": target_aud,
-            "sub": str(ura_number),
-            "scope": scopes,
-            "cnf": {"x5t#S256": fingerprint},
-            "iat": now,
-            "nbf": now,
-            "exp": now + self.config.access_token_lifetime_seconds,
-            "jti": str(uuid.uuid4()),
-        }
-
-        if extra_claims:
-            payload.update(extra_claims.model_dump())
+        payload = JwtService.make_payload(
+            iss=self.config.base_url,
+            aud=target_aud,
+            sub=ura_number.value,
+            scope=scopes,
+            cnf=fingerprint,
+            iat=now,
+            nbf=now,
+            exp=now + self.config.access_token_lifetime_seconds,
+            jti=str(uuid.uuid4()),
+            extra_claims=extra_claims.model_dump() if extra_claims else None,
+        )
 
         headers = {"kid": kid, "typ": "JWT"}
         return jwt.encode(payload, private_key, algorithm="RS256", headers=headers)

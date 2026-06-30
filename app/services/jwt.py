@@ -1,5 +1,5 @@
 import logging
-from typing import Optional
+from typing import Any, Dict, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -27,3 +27,33 @@ class JwtService:
             return True
 
         return audience in self.allowed_audiences
+
+    @staticmethod
+    def make_payload(
+        iss: str,
+        aud: str,
+        sub: str,
+        scope: str,
+        cnf: str,
+        iat: int,
+        nbf: int,
+        exp: int,
+        jti: str,
+        extra_claims: Dict[str, Any] | None = None,
+    ) -> Dict[str, Any]:
+        payload: Dict[str, Any] = {
+            "iss": iss,
+            "aud": aud,
+            "sub": sub,
+            "scope": scope,
+            "cnf": {"x5t#S256": cnf},
+            "iat": iat,
+            "nbf": nbf,
+            "exp": exp,
+            "jti": jti,
+        }
+
+        if extra_claims:
+            payload.update(extra_claims)
+
+        return payload
