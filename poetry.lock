@@ -701,14 +701,14 @@ files = [
 
 [[package]]
 name = "fastapi"
-version = "0.138.1"
+version = "0.139.0"
 description = "FastAPI framework, high performance, easy to learn, fast to code, ready for production"
 optional = false
 python-versions = ">=3.10"
 groups = ["main"]
 files = [
-    {file = "fastapi-0.138.1-py3-none-any.whl", hash = "sha256:b994cae7ba8b82c976a728b544244de31333fa5f7d261f9a1dffe526444cae23"},
-    {file = "fastapi-0.138.1.tar.gz", hash = "sha256:96e3702dce09ee0dce48856135620d3d865ca684a79fe7513fd7b13a12f82862"},
+    {file = "fastapi-0.139.0-py3-none-any.whl", hash = "sha256:cf15e1e9e667ddb0ad63811e60bd11390d1aac838ca4a7a23f421807b2308189"},
+    {file = "fastapi-0.139.0.tar.gz", hash = "sha256:99ab7b2d92223c76d6cf10757ab3f89d45b38267fc20b2a136cf02f6beac3145"},
 ]
 
 [package.dependencies]
@@ -932,14 +932,14 @@ files = [
 
 [[package]]
 name = "inject"
-version = "5.4.0"
+version = "5.4.1"
 description = "Python dependency injection framework."
 optional = false
 python-versions = ">=3.9"
 groups = ["main"]
 files = [
-    {file = "inject-5.4.0-py3-none-any.whl", hash = "sha256:def2ee5c67d2f7ef250aab17f4e91e464a023d71fc54a3f314969528793e3cf9"},
-    {file = "inject-5.4.0.tar.gz", hash = "sha256:e10a69318cea1515b1aeb64de1a0e89c769bd5600ea1b77467ae971d9a5d1f10"},
+    {file = "inject-5.4.1-py3-none-any.whl", hash = "sha256:7ecaebc99cae6f3ce4cf2a248cb1d944d69344c5e178c51e1316a4e92a5fdf4f"},
+    {file = "inject-5.4.1.tar.gz", hash = "sha256:9972b9298dda924f3d609a4a8a7916b56aa1af72b707b620ef3b39fd2f7ff9e4"},
 ]
 
 [[package]]
@@ -2447,4 +2447,4 @@ type = ["pytest-mypy (>=1.0.1) ; platform_python_implementation != \"PyPy\""]
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.11"
-content-hash = "f60a4162256d35f76e082e3ecb844811a23504decd7528b6633842af1bd97608"
+content-hash = "340ae89a7151d6fb53d9b05fd83252fbd0d81d4f46d1a7669b2115f4791a5146"
