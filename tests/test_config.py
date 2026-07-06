@@ -1,3 +1,6 @@
+import pytest
+from pydantic import ValidationError
+
 from app.config import (
     Config,
     ConfigApp,
@@ -46,3 +49,28 @@ def get_test_config() -> Config:
             ssl_key_file="/file.key",
         ),
     )
+
+
+def test_oauth_allowed_audiences_cannot_be_empty() -> None:
+    with pytest.raises(ValidationError):
+        ConfigOAuth(oin_ca_cert="/test/secrets/oin_ca.crt", allowed_audiences=[])
+
+
+def test_oauth_allowed_audiences_is_required() -> None:
+    with pytest.raises(ValidationError):
+        ConfigOAuth.model_validate({"oin_ca_cert": "/test/secrets/oin_ca.crt"})
+
+
+def test_oauth_allowed_audiences_rejects_empty_string() -> None:
+    with pytest.raises(ValidationError):
+        ConfigOAuth.model_validate({"oin_ca_cert": "/test/secrets/oin_ca.crt", "allowed_audiences": ""})
+
+
+def test_oauth_allowed_audiences_parses_space_separated_string() -> None:
+    config = ConfigOAuth.model_validate(
+        {
+            "oin_ca_cert": "/test/secrets/oin_ca.crt",
+            "allowed_audiences": "audience1 audience2",
+        }
+    )
+    assert config.allowed_audiences == ["audience1", "audience2"]

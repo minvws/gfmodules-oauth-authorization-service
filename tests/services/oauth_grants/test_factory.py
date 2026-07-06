@@ -47,7 +47,7 @@ def test_create_should_return_prs_instance(
     config = ConfigManagementApi(app="prs")
     management_api_service = PRSManagementApi(config=ConfigManagementApi(app="prs", base_url="http://example.org"))
     oauth_service = PrsOAuthService(
-        config=ConfigOAuth(oin_ca_cert="path/to/ca"),
+        config=ConfigOAuth(oin_ca_cert="path/to/ca", allowed_audiences=["aud1"]),
         jwks_service=MagicMock(spec=JwksService),
     )
 
@@ -66,7 +66,7 @@ def test_create_should_fail_when_prs_get_nvi_management_api(jwt_service: Mock, c
     config = ConfigManagementApi(app="prs")
     management_api_service = NVIManagementApi(config=ConfigManagementApi(app="nvi", base_url="http://example.org"))
     oauth_service = PrsOAuthService(
-        config=ConfigOAuth(oin_ca_cert="path/to/ca"),
+        config=ConfigOAuth(oin_ca_cert="path/to/ca", allowed_audiences=["aud1"]),
         jwks_service=MagicMock(spec=JwksService),
     )
 
@@ -84,7 +84,7 @@ def test_create_should_fail_when_prs_get_nvi_oauth_service(jwt_service: Mock, ce
     config = ConfigManagementApi(app="prs")
 
     oauth_service = NVIOAuthService(
-        config=ConfigOAuth(oin_ca_cert="path/to/ca"),
+        config=ConfigOAuth(oin_ca_cert="path/to/ca", allowed_audiences=["aud1"]),
         jwks_service=MagicMock(spec=JwksService),
     )
     management_api_service = PRSManagementApi(config=ConfigManagementApi(app="prs", base_url="http://example.org"))
@@ -105,7 +105,7 @@ def test_create_should_return_nvi_instance(
     config = ConfigManagementApi(app="nvi")
     management_api_service = NVIManagementApi(config=ConfigManagementApi(app="nvi", base_url="http://example.org"))
     oauth_service = NVIOAuthService(
-        config=ConfigOAuth(oin_ca_cert="path/to/ca"),
+        config=ConfigOAuth(oin_ca_cert="path/to/ca", allowed_audiences=["aud1"]),
         jwks_service=MagicMock(spec=JwksService),
     )
 
@@ -124,7 +124,7 @@ def test_create_should_fail_when_nvi_get_prs_management_api(jwt_service: Mock, c
     config = ConfigManagementApi(app="nvi")
     management_api_service = PRSManagementApi(config=ConfigManagementApi(app="prs", base_url="http://example.org"))
     oauth_service = NVIOAuthService(
-        config=ConfigOAuth(oin_ca_cert="path/to/ca"),
+        config=ConfigOAuth(oin_ca_cert="path/to/ca", allowed_audiences=["aud1"]),
         jwks_service=MagicMock(spec=JwksService),
     )
 
@@ -142,7 +142,7 @@ def test_create_should_fail_when_nvi_get_prs_oauth_service(jwt_service: Mock, ce
     config = ConfigManagementApi(app="nvi")
 
     oauth_service = PrsOAuthService(
-        config=ConfigOAuth(oin_ca_cert="path/to/ca"),
+        config=ConfigOAuth(oin_ca_cert="path/to/ca", allowed_audiences=["aud1"]),
         jwks_service=MagicMock(spec=JwksService),
     )
     management_api_service = NVIManagementApi(config=ConfigManagementApi(app="prs", base_url="http://example.org"))

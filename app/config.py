@@ -105,14 +105,14 @@ class ConfigOAuth(BaseModel):
     access_token_lifetime_seconds: int = Field(default=3600, gt=0)
     x5c_ca_certs: str | None = Field(default=None)
     oin_ca_cert: str
-    allowed_audiences: list[str] | None = Field(default=None)
+    allowed_audiences: list[str] = Field(min_length=1)
 
     @field_validator("allowed_audiences", mode="before")
     @classmethod
-    def parse_space_separated(cls, v: Any) -> list[str] | None:
+    def parse_space_separated(cls, v: Any) -> Any:
         if isinstance(v, str):
-            return v.split() or None
-        return v if v is None or isinstance(v, list) else None
+            return v.split()
+        return v
 
 
 class ConfigJwks(BaseModel):
