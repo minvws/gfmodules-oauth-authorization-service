@@ -147,14 +147,19 @@ def jwt_service():
 
 class TestJwtServiceInit:
     def test_init_without_ca_certs(self):
-        service = JwtService()
+        service = JwtService(allowed_audiences=["audience1"])
         assert service.x5c_ca_certs is None
 
     def test_init_with_ca_certs(self):
         service = JwtService(
+            allowed_audiences=["audience1"],
             x5c_ca_certs="/path/to/ca.pem",
         )
         assert service.x5c_ca_certs == "/path/to/ca.pem"
+
+    def test_init_with_empty_audiences_raises(self):
+        with pytest.raises(ValueError):
+            JwtService(allowed_audiences=[])
 
 
 class TestValidateAudience:
@@ -166,7 +171,3 @@ class TestValidateAudience:
 
     def test_validate_disallowed_audience(self, jwt_service):
         assert jwt_service.validate_audience("https://evil.example.com") is False
-
-    def test_validate_audience_when_not_configured(self):
-        service = JwtService()
-        assert service.validate_audience("anything") is True
