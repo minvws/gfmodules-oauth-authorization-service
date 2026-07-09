@@ -5,8 +5,8 @@ from fastapi import Request
 
 from app.logging.events import Log
 from app.logging.utils import (
+    log_invalid_request,
     log_invalid_scope,
-    log_missing_authorized_role,
     log_missing_scope,
     log_missing_target_audience,
     log_target_audience_not_recognized,
@@ -91,9 +91,8 @@ class PrsClientCredentialsGrantService(ClientCredentialsService):
             raise OAuthInvalidClientError("Target audience not recognized")
 
         if org_oin is None:
-            log_missing_authorized_role(logger)
-            raise OAuthInvalidClientError("Org URA is required")
-
+            log_invalid_request(logger, "Organization OIN missing from request headers")
+            raise OAuthInvalidClientError("Organization OIN is required")
         registered_scopes = self.management_api_service.resolve(
             oin=cert_info.oin, common_name=cert_info.common_name, org_oin=org_oin
         )
@@ -101,8 +100,7 @@ class PrsClientCredentialsGrantService(ClientCredentialsService):
             Log.event(
                 logger,
                 Log.URA_NOT_FOUND,
-                "No URA found for OIN and Source-ID",
-                # PRS has no URA in scope; oin is kept for the console/debug view only.
+                "No organization was resolved",
                 oin=oin,
             )
             raise OAuthInvalidClientError("OIN not recognized")

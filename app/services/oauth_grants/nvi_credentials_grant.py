@@ -89,12 +89,12 @@ class NviClientCredentialsGrantService(ClientCredentialsService):
             Log.event(
                 logger,
                 Log.URA_NOT_FOUND,
-                "No URA found for OIN and Source-ID",
+                "No organization was resolved",
                 ura_number=org_ura,
                 # oin is kept for the console/debug view only (not in the stream allow-list).
                 oin=oin,
             )
-            raise OAuthInvalidClientError("OIN not recognized")
+            raise OAuthInvalidClientError("URA not recognized")
 
         if not registerd_scopes.valid_target(scope):
             log_invalid_scope(logger, scope=(" ".join(scope)))
