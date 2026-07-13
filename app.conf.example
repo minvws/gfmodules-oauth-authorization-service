@@ -3,15 +3,13 @@
 loglevel=debug
 
 [logging]
-# Syslog addresses in host:port format (UDP)
-# Application logs go to stdout and to handler
-app_path = syslog:5514
-# Siem is for security events
-siem_path = syslog:5515
-# Logs for public inspection
-public_inspect_path = syslog:5516
-# Logs for debugging purposes
-debug_path = syslog:5517
+# Single syslog channel (host:port, UDP); leave empty to log to stdout only.
+# All streams (app, siem, public_inspect, debug) are multiplexed over this
+# channel; each JSON record carries a stream_id field to tell them apart.
+syslog_path = syslog:5514
+# Identifies this application in the JSON records (application_id field),
+# so the log server can tell apart applications sharing the channel.
+application_id = oauth-authorization-service
 # Include exception/stack traces in JSON logs
 include_traces = False
 # Whether to display debug logs in the console
