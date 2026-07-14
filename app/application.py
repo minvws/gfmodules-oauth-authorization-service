@@ -10,10 +10,11 @@ from types import TracebackType
 from typing import Any, AsyncIterator
 
 import uvicorn
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app import container
+from app.auth import get_auth_ctx
 from app.config import ConfigApp, get_config
 from app.logging.config_builder import LogConfigBuilder
 from app.logging.events import Log
@@ -182,7 +183,7 @@ def _emit_app_started(conf: ConfigApp) -> None:
         "Application started",
         version=_read_version(),
         config_path=os.environ.get(_CONFIG_ENV, _DEFAULT_CONFIG_PATH),
-        management_api_enabled=cfg.management_api.enabled,
+        management_api_mock_enabled=cfg.management_api.mock_enabled,
     )
 
 
@@ -225,7 +226,7 @@ def setup_fastapi() -> FastAPI:
         jwks_router,
     ]
     for router in routers:
-        fastapi.include_router(router)
+        fastapi.include_router(router, dependencies=[Depends(get_auth_ctx)])
 
     if config.stats.enabled:
         fastapi.add_middleware(StatsdMiddleware, module_name=config.stats.module_name or "default")

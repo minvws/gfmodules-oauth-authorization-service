@@ -1,11 +1,45 @@
-from abc import ABC, abstractmethod
-from typing import Any
+from app.models.registration_result import RegistrationResult
+import logging
+from typing import Dict
 
-from app.models.management_api.responses import NviResponse, PrsResponse, ResponseBase
+from app.config import ConfigManagementApi
 from app.models.oin import Oin
+from app.services.http import HttpService
+
+logger = logging.getLogger(__name__)
 
 
-class ManagementApiService(ABC):
-    @abstractmethod
-    def resolve(self, oin: Oin, *args: Any, **kwargs: Any) -> ResponseBase | NviResponse | PrsResponse | None:
-        pass
+class ManagementApiService:
+    def __init__(self, config: ConfigManagementApi) -> None:
+        self.config = config
+        self._http_service = HttpService(
+            endpoint=config.base_url,
+            mtls_cert=config.client_cert,
+            mtls_key=config.client_key,
+            verify_ca=config.verify_ca,
+            timeout=config.timeout_seconds,
+        )
+
+    def resolve(
+        self, client_organization_id: Oin, client_common_name: str, token_request_context: Dict[str, str]
+    ) -> RegistrationResult | None:
+        """
+        Find ura number based on OIN and source.
+        Returns a UraNumber, or None if not found.
+        """
+        logger.debug(
+            "looking up for client (OIN= %s, common_name = %s) with context: %r",
+            client_organization_id,
+            client_common_name,
+            token_request_context,
+        )
+
+        body = {"oin": client_organization_id, "common_name": client_common_name}
+        body.update(token_request_context)
+        r = self._http_service.do_request(
+            method="POST",
+            sub_route=self.config.subroute,
+            data=body,
+        )
+        r.raise_for_status()
+        return RegistrationResult(allowed_scopes=r.json()["scopes"].split(" "))

@@ -66,8 +66,7 @@ class ConfigStats(BaseModel):
 
 
 class ConfigManagementApi(BaseModel):
-    app: Literal["nvi", "prs"] = Field(default="nvi")
-    enabled: bool = Field(default=True)
+    mock_enabled: bool = Field(default=False)
     base_url: str = Field(default="http://localhost")
     subroute: str = Field(default="example")
     mock_scopes: List[str] | None = Field(default=None)
@@ -78,17 +77,15 @@ class ConfigManagementApi(BaseModel):
 
     @model_validator(mode="after")
     def validate_enabled(self) -> Self:
-
-        if not self.enabled:
-            if self.mock_scopes is None:
+        if self.mock_enabled:
+            if not self.mock_scopes or len(self.mock_scopes) == 0:
                 raise ValueError(
                     "mock_scopes cannot be empty when management_api is disabled. Check config `management_api`"
                 )
-
-            if not self.mock_scopes and len(self.mock_scopes) == 0:
-                raise ValueError(
-                    "mock_scopes cannot be empty when management_api is disabled. Check config `management_api`"
-                )
+        elif self.mock_scopes and len(self.mock_scopes) > 0:
+            raise ValueError(
+                "mock_scopes should be empty when management_api mock is disabled. Check config `management_api`"
+            )
 
         return self
 
@@ -106,10 +103,18 @@ class ConfigOAuth(BaseModel):
     x5c_ca_certs: str | None = Field(default=None)
     oin_ca_cert: str
     allowed_audiences: list[str] = Field(min_length=1)
+    token_request_additional_context_keys: List[str] = Field(default=[])
+
+    @field_validator("token_request_additional_context_keys", mode="before")
+    @classmethod
+    def parse_space_separated_token_request_additional_context_keys(cls, v: Any) -> Any:
+        if isinstance(v, str):
+            return v.split()
+        return v
 
     @field_validator("allowed_audiences", mode="before")
     @classmethod
-    def parse_space_separated(cls, v: Any) -> Any:
+    def parse_space_separated_allowed_audiences(cls, v: Any) -> Any:
         if isinstance(v, str):
             return v.split()
         return v

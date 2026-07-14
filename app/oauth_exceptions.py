@@ -8,7 +8,12 @@ class OAuthError(Exception):
 
 class OAuthInvalidClientError(OAuthError):
     def __init__(self, description: str):
-        super().__init__(code="invalid_client", description=description, status_code=401)
+        super().__init__(code="invalid_client", description=description, status_code=400)
+
+
+class OAuthInvalidGrantType(OAuthError):
+    def __init__(self, description: str):
+        super().__init__(code="invalid_grant", description=description, status_code=400)
 
 
 class OAuthInvalidRequestError(OAuthError):
