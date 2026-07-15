@@ -1,12 +1,12 @@
-from pydantic_core import InitErrorDetails
-from app.config import get_config
 import logging
-from typing import Any, List, Self, Dict
+from typing import Any, Dict, List, Self
 
-from pydantic import BaseModel, ValidationError, computed_field, model_validator, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, computed_field, model_validator
 from pydantic.functional_validators import ModelWrapValidatorHandler
+from pydantic_core import InitErrorDetails
 
-from app.logging.events import Log
+from app.config import get_config
+from app.oauth_exceptions import OAuthInvalidRequestError
 
 CLIENT_CREDENTIALS = "client_credentials"
 
@@ -22,7 +22,7 @@ class TokenRequest(BaseModel):
     target_audience: str
     scope: str
 
-    @computed_field
+    @computed_field  # type: ignore[prop-decorator]
     @property
     def sanitized_scopes(self) -> List[str]:
         stripped_scopes = self.scope.lstrip().rstrip()
@@ -30,7 +30,7 @@ class TokenRequest(BaseModel):
 
     @model_validator(mode="wrap")
     @classmethod
-    def log_validation_errors(cls, data: Any, handler: ModelWrapValidatorHandler[Self]):
+    def validation_wrap(cls, data: Any, handler: ModelWrapValidatorHandler[Self]) -> "TokenRequest":
         try:
             model = handler(data)
             errors: List[InitErrorDetails] = []
@@ -60,10 +60,6 @@ class TokenRequest(BaseModel):
                 raise ValidationError.from_exception_data(title=cls.__name__, line_errors=errors)
             return model
         except ValidationError as e:
-            Log.event(
-                logger,
-                Log.AUTH_INVALID_REQUEST,
-                message=", ".join([f"{'.'.join(map(str, err['loc']))}: {err['msg']}" for err in e.errors()]),
-                error_reason="Validation error on token request",
+            raise OAuthInvalidRequestError(
+                description=", ".join([f"{error['msg']}: {error['type']} {error['loc'][0]}" for error in e.errors()])
             )
-            raise e

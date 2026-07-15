@@ -2,7 +2,7 @@ import configparser
 import logging
 import os
 from enum import Enum
-from typing import Any, List, Literal, Self
+from typing import Any, List, Self
 
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 

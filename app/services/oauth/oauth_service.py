@@ -1,19 +1,17 @@
-from requests import HTTPError
-from app.logging.utils import log_invalid_request
-from fastapi.responses import JSONResponse
-from app.models.token_response import TokenResponse
-from app.oauth_exceptions import OAuthInvalidClientError, OAuthInvalidRequestError
-from app.models.token_request import TokenRequest, CLIENT_CREDENTIALS
 import logging
 import time
 import uuid
 from typing import Any, Dict
 
 import jwt
+from requests import HTTPError
 
 from app.config import ConfigOAuth
 from app.logging.events import Log
 from app.models.auth.context import AuthContext
+from app.models.token_request import CLIENT_CREDENTIALS, TokenRequest
+from app.models.token_response import TokenResponse
+from app.oauth_exceptions import OAuthInvalidClientError, OAuthInvalidGrantType
 from app.services.jwks import JwksService
 from app.services.management_api.api import ManagementApiService
 
@@ -39,7 +37,7 @@ class OAuthService:
         token_request_context: Dict[str, str] = token_request.model_extra if token_request.model_extra else {}
 
         if token_request.grant_type != CLIENT_CREDENTIALS:
-            raise OAuthInvalidRequestError(description="unsupported grant type")
+            raise OAuthInvalidGrantType(description="unsupported grant type")
 
         try:
             registration_result = self.management_api_service.resolve(

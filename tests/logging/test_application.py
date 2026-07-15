@@ -68,7 +68,7 @@ def test_emit_app_started_logs_sys_app_started(use_config: Config, mocker: Mocke
         "Application started",
         version="1.2.3",
         config_path=mocker.ANY,
-        management_api_enabled=use_config.management_api.enabled,
+        management_api_mock_enabled=use_config.management_api.mock_enabled,
     )
 
 

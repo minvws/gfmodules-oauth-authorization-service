@@ -15,12 +15,14 @@ def get_auth_ctx(
 ) -> AuthContext:
     try:
         auth_headers = AuthHeaders.from_request(request)
-    except ValueError as e:
-        logger.exception("Headers are not correctly enforced in gateway, invalid authorization headers in request.", e)
-        raise HTTPException(status_code=403, detail="Unauthorized request")
 
-    ctx = AuthContext(
-        client_organization_id=Oin(auth_headers.client_organization_id),
-        client_common_name=auth_headers.client_common_name)
-    request.state.auth = ctx
-    return ctx
+        ctx = AuthContext(
+            client_organization_id=Oin(auth_headers.client_organization_id),
+            client_common_name=auth_headers.client_common_name,
+        )
+        request.state.auth = ctx
+        return ctx
+
+    except ValueError:
+        logger.exception("Headers are not correctly enforced in gateway, invalid authorization headers in request.")
+        raise HTTPException(status_code=500, detail="Unauthorized request")

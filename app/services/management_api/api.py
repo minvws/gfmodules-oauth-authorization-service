@@ -1,9 +1,9 @@
-from app.models.registration_result import RegistrationResult
 import logging
 from typing import Dict
 
 from app.config import ConfigManagementApi
 from app.models.oin import Oin
+from app.models.registration_result import RegistrationResult
 from app.services.http import HttpService
 
 logger = logging.getLogger(__name__)

@@ -1,6 +1,7 @@
 import re
 from typing import Any
 
+from pydantic import computed_field
 from pydantic.annotated_handlers import GetCoreSchemaHandler
 from pydantic_core import core_schema
 
@@ -33,8 +34,12 @@ class Oin(str):
     _LONG_SUFFIX = "0000"  # used when mainnumber is 8 digits
     _SHORT_SUFFIX = "000"  # used when mainnumber is 9 digits
 
+    def __new__(cls, value: str) -> "Oin":
+        cls.validate(value)
+        return super().__new__(cls, value)
+
     @classmethod
-    def validate(cls, value: Any, info: core_schema.ValidationInfo) -> str:
+    def validate(cls, value: Any) -> str:
         if not isinstance(value, (int, str)):
             raise ValueError(f"OIN must be a string or integer, got {type(value).__name__}")
 
@@ -55,5 +60,27 @@ class Oin(str):
         return str_value
 
     @classmethod
+    def validate_pydantic(cls, value: Any, info: core_schema.ValidationInfo) -> str:
+        return Oin.validate(value)
+
+    @classmethod
     def __get_pydantic_core_schema__(cls, source_type: Any, handler: GetCoreSchemaHandler) -> core_schema.CoreSchema:
-        return core_schema.with_info_after_validator_function(cls.validate, handler(str))
+        return core_schema.with_info_after_validator_function(cls.validate_pydantic, handler(str))
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def prefix(self) -> str:
+        return self[: self.PREFIX_LENGTH]
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def number(self) -> str:
+        return self[self.PREFIX_LENGTH :]
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def value(self) -> str:
+        return self
+
+    def __repr__(self) -> str:
+        return f"Oin({self.prefix}, {self.number})"

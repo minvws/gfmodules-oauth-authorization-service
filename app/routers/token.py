@@ -6,8 +6,8 @@ from starlette.responses import JSONResponse
 
 from app.dependencies import get_oauth_service
 from app.logging.utils import log_invalid_request
-from app.models.token_request import CLIENT_CREDENTIALS, TokenRequest
-from app.oauth_exceptions import OAuthInvalidClientError, OAuthInvalidRequestError, OAuthError
+from app.models.token_request import TokenRequest
+from app.oauth_exceptions import OAuthError
 from app.services.oauth.oauth_service import OAuthService
 
 logger = logging.getLogger(__name__)
@@ -36,7 +36,7 @@ def oauth_token(
         result = oauth_service.validate_and_get_token(request.state.auth, token_request)
     except OAuthError as e:
         log_invalid_request(logger, reason=e.description, token_request=token_request)
-        return JSONResponse(status_code=e.status_code, content={"error": e.error, "error_description": e.description})
+        return JSONResponse(status_code=e.status_code, content={"error": e.code, "error_description": e.description})
     except Exception:
         logger.exception("failed to generate tokens during token grant.")
         return JSONResponse(

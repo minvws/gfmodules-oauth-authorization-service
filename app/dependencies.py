@@ -1,9 +1,8 @@
-from app.services.oauth.oauth_service import OAuthService
-
 import inject
 
 from app.config import Config
 from app.services.jwks import JwksService
+from app.services.oauth.oauth_service import OAuthService
 
 
 def get_default_config() -> Config:

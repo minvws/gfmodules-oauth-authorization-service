@@ -6,6 +6,6 @@ from app.services.management_api.mock import MockManagementApi
 class ManagementApiServiceFactory:
     @staticmethod
     def create(config: ConfigManagementApi) -> ManagementApiService:
-        if not config.mock_enabled:
+        if config.mock_enabled:
             return MockManagementApi(config)
         return ManagementApiService(config)
