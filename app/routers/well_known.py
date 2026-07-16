@@ -5,7 +5,7 @@ from starlette.responses import JSONResponse
 from typing_extensions import Annotated
 
 from app import dependencies
-from app.services.oauth.service import OAuthService
+from app.services.oauth.oauth_service import OAuthService
 
 logger = logging.getLogger(__name__)
 router = APIRouter(

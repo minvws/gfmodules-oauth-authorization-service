@@ -1,0 +1,118 @@
+import logging
+import time
+import uuid
+from typing import Any, Dict
+
+import jwt
+from requests import HTTPError
+
+from app.config import ConfigOAuth
+from app.logging.events import Log
+from app.models.auth.context import AuthContext
+from app.models.token_request import CLIENT_CREDENTIALS, TokenRequest
+from app.models.token_response import TokenResponse
+from app.oauth_exceptions import OAuthInvalidClientError, OAuthInvalidGrantType
+from app.services.jwks import JwksService
+from app.services.management_api.api import ManagementApiService
+
+logger = logging.getLogger(__name__)
+
+
+class OAuthService:
+    def __init__(
+        self,
+        config: ConfigOAuth,
+        jwks_service: JwksService,
+        management_api_service: ManagementApiService,
+    ) -> None:
+        self.config = config
+        self.jwks_service = jwks_service
+        self.management_api_service = management_api_service
+
+    def validate_and_get_token(self, auth_context: AuthContext, token_request: TokenRequest) -> TokenResponse:
+        extra_claims = self._validate(auth_context, token_request)
+        return self._generate_token(auth_context, token_request, extra_claims)
+
+    def _validate(self, auth_context: AuthContext, token_request: TokenRequest) -> Dict[str, str]:
+        token_request_context: Dict[str, str] = token_request.model_extra if token_request.model_extra else {}
+
+        if token_request.grant_type != CLIENT_CREDENTIALS:
+            raise OAuthInvalidGrantType(description="unsupported grant type")
+
+        try:
+            registration_result = self.management_api_service.resolve(
+                client_organization_id=auth_context.client_organization_id,
+                client_common_name=auth_context.client_common_name,
+                token_request_context=token_request_context,
+            )
+        except HTTPError as httpError:
+            if 400 <= httpError.response.status_code < 400:
+                raise OAuthInvalidClientError(
+                    description="Requested scopes are not registered for requested organization for this client"
+                )
+            raise httpError
+
+        if not registration_result or not set(token_request.sanitized_scopes).issubset(
+            registration_result.allowed_scopes
+        ):
+            Log.event(
+                logger,
+                Log.URA_NOT_FOUND,
+                "No organization was resolved",
+                client_oin=auth_context.client_organization_id,
+            )
+            raise OAuthInvalidClientError(
+                "Requested scopes are not registered for requested organization for this client"
+            )
+        return token_request_context
+
+    def _generate_token(
+        self, auth_context: AuthContext, token_request: TokenRequest, extra_claims: Dict[str, str]
+    ) -> TokenResponse:
+        """
+        Generate an OAuth2 access token
+        """
+        now = int(time.time())
+        kid = self.jwks_service.get_active_kid()
+        private_key = self.jwks_service.get_private_key(kid)
+
+        logger.debug(
+            "issuing access token (kid=%s, aud=%r, scope=%r, lifetime=%ds)",
+            kid,
+            token_request.target_audience,
+            token_request.scope,
+            self.config.access_token_lifetime_seconds,
+        )
+
+        payload: Dict[str, Any] = {
+            "iss": self.config.base_url,
+            "aud": token_request.target_audience,
+            "sub": auth_context.client_organization_id,
+            "scope": token_request.scope,
+            "iat": now,
+            "nbf": now,
+            "exp": now + self.config.access_token_lifetime_seconds,
+            "jti": str(uuid.uuid4()),
+        }
+        payload.update(extra_claims)
+
+        headers = {"kid": kid, "typ": "JWT"}
+        return TokenResponse(
+            access_token=jwt.encode(payload, private_key, algorithm="RS256", headers=headers), scope=token_request.scope
+        )
+
+    def get_well_known_metadata(self) -> Dict[str, Any]:
+        base_url = self.config.base_url or ""
+
+        return {
+            "issuer": f"{base_url}",
+            "token_endpoint": f"{base_url}/token",
+            "jwks_uri": f"{base_url}/jwks.json",
+            "grant_types_supported": ["client_credentials"],
+            "token_endpoint_auth_methods_supported": [
+                "tls_client_auth",
+                "private_key_jwt",
+            ],
+            "token_endpoint_auth_signing_alg_values_supported": ["RS256"],
+            "tls_client_certificate_bound_access_tokens": True,
+        }

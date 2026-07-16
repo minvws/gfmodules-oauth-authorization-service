@@ -7,17 +7,19 @@ from contextlib import asynccontextmanager
 from logging.config import dictConfig
 from pathlib import Path
 from types import TracebackType
-from typing import Any, AsyncIterator
+from typing import Any, AsyncIterator, cast
 
 import uvicorn
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app import container
+from app.auth import get_auth_ctx
 from app.config import ConfigApp, get_config
 from app.logging.config_builder import LogConfigBuilder
 from app.logging.events import Log
 from app.logging.middleware import RequestContextMiddleware
+from app.oauth_exceptions import OAuthError
 from app.routers.default import router as default_router
 from app.routers.health import router as health_router
 from app.routers.jwks import router as jwks_router
@@ -182,7 +184,22 @@ def _emit_app_started(conf: ConfigApp) -> None:
         "Application started",
         version=_read_version(),
         config_path=os.environ.get(_CONFIG_ENV, _DEFAULT_CONFIG_PATH),
-        management_api_enabled=cfg.management_api.enabled,
+        management_api_mock_enabled=cfg.management_api.mock_enabled,
+    )
+
+
+def _oauth_exceptions(request: Request, exc: Exception) -> JSONResponse:
+    oauth_error: OAuthError = cast(OAuthError, exc)
+    Log.event(
+        logger,
+        Log.AUTH_INVALID_REQUEST,
+        message=oauth_error.description,
+        code=oauth_error.code,
+        status_code=oauth_error.status_code,
+        error_reason="Validation error on token request",
+    )
+    return JSONResponse(
+        status_code=oauth_error.status_code, content={"error": oauth_error.code, "details": oauth_error.description}
     )
 
 
@@ -221,11 +238,14 @@ def setup_fastapi() -> FastAPI:
         default_router,
         health_router,
         well_known_router,
-        token_router,
         jwks_router,
     ]
+
+    auth_routers = [token_router]
     for router in routers:
         fastapi.include_router(router)
+    for router in auth_routers:
+        fastapi.include_router(router, dependencies=[Depends(get_auth_ctx)])
 
     if config.stats.enabled:
         fastapi.add_middleware(StatsdMiddleware, module_name=config.stats.module_name or "default")
@@ -233,5 +253,6 @@ def setup_fastapi() -> FastAPI:
     fastapi.add_middleware(RequestContextMiddleware)
 
     fastapi.add_exception_handler(Exception, _unhandled_exception_handler)
+    fastapi.add_exception_handler(OAuthError, _oauth_exceptions)
 
     return fastapi

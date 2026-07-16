@@ -3,7 +3,6 @@ from logging import Logger
 from typing import Any
 
 from app.logging.events import Log
-from app.services.oauth.service import OAuthService
 
 
 def log_missing_scope(logger: logging.Logger) -> None:
@@ -35,7 +34,7 @@ def log_invalid_request(logger: logging.Logger, reason: str, **kwargs: Any) -> N
 
 def log_token_issued(
     logger: Logger,
-    oauth_service: OAuthService,
+    access_token_lifetime_seconds: int,
     *,
     ura_number: str | None = None,
     source_identifier: str | None = None,
@@ -51,5 +50,5 @@ def log_token_issued(
         source_identifier=source_identifier,
         client_id=client_id,
         oin=oin,
-        token_lifetime_seconds=oauth_service.config.access_token_lifetime_seconds,
+        token_lifetime_seconds=access_token_lifetime_seconds,
     )
