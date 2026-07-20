@@ -63,13 +63,8 @@ ssl_key_file = server.key
 base_url = http://localhost:8532
 # Lifetime of a oauth access token in seconds
 access_token_lifetime_seconds = 600
-# The CA cert that is allowed to sign JWTs for exchanging with OAuth. This is normally the UZI server CA. Meaning
-# that all uzi-server certificates can generate a valid JWT for OAuth exchange.
-x5c_ca_certs = secrets/uzi-server-ca.crt
-# Allowed audiences for client applications, space separated
-allowed_audiences = service.nvi service.other
-# oin CA cert
-oin_ca_cert = secrets/oin-server-ca.crt
+# A list of space-separated allowed audiences for the access token
+allowed_audiences = audience1 audience2 audience3
 # Additional token request keys. The keys set here are accepted in the token_request model, forwarded to the
 # management_api and added to the access_token claims.
 token_request_additional_context_keys = org_oin
