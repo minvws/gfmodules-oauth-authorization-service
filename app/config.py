@@ -98,9 +98,7 @@ class ConfigManagementApi(BaseModel):
 class ConfigOAuth(BaseModel):
     base_url: str = Field(default="http://localhost")
     access_token_lifetime_seconds: int = Field(default=3600, gt=0)
-    x5c_ca_certs: str | None = Field(default=None)
-    oin_ca_cert: str
-    allowed_audiences: list[str] = Field(min_length=1)
+    allowed_audiences: set[str] = Field(default_factory=set)
     token_request_additional_context_keys: List[str] = Field(default=[])
 
     @field_validator("token_request_additional_context_keys", mode="before")
@@ -114,7 +112,7 @@ class ConfigOAuth(BaseModel):
     @classmethod
     def parse_space_separated_allowed_audiences(cls, v: Any) -> Any:
         if isinstance(v, str):
-            return v.split()
+            return set(v.split())
         return v
 
 

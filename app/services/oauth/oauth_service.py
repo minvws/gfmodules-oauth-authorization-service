@@ -8,6 +8,7 @@ from requests import HTTPError
 
 from app.config import ConfigOAuth
 from app.logging.events import Log
+from app.logging.utils import log_target_audience_not_recognized
 from app.models.auth.context import AuthContext
 from app.models.token_request import CLIENT_CREDENTIALS, TokenRequest
 from app.models.token_response import TokenResponse
@@ -24,10 +25,12 @@ class OAuthService:
         config: ConfigOAuth,
         jwks_service: JwksService,
         management_api_service: ManagementApiService,
+        allowed_audiences: set[str],
     ) -> None:
         self.config = config
         self.jwks_service = jwks_service
         self.management_api_service = management_api_service
+        self.allowed_audiences = allowed_audiences
 
     def validate_and_get_token(self, auth_context: AuthContext, token_request: TokenRequest) -> TokenResponse:
         extra_claims = self._validate(auth_context, token_request)
@@ -38,6 +41,10 @@ class OAuthService:
 
         if token_request.grant_type != CLIENT_CREDENTIALS:
             raise OAuthInvalidGrantType(description="unsupported grant type")
+
+        if token_request.target_audience not in self.allowed_audiences:
+            log_target_audience_not_recognized(logger, token_request.target_audience)
+            raise OAuthInvalidClientError(description="target audience not allowed for this client")
 
         try:
             registration_result = self.management_api_service.resolve(
