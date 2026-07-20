@@ -42,4 +42,9 @@ class ManagementApiService:
             data=body,
         )
         r.raise_for_status()
-        return RegistrationResult(allowed_scopes=r.json()["scopes"].split(" "))
+        data = r.json()
+        return RegistrationResult(
+            allowed_scopes=data["scopes"].split(" "),
+            organization_name=data["organization_name"],
+            source_id=data.get("source_id", None),
+        )

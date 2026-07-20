@@ -21,4 +21,8 @@ class MockManagementApi(ManagementApiService):
             client_organization_id,
             client_common_name,
         )
-        return RegistrationResult(allowed_scopes=self.config.mock_scopes if self.config.mock_scopes else [])
+        return RegistrationResult(
+            allowed_scopes=self.config.mock_scopes if self.config.mock_scopes else [],
+            organization_name="Mock Organization",
+            source_id=None,
+        )

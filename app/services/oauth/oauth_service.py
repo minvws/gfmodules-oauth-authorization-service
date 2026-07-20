@@ -71,6 +71,9 @@ class OAuthService:
             raise OAuthInvalidClientError(
                 "Requested scopes are not registered for requested organization for this client"
             )
+        token_request_context["organization_name"] = registration_result.organization_name
+        if registration_result.source_id:
+            token_request_context["source_id"] = registration_result.source_id
         return token_request_context
 
     def _generate_token(

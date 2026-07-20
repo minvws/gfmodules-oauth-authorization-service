@@ -44,7 +44,7 @@ def test_resolve_success(
     # Mock the HTTP service response
     mock_response = mocker.Mock()
     mock_response.status_code = 200
-    mock_response.json.return_value = {"scopes": "epd:read epd:write"}
+    mock_response.json.return_value = {"scopes": "epd:read epd:write", "organization_name": "Mock Organization"}
 
     mocker.patch.object(management_api._http_service, "do_request", return_value=mock_response)
 
@@ -54,7 +54,11 @@ def test_resolve_success(
         token_request_context={},
     )
 
-    assert result == RegistrationResult(allowed_scopes=["epd:read", "epd:write"])
+    assert result == RegistrationResult(
+        allowed_scopes=["epd:read", "epd:write"],
+        organization_name="Mock Organization",
+        source_id=None,
+    )
     management_api._http_service.do_request.assert_called_once_with(  # type: ignore
         method="POST",
         sub_route="/resolve",
@@ -74,7 +78,7 @@ def test_resolve_success_passes_token_request_context(
     # Mock the HTTP service response
     mock_response = mocker.Mock()
     mock_response.status_code = 200
-    mock_response.json.return_value = {"scopes": "epd:read epd:write"}
+    mock_response.json.return_value = {"scopes": "epd:read epd:write", "organization_name": "Mock Organization"}
 
     mocker.patch.object(management_api._http_service, "do_request", return_value=mock_response)
 
@@ -84,7 +88,11 @@ def test_resolve_success_passes_token_request_context(
         token_request_context={"request": "context"},
     )
 
-    assert result == RegistrationResult(allowed_scopes=["epd:read", "epd:write"])
+    assert result == RegistrationResult(
+        allowed_scopes=["epd:read", "epd:write"],
+        organization_name="Mock Organization",
+        source_id=None,
+    )
     management_api._http_service.do_request.assert_called_once_with(  # type: ignore
         method="POST",
         sub_route="/resolve",
