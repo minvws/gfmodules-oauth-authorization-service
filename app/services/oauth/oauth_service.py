@@ -94,7 +94,11 @@ class OAuthService:
         payload: Dict[str, Any] = {
             "iss": self.config.base_url,
             "aud": token_request.target_audience,
-            "sub": auth_context.client_organization_id,
+            "sub": token_request.org_id,
+            "act": {
+                "sub": auth_context.client_organization_id,
+                "cn": auth_context.client_common_name,
+            },
             "scope": token_request.scope,
             "iat": now,
             "nbf": now,
