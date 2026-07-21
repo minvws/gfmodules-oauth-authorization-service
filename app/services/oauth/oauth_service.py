@@ -48,6 +48,7 @@ class OAuthService:
 
         try:
             registration_result = self.management_api_service.resolve(
+                organization_id=token_request.organization_id,
                 client_organization_id=auth_context.client_organization_id,
                 client_common_name=auth_context.client_common_name,
                 token_request_context=token_request_context,
@@ -71,10 +72,16 @@ class OAuthService:
             raise OAuthInvalidClientError(
                 "Requested scopes are not registered for requested organization for this client"
             )
-        return token_request_context
+        return {
+            **token_request_context,
+            "organization_name": registration_result.organization_name,
+        }
 
     def _generate_token(
-        self, auth_context: AuthContext, token_request: TokenRequest, extra_claims: Dict[str, str]
+        self,
+        auth_context: AuthContext,
+        token_request: TokenRequest,
+        extra_claims: Dict[str, str],
     ) -> TokenResponse:
         """
         Generate an OAuth2 access token
@@ -94,7 +101,7 @@ class OAuthService:
         payload: Dict[str, Any] = {
             "iss": self.config.base_url,
             "aud": token_request.target_audience,
-            "sub": token_request.org_id,
+            "sub": token_request.organization_id,
             "act": {
                 "sub": auth_context.client_organization_id,
                 "cn": auth_context.client_common_name,
@@ -109,7 +116,8 @@ class OAuthService:
 
         headers = {"kid": kid, "typ": "JWT"}
         return TokenResponse(
-            access_token=jwt.encode(payload, private_key, algorithm="RS256", headers=headers), scope=token_request.scope
+            access_token=jwt.encode(payload, private_key, algorithm="RS256", headers=headers),
+            scope=token_request.scope,
         )
 
     def get_well_known_metadata(self) -> Dict[str, Any]:
