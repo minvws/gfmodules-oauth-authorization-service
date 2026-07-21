@@ -29,8 +29,7 @@ class ManagementApiService:
         token_request_context: Dict[str, str],
     ) -> RegistrationResult:
         """
-        Find registration based on parameters from a client organization with id from the main.
-        in case of NVI, this can be an UraNumber. And OIN for PRS.
+        Find registration based on parameters from a client organization with id from the mandating entity.
         """
         logger.debug(
             "looking up for client (OIN= %s, common_name = %s) with context: %r",
