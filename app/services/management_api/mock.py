@@ -14,11 +14,17 @@ class MockManagementApi(ManagementApiService):
         self.config = config
 
     def resolve(
-        self, client_organization_id: Oin, client_common_name: str, token_request_context: Dict[str, str]
+        self,
+        client_organization_id: Oin,
+        client_common_name: str,
+        token_request_context: Dict[str, str],
     ) -> RegistrationResult:
         logger.debug(
             "looking up for client (OIN= %s, common_name = %s) in Mock server",
             client_organization_id,
             client_common_name,
         )
-        return RegistrationResult(allowed_scopes=self.config.mock_scopes if self.config.mock_scopes else [])
+        return RegistrationResult(
+            allowed_scopes=self.config.mock_scopes if self.config.mock_scopes else [],
+            organization_name="mock-name",
+        )

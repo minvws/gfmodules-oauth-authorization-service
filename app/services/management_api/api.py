@@ -4,6 +4,7 @@ from typing import Dict
 from app.config import ConfigManagementApi
 from app.models.oin import Oin
 from app.models.registration_result import RegistrationResult
+from app.oauth_exceptions import OAuthServerError
 from app.services.http import HttpService
 
 logger = logging.getLogger(__name__)
@@ -21,7 +22,10 @@ class ManagementApiService:
         )
 
     def resolve(
-        self, client_organization_id: Oin, client_common_name: str, token_request_context: Dict[str, str]
+        self,
+        client_organization_id: Oin,
+        client_common_name: str,
+        token_request_context: Dict[str, str],
     ) -> RegistrationResult | None:
         """
         Find ura number based on OIN and source.
@@ -42,4 +46,17 @@ class ManagementApiService:
             data=body,
         )
         r.raise_for_status()
-        return RegistrationResult(allowed_scopes=r.json()["scopes"].split(" "))
+
+        data = r.json()
+        valid_data = "scopes" in data and "organization_name" in data
+        if not valid_data:
+            logger.debug(
+                "invalid response from ManagementApi url=%s",
+                self._http_service._endpoint,
+            )
+            raise OAuthServerError("Unable to process current request")
+
+        return RegistrationResult(
+            allowed_scopes=data["scopes"].split(" "),
+            organization_name=data["organization_name"],
+        )
