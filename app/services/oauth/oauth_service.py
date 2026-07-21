@@ -60,9 +60,7 @@ class OAuthService:
                 )
             raise httpError
 
-        if not registration_result or not set(token_request.sanitized_scopes).issubset(
-            registration_result.allowed_scopes
-        ):
+        if not set(token_request.sanitized_scopes).issubset(registration_result.allowed_scopes):
             Log.event(
                 logger,
                 Log.URA_NOT_FOUND,

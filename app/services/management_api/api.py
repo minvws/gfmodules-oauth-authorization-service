@@ -27,10 +27,10 @@ class ManagementApiService:
         client_organization_id: Oin,
         client_common_name: str,
         token_request_context: Dict[str, str],
-    ) -> RegistrationResult | None:
+    ) -> RegistrationResult:
         """
-        Find ura number based on OIN and source.
-        Returns a UraNumber, or None if not found.
+        Find registration based on parameters from a client organization with id from the main.
+        in case of NVI, this can be an UraNumber. And OIN for PRS.
         """
         logger.debug(
             "looking up for client (OIN= %s, common_name = %s) with context: %r",
