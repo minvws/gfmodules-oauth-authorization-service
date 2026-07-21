@@ -64,12 +64,17 @@ test_token_data = [
         "request": {
             "target_audience": "target_audience",
             "grant_type": "password",
+            "org_id": "org_id",
         },
         "status_code": 400,
         "error": "invalid_request",
     },
     {
-        "request": {"grant_type": "password", "scope": "test-scope"},
+        "request": {
+            "grant_type": "password",
+            "scope": "test-scope",
+            "org_id": "org_id",
+        },
         "status_code": 400,
         "error": "invalid_request",
     },
@@ -78,6 +83,7 @@ test_token_data = [
             "target_audience": "target_audience",
             "grant_type": "password",
             "scope": "test-scope",
+            "org_id": "org_id",
         },
         "status_code": 400,
         "error": "invalid_grant",
@@ -91,8 +97,8 @@ def test_token_errors(test_client: TestClient, test_token_data: Dict[str, Any]) 
         "/token",
         data=test_token_data["request"],
         headers={
-            "x-gf-client-organization-id": "00000000123412340000",
-            "x-gf-client-common-name": "test-client-common-name",
+            "x-gf-act-sub": "00000000123412340000",
+            "x-gf-act-cn": "test-client-common-name",
         },
     )
     assert response.status_code == test_token_data["status_code"]
@@ -111,10 +117,11 @@ def test_token_generate_error(
             "grant_type": "client_credentials",
             "scope": "scope",
             "target_audience": "aud",
+            "org_id": "org_id",
         },
         headers={
-            "x-gf-client-organization-id": "00000000123412340000",
-            "x-gf-client-common-name": "test-client-common-name",
+            "x-gf-act-sub": "00000000123412340000",
+            "x-gf-act-cn": "test-client-common-name",
         },
     )
 
@@ -136,6 +143,7 @@ def test_token_client_credentials_missing_headers(
             "grant_type": "client_credentials",
             "scope": "scope",
             "target_audience": "aud",
+            "org_id": "org_id",
         },
     )
 
@@ -158,8 +166,8 @@ def test_token_client_credentials_invalid_headers(
             "target_audience": "aud",
         },
         headers={
-            "x-gf-client-organization-id": "000000INVALID",
-            "x-gf-client-common-name": "test-client-common-name",
+            "x-gf-act-sub": "000000INVALID",
+            "x-gf-act-cn": "test-client-common-name",
         },
     )
 
@@ -178,10 +186,11 @@ def test_token_client_credentials_uzi_success(test_client: TestClient, mock_clie
             "grant_type": "client_credentials",
             "scope": "scope",
             "target_audience": "aud",
+            "org_id": "org_id",
         },
         headers={
-            "x-gf-client-organization-id": "00000000123412340000",
-            "x-gf-client-common-name": "test-client-common-name",
+            "x-gf-act-sub": "00000000123412340000",
+            "x-gf-act-cn": "test-client-common-name",
         },
     )
 

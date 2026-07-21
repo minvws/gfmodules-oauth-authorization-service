@@ -1,7 +1,14 @@
 import logging
 from typing import Any, Dict, List, Self
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, computed_field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    computed_field,
+    model_validator,
+)
 from pydantic.functional_validators import ModelWrapValidatorHandler
 from pydantic_core import InitErrorDetails
 
@@ -21,6 +28,7 @@ class TokenRequest(BaseModel):
     grant_type: str
     target_audience: str
     scope: str
+    org_id: str
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -48,16 +56,6 @@ class TokenRequest(BaseModel):
                             type="value_error",
                         )
                     )
-
-            for trak in token_request_additional_keys:
-                if trak not in model_extra.keys():
-                    errors.append(
-                        InitErrorDetails(
-                            input="", ctx={"error": ValueError(f"{trak} required")}, loc=(trak,), type="value_error"
-                        )
-                    )
-            if errors:
-                raise ValidationError.from_exception_data(title=cls.__name__, line_errors=errors)
             return model
         except ValidationError as e:
             raise OAuthInvalidRequestError(
