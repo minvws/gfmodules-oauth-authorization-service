@@ -15,6 +15,7 @@ class MockManagementApi(ManagementApiService):
 
     def resolve(
         self,
+        organization_id: str,
         client_organization_id: Oin,
         client_common_name: str,
         token_request_context: Dict[str, str],

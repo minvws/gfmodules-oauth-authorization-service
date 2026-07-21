@@ -53,6 +53,7 @@ def test_resolve_success(
     mocker.patch.object(management_api._http_service, "do_request", return_value=mock_response)
 
     result = management_api.resolve(
+        organization_id="some-id",
         client_organization_id=mock_client_organization_id,
         client_common_name=mock_client_common_name,
         token_request_context={},
@@ -63,8 +64,9 @@ def test_resolve_success(
         method="POST",
         sub_route="/resolve",
         data={
-            "oin": mock_client_organization_id,
-            "common_name": mock_client_common_name,
+            "organization_id": "some-id",
+            "client_organization_id": mock_client_organization_id,
+            "client_common_name": mock_client_common_name,
         },
     )
 
@@ -86,6 +88,7 @@ def test_resolve_success_passes_token_request_context(
     mocker.patch.object(management_api._http_service, "do_request", return_value=mock_response)
 
     result = management_api.resolve(
+        organization_id="some-id",
         client_organization_id=mock_client_organization_id,
         client_common_name=mock_client_common_name,
         token_request_context={"request": "context"},
@@ -96,8 +99,9 @@ def test_resolve_success_passes_token_request_context(
         method="POST",
         sub_route="/resolve",
         data={
-            "oin": mock_client_organization_id,
-            "common_name": mock_client_common_name,
+            "organization_id": "some-id",
+            "client_organization_id": mock_client_organization_id,
+            "client_common_name": mock_client_common_name,
             "request": "context",
         },
     )
@@ -117,6 +121,7 @@ def test_resolve_not_found(
 
     with pytest.raises(HTTPError) as httpError:
         management_api.resolve(
+            organization_id="some-id",
             client_organization_id=mock_client_organization_id,
             client_common_name=mock_client_common_name,
             token_request_context={},
@@ -140,6 +145,7 @@ def test_resolve_missing_response(
 
     with pytest.raises(OAuthServerError):
         management_api.resolve(
+            organization_id="some-id",
             client_organization_id=mock_client_organization_id,
             client_common_name=mock_client_common_name,
             token_request_context={"request": "context"},

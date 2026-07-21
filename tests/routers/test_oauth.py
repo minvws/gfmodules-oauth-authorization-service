@@ -64,7 +64,7 @@ test_token_data = [
         "request": {
             "target_audience": "target_audience",
             "grant_type": "password",
-            "org_id": "org_id",
+            "organization_id": "org_id",
         },
         "status_code": 400,
         "error": "invalid_request",
@@ -73,7 +73,7 @@ test_token_data = [
         "request": {
             "grant_type": "password",
             "scope": "test-scope",
-            "org_id": "org_id",
+            "organization_id": "org_id",
         },
         "status_code": 400,
         "error": "invalid_request",
@@ -83,7 +83,7 @@ test_token_data = [
             "target_audience": "target_audience",
             "grant_type": "password",
             "scope": "test-scope",
-            "org_id": "org_id",
+            "organization_id": "org_id",
         },
         "status_code": 400,
         "error": "invalid_grant",
@@ -117,7 +117,7 @@ def test_token_generate_error(
             "grant_type": "client_credentials",
             "scope": "scope",
             "target_audience": "aud",
-            "org_id": "org_id",
+            "organization_id": "org_id",
         },
         headers={
             "x-gf-act-sub": "00000000123412340000",
@@ -174,7 +174,7 @@ def test_token_client_credentials_invalid_headers(
     assert response.status_code == 500
 
 
-def test_token_client_credentials_uzi_success(test_client: TestClient, mock_client_oauth_service: MagicMock) -> None:
+def test_token_client_credentials_success(test_client: TestClient, mock_client_oauth_service: MagicMock) -> None:
     mock_client_oauth_service.validate_and_get_token.return_value = TokenResponse(
         access_token="access",
         scope="scope",
@@ -186,7 +186,7 @@ def test_token_client_credentials_uzi_success(test_client: TestClient, mock_clie
             "grant_type": "client_credentials",
             "scope": "scope",
             "target_audience": "aud",
-            "org_id": "org_id",
+            "organization_id": "org_id",
         },
         headers={
             "x-gf-act-sub": "00000000123412340000",

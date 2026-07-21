@@ -23,6 +23,7 @@ class ManagementApiService:
 
     def resolve(
         self,
+        organization_id: str,
         client_organization_id: Oin,
         client_common_name: str,
         token_request_context: Dict[str, str],
@@ -38,7 +39,11 @@ class ManagementApiService:
             token_request_context,
         )
 
-        body = {"oin": client_organization_id, "common_name": client_common_name}
+        body = {
+            "client_organization_id": client_organization_id,
+            "client_common_name": client_common_name,
+            "organization_id": organization_id,
+        }
         body.update(token_request_context)
         r = self._http_service.do_request(
             method="POST",
