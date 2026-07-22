@@ -1,13 +1,37 @@
 import logging
 from typing import Dict
 
+from requests import HTTPError, Response
+
 from app.config import ConfigManagementApi
 from app.models.oin import Oin
 from app.models.registration_result import RegistrationResult
-from app.oauth_exceptions import OAuthServerError
 from app.services.http import HttpService
+from app.services.management_api.exceptions import (
+    InvalidRequestFieldsError,
+    ManagementApiError,
+    RegistrationNotFoundError,
+)
 
 logger = logging.getLogger(__name__)
+
+
+def _invalid_caller_fields(response: Response, caller_fields: set[str]) -> list[str]:
+    try:
+        detail = response.json().get("detail", [])
+    except (ValueError, AttributeError):
+        return []
+
+    if not isinstance(detail, list):
+        return []
+
+    invalid_fields: list[str] = []
+    for error in detail:
+        loc = error.get("loc", []) if isinstance(error, dict) else []
+        for part in loc:
+            if part in caller_fields and part not in invalid_fields:
+                invalid_fields.append(part)
+    return invalid_fields
 
 
 class ManagementApiService:
@@ -32,9 +56,10 @@ class ManagementApiService:
         Find registration based on parameters from a client organization with id from the mandating entity.
         """
         logger.debug(
-            "looking up for client (OIN= %s, common_name = %s) with context: %r",
+            "looking up for client (OIN= %s, common_name = %s) organization_id = %s with context: %r",
             client_organization_id,
             client_common_name,
+            organization_id,
             token_request_context,
         )
 
@@ -44,23 +69,39 @@ class ManagementApiService:
             "organization_id": organization_id,
         }
         body.update(token_request_context)
-        r = self._http_service.do_request(
+        response = self._http_service.do_request(
             method="POST",
             sub_route=self.config.subroute,
             data=body,
         )
-        r.raise_for_status()
 
-        data = r.json()
-        valid_data = "scopes" in data and "organization_name" in data
-        if not valid_data:
-            logger.debug(
-                "invalid response from ManagementApi url=%s",
-                self._http_service._endpoint,
-            )
-            raise OAuthServerError("Unable to process current request")
+        try:
+            response.raise_for_status()
+        except HTTPError as http_error:
+            caller_fields = {"organization_id", *token_request_context.keys()}
+            raise self._translate_http_error(http_error, caller_fields) from http_error
+
+        data = response.json()
+        if "scopes" not in data or "organization_name" not in data:
+            logger.error("invalid response body from management-api url=%s", self._http_service._endpoint)
+            raise ManagementApiError("management-api returned an unexpected response body")
 
         return RegistrationResult(
             allowed_scopes=data["scopes"].split(" "),
             organization_name=data["organization_name"],
         )
+
+    @staticmethod
+    def _translate_http_error(http_error: HTTPError, caller_fields: set[str]) -> ManagementApiError:
+        status_code = http_error.response.status_code
+        if status_code == 404:
+            logger.debug("management-api: no active client registration found")
+            return RegistrationNotFoundError("No active client registration found")
+        if status_code == 422:
+            invalid_fields = _invalid_caller_fields(http_error.response, caller_fields)
+            if invalid_fields:
+                logger.debug("management-api: rejected caller-supplied fields %s", invalid_fields)
+                return InvalidRequestFieldsError(f"Invalid value supplied for field(s): {', '.join(invalid_fields)}")
+        logger.warning("management-api: unexpected response (status=%s)", status_code)
+        logger.debug("management-api: unexpected response body: %s", http_error.response.text)
+        return ManagementApiError(f"unexpected response from management-api (status={status_code})")

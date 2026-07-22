@@ -4,7 +4,6 @@ import uuid
 from typing import Any, Dict
 
 import jwt
-from requests import HTTPError
 
 from app.config import ConfigOAuth
 from app.logging.events import Log
@@ -12,9 +11,19 @@ from app.logging.utils import log_target_audience_not_recognized
 from app.models.auth.context import AuthContext
 from app.models.token_request import CLIENT_CREDENTIALS, TokenRequest
 from app.models.token_response import TokenResponse
-from app.oauth_exceptions import OAuthInvalidClientError, OAuthInvalidGrantType
+from app.oauth_exceptions import (
+    OAuthInvalidClientError,
+    OAuthInvalidGrantType,
+    OAuthInvalidRequestError,
+    OAuthServerError,
+)
 from app.services.jwks import JwksService
 from app.services.management_api.api import ManagementApiService
+from app.services.management_api.exceptions import (
+    InvalidRequestFieldsError,
+    ManagementApiError,
+    RegistrationNotFoundError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -53,12 +62,12 @@ class OAuthService:
                 client_common_name=auth_context.client_common_name,
                 token_request_context=token_request_context,
             )
-        except HTTPError as httpError:
-            if 400 <= httpError.response.status_code < 400:
-                raise OAuthInvalidClientError(
-                    description="Requested scopes are not registered for requested organization for this client"
-                )
-            raise httpError
+        except RegistrationNotFoundError as error:
+            raise OAuthInvalidClientError(description=str(error))
+        except InvalidRequestFieldsError as error:
+            raise OAuthInvalidRequestError(description=str(error))
+        except ManagementApiError:
+            raise OAuthServerError("Unable to process current request")
 
         if not set(token_request.sanitized_scopes).issubset(registration_result.allowed_scopes):
             Log.event(
