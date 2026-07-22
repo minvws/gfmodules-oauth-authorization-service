@@ -35,7 +35,6 @@ def _invalid_caller_fields(response: Response, caller_fields: set[str]) -> list[
 
 
 class ManagementApiService:
-        
     def __init__(self, config: ConfigManagementApi) -> None:
         self.config = config
         self._http_service = HttpService(
