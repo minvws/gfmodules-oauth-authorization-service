@@ -45,6 +45,18 @@ class ManagementApiService:
             timeout=config.timeout_seconds,
         )
 
+    def is_healthy(self) -> bool:
+        try:
+            r = self._http_service.do_request(
+                method="GET",
+                sub_route="health",
+            )
+            r.raise_for_status()
+            return True
+        except Exception:
+            logger.exception("ManagementApiService health check failed")
+            return False
+
     def resolve(
         self,
         organization_id: str,
