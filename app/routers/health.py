@@ -1,10 +1,12 @@
 import logging
-from typing import Dict
+from typing import Annotated, Dict
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 
+from app.dependencies import get_management_api_service
 from app.logging.events import Log
+from app.services.management_api.api import ManagementApiService
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -15,10 +17,14 @@ def ok_or_error(value: bool) -> str:
 
 
 @router.get("/health")
-def health() -> JSONResponse:
+def health(
+    management_api_service: Annotated[ManagementApiService, Depends(get_management_api_service)],
+) -> JSONResponse:
     logger.debug("Checking health")
 
-    components: Dict[str, str] = {}
+    components: Dict[str, str] = {
+        "management_api": ok_or_error(management_api_service.is_healthy()),
+    }
     healthy = ok_or_error(all(value == "ok" for value in components.values()))
     content = {"status": healthy, "components": components}
     if healthy == "ok":
