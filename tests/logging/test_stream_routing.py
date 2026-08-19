@@ -12,7 +12,7 @@ from typing import Any, Iterator
 
 import pytest
 
-from app.logging.context import endpoint_var, ip_var, method_var, request_id_var
+from app.logging.context import correlation_id_var, endpoint_var, ip_var, method_var, request_id_var
 from app.logging.events import Log
 from app.logging.filters import AppFilter, LoggingStreams, SiemFilter
 from app.logging.formatter import JsonFormatter
@@ -40,6 +40,7 @@ def streams() -> Iterator[tuple[logging.Logger, io.StringIO, io.StringIO]]:
         ip_var.set("10.0.0.1"),
         endpoint_var.set("/token"),
         method_var.set("POST"),
+        correlation_id_var.set("corr-1"),
     ]
     try:
         yield logger, app_buf, siem_buf
@@ -49,6 +50,7 @@ def streams() -> Iterator[tuple[logging.Logger, io.StringIO, io.StringIO]]:
         ip_var.reset(tokens[1])
         endpoint_var.reset(tokens[2])
         method_var.reset(tokens[3])
+        correlation_id_var.reset(tokens[4])
 
 
 def _messages(buf: io.StringIO) -> list[dict[str, Any]]:
@@ -84,6 +86,7 @@ def test_ca_not_known_withholds_subject_dn_from_siem(
     for msg in (app_msg, siem_msg):
         assert msg["request_id"] == "req-1"
         assert msg["ip"] == "10.0.0.1"
+        assert msg["correlation_id"] == "corr-1"
 
 
 def test_oin_validation_failed_drops_endpoint_from_siem(
