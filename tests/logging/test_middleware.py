@@ -2,7 +2,10 @@ from typing import Any, Iterator
 
 import pytest
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
+from pytest_mock import MockerFixture
+from starlette.requests import Request
 
 from app.logging.context import (
     CLIENT_TRACE_ID_HEADER,
@@ -10,10 +13,22 @@ from app.logging.context import (
     REQUEST_ID_HEADER,
     UNSET,
     correlation_id_var,
+    request_id_var,
 )
-from app.logging.middleware import RequestContextMiddleware
+from app.logging.middleware import RequestContextMiddleware, bind_request_context
 
 CORRELATION_ID = "some-generated-id"
+
+
+def _unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    with bind_request_context(request) as context:
+        response = JSONResponse(
+            status_code=500,
+            content={"correlation_id": correlation_id_var.get(), "request_id": request_id_var.get()},
+        )
+        if context is not None:
+            context.apply_to(response)
+        return response
 
 
 @pytest.fixture
@@ -24,9 +39,14 @@ def client() -> Iterator[TestClient]:
     def echo() -> dict[str, Any]:
         return {"correlation_id": correlation_id_var.get()}
 
-    app.add_middleware(RequestContextMiddleware)
+    @app.get("/boom")
+    def boom() -> dict[str, Any]:
+        raise RuntimeError("kaboom")
 
-    with TestClient(app) as test_client:
+    app.add_middleware(RequestContextMiddleware)
+    app.add_exception_handler(Exception, _unhandled_exception_handler)
+
+    with TestClient(app, raise_server_exceptions=False) as test_client:
         yield test_client
 
 
@@ -82,6 +102,21 @@ def test_client_trace_id_is_echoed_alongside(client: TestClient) -> None:
     assert response.headers[CLIENT_TRACE_ID_HEADER] == "trace-1"
 
 
+def test_context_is_restored_for_an_unhandled_exception(client: TestClient) -> None:
+    response = client.get("/boom", headers={CORRELATION_ID_HEADER: CORRELATION_ID})
+
+    assert response.status_code == 500
+    assert response.json()["correlation_id"] == CORRELATION_ID
+    assert response.json()["request_id"] != UNSET
+
+
+def test_correlation_id_is_echoed_on_a_500(client: TestClient) -> None:
+    response = client.get("/boom", headers={CORRELATION_ID_HEADER: CORRELATION_ID})
+
+    assert response.headers[CORRELATION_ID_HEADER] == CORRELATION_ID
+    assert response.headers[REQUEST_ID_HEADER]
+
+
 def test_context_does_not_leak_between_requests(client: TestClient) -> None:
     client.get("/echo", headers={CORRELATION_ID_HEADER: CORRELATION_ID})
 
@@ -94,3 +129,30 @@ def test_each_request_gets_a_distinct_request_id(client: TestClient) -> None:
     second = client.get("/echo").headers[REQUEST_ID_HEADER]
 
     assert first != second
+
+
+def test_real_app_keeps_correlation_context_on_an_unhandled_exception(
+    fastapi_app: FastAPI,
+    mocker: MockerFixture,
+) -> None:
+    @fastapi_app.get("/__boom")
+    def boom() -> dict[str, Any]:
+        raise RuntimeError("kaboom")
+
+    logged: dict[str, str] = {}
+
+    def capture(*args: Any, **kwargs: Any) -> None:
+        logged["correlation_id"] = correlation_id_var.get()
+        logged["request_id"] = request_id_var.get()
+
+    mocker.patch("app.application.Log.event", side_effect=capture)
+
+    response = TestClient(fastapi_app, raise_server_exceptions=False).get(
+        "/__boom", headers={CORRELATION_ID_HEADER: CORRELATION_ID}
+    )
+
+    assert response.status_code == 500
+    assert response.headers[CORRELATION_ID_HEADER] == CORRELATION_ID
+    assert response.headers[REQUEST_ID_HEADER]
+    assert logged["correlation_id"] == CORRELATION_ID
+    assert logged["request_id"] == response.headers[REQUEST_ID_HEADER]
