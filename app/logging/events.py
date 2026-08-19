@@ -27,6 +27,7 @@ class Log:
     SYS_APP_STOPPED = NVIEvent("100602", logging.INFO, (_APP, _SIEM))
     SYS_APP_CRASHED = NVIEvent("100602", logging.CRITICAL, (_APP, _SIEM))
     SYS_UNHANDLED_EXCEPTION = NVIEvent("100604", logging.ERROR, (_APP,))
+    SYS_MISSING_CORRELATION_ID = NVIEvent("100606", logging.ERROR, (_APP, _SIEM))
     HEALTH_UNHEALTHY = NVIEvent("100600", logging.ERROR, (_APP, _SIEM))
     TOKEN_ISSUED = NVIEvent("094450", logging.INFO, (_APP, _SIEM))
 
