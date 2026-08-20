@@ -250,7 +250,10 @@ def setup_fastapi() -> FastAPI:
     if config.stats.enabled:
         fastapi.add_middleware(StatsdMiddleware, module_name=config.stats.module_name or "default")
 
-    fastapi.add_middleware(RequestContextMiddleware)
+    fastapi.add_middleware(
+        RequestContextMiddleware,
+        correlation_id_expected=config.logging.correlation_id_expected,
+    )
 
     fastapi.add_exception_handler(Exception, _unhandled_exception_handler)
     fastapi.add_exception_handler(OAuthError, _oauth_exceptions)

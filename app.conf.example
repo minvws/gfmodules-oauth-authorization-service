@@ -14,6 +14,8 @@ application_id = oauth-authorization-service
 include_traces = False
 # Whether to display debug logs in the console
 debug_logs_in_console = False
+# Log an error when a request arrives without an X-GF-Correlation-ID header
+correlation_id_expected = False
 
 [telemetry]
 # Telemetry is enabled or not
