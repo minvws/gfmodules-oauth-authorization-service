@@ -22,7 +22,6 @@ def load_config(mock_oauth_config: ConfigOAuth) -> None:
 def use_config(mock_oauth_config: ConfigOAuth) -> Config:
     cfg = SimpleNamespace(
         app=SimpleNamespace(),
-        # oauth=SimpleNamespace(ldn_uzi_enabled=True),
         telemetry=SimpleNamespace(enabled=False),
         stats=SimpleNamespace(enabled=False),
         management_api=SimpleNamespace(mock_enabled=True),

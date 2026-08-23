@@ -24,12 +24,11 @@ description:
       Functies, lokalisatie en addressering' project van het Ministerie van
       Volksgezondheid, Welzijn en Sport. De service biedt OAuth2
       authenticatie en autorisatie voor andere GFModules applicaties. De
-      FastAPI-implementatie ondersteunt UZI Server Certificaten voor
+      FastAPI-implementatie ondersteunt PKIoverheid Server Certificaten voor
       clientidentificatie. Een meegeleverde OAuth-client code maakt
       eenvoudige integratie met FastAPI-applicaties mogelijk.
     features:
       - OAuth2 authenticatie en autorisatie
-      - UZI Server Certificaat integratie
       - OAuth-client code voor FastAPI-applicaties
   en:
     shortDescription: >-
@@ -40,12 +39,11 @@ description:
       Functies, lokalisatie en addressering' project of the Ministry of
       Health, Welfare and Sport. The service provides OAuth2 authentication
       and authorization for other GFModules applications. The FastAPI
-      implementation supports UZI Server Certificates for client
+      implementation supports PKIoverheid Server Certificates for client
       identification. An included OAuth client code enables easy
       integration with FastAPI applications.
     features:
       - OAuth2 authentication and authorization
-      - UZI Server Certificate integration
       - OAuth client code for FastAPI applications
 
 legal:

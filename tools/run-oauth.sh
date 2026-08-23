@@ -3,38 +3,23 @@
 set -e
 
 if [ ! -d "secrets" ] || [ -z "$(ls -A secrets)" ]; then
-  echo "Secrets directory missing or empty. Generating required certificates..."
+  echo "Secrets directory missing or empty. Generate the required certificates..."
   exit 1
 fi
 
-CLIENT_CERT="dummy-ldn.crt"
-SIGNING_CERT="dummy-uzi"
+CLIENT_CERT="dummy-oin.crt"
 
-echo "Generating JWT for LDN using client cert: ${CLIENT_CERT}"
-poetry run python tools/generate-oauth-jwt.py \
-  --mtls-cert secrets/${CLIENT_CERT} \
-  --signing-cert secrets/${SIGNING_CERT}.crt \
-  --signing-key secrets/${SIGNING_CERT}.key \
-  --scope 'epd:read epd:write' \
-  --target-audience 'service.nvi' \
-  --expires-in 86400 \
-  --include-x5c \
-  --token-url 'http://localhost:8532/token' \
-  --out test.jwt
-
-JWT=$(tr -d '\n' <./test.jwt)
 CERT=$(tr -d '\n' <./secrets/${CLIENT_CERT})
 
-echo "Exchanging JWT for OAuth token..."
-# Get OAuth token using the generated JWT and mTLS client cert
+# Get OAuth token
 curl -s -X POST \
   localhost:8532/token \
   -H "Content-Type: application/x-www-form-urlencoded" \
   --data-urlencode "grant_type=client_credentials" \
-  --data-urlencode "scope=foo:bar" \
-  --data-urlencode "client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer" \
-  --data-urlencode "client_assertion=$JWT" \
+  --data-urlencode "scope=epd:read epd:write" \
+  --data-urlencode "source_id=src-001" \
   --data-urlencode "authorized_role=abc" \
+  --data-urlencode "target_audience=service.nvi" \
   -H "x-forwarded-tls-client-verify: SUCCESS" \
   -H "x-forwarded-tls-client-cert: $CERT" \
   -o oauth_token.json
@@ -42,3 +27,4 @@ curl -s -X POST \
 echo "Obtained OAuth token:"
 cat oauth_token.json
 echo ""
+
