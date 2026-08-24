@@ -58,10 +58,16 @@ These are located in the `tools/` directory, and you can run the `generate_dummy
 necessary files in the `secrets/` directory.
 
 ```bash
-./tools/generate_dummy_certs.sh <URA_NUMBER>
+./tools/generate_dummy_certs.sh <OIN_NUMBER>
 ```
 
-Replace `<URA_NUMBER>` with an eight-digit number.
+Replace `<OIN_NUMBER>` with your OIN test value.
+
+The project uses PKIoverheid certificates for mTLS client authentication.
+For more information about PKIoverheid certificates, refer to the [Logius website](https://www.logius.nl/onze-dienstverlening/toegang/pkioverheid).
+
+For testing purposes, certificate requests can be made through organizations listed in the [g4-trial repository](https://github.com/pkioverheid/g4-trial).
+
 
 > [!NOTE]
 > Be sure to start or restart the docker container **after** generating new certificates to ensure that the application picks up the

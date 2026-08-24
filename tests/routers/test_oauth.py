@@ -41,7 +41,6 @@ def management_api_enabled_config(
 ) -> Generator[MagicMock, None, None]:
     mock_config = MagicMock()
     mock_config.management_api.enabled = True
-    mock_config.oauth.ldn_uzi_enabled = False
     fastapi_app.dependency_overrides[get_default_config] = lambda: mock_config
     yield mock_config.oauth
     fastapi_app.dependency_overrides.clear()
