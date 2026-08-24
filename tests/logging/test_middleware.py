@@ -15,20 +15,17 @@ from app.logging.context import (
     correlation_id_var,
     request_id_var,
 )
-from app.logging.middleware import RequestContextMiddleware, bind_request_context
+from app.logging.middleware import RequestContextMiddleware, restore_request_context
 
 CORRELATION_ID = "some-generated-id"
 
 
+@restore_request_context
 def _unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-    with bind_request_context(request) as context:
-        response = JSONResponse(
-            status_code=500,
-            content={"correlation_id": correlation_id_var.get(), "request_id": request_id_var.get()},
-        )
-        if context is not None:
-            context.apply_to(response)
-        return response
+    return JSONResponse(
+        status_code=500,
+        content={"correlation_id": correlation_id_var.get(), "request_id": request_id_var.get()},
+    )
 
 
 @pytest.fixture
@@ -156,3 +153,20 @@ def test_real_app_keeps_correlation_context_on_an_unhandled_exception(
     assert response.headers[REQUEST_ID_HEADER]
     assert logged["correlation_id"] == CORRELATION_ID
     assert logged["request_id"] == response.headers[REQUEST_ID_HEADER]
+
+
+def test_handler_still_responds_when_no_context_was_bound() -> None:
+    # Without RequestContextMiddleware there is nothing to rebind; the handler must not blow up.
+    app = FastAPI()
+
+    @app.get("/boom")
+    def boom() -> dict[str, Any]:
+        raise RuntimeError("kaboom")
+
+    app.add_exception_handler(Exception, _unhandled_exception_handler)
+
+    response = TestClient(app, raise_server_exceptions=False).get("/boom")
+
+    assert response.status_code == 500
+    assert response.json()["correlation_id"] == UNSET
+    assert REQUEST_ID_HEADER not in response.headers

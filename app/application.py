@@ -18,7 +18,7 @@ from app.auth import get_auth_ctx
 from app.config import ConfigApp, get_config
 from app.logging.config_builder import LogConfigBuilder
 from app.logging.events import Log
-from app.logging.middleware import RequestContextMiddleware, bind_request_context
+from app.logging.middleware import RequestContextMiddleware, restore_request_context
 from app.oauth_exceptions import OAuthError
 from app.routers.default import router as default_router
 from app.routers.health import router as health_router
@@ -203,23 +203,18 @@ def _oauth_exceptions(request: Request, exc: Exception) -> JSONResponse:
     )
 
 
+@restore_request_context
 def _unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-    # This handler runs in ServerErrorMiddleware, outside RequestContextMiddleware, so the
-    # per-request context has already been torn down; rebind it to log and answer with it.
-    with bind_request_context(request) as context:
-        Log.event(
-            logger,
-            Log.SYS_UNHANDLED_EXCEPTION,
-            "Unhandled exception",
-            exc_info=exc,
-            error_type=type(exc).__name__,
-            endpoint=request.url.path,
-            method=request.method,
-        )
-        response = JSONResponse(status_code=500, content={"error": "Internal server error"})
-        if context is not None:
-            context.apply_to(response)
-        return response
+    Log.event(
+        logger,
+        Log.SYS_UNHANDLED_EXCEPTION,
+        "Unhandled exception",
+        exc_info=exc,
+        error_type=type(exc).__name__,
+        endpoint=request.url.path,
+        method=request.method,
+    )
+    return JSONResponse(status_code=500, content={"error": "Internal server error"})
 
 
 def setup_fastapi() -> FastAPI:
