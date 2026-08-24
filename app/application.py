@@ -18,7 +18,7 @@ from app.auth import get_auth_ctx
 from app.config import ConfigApp, get_config
 from app.logging.config_builder import LogConfigBuilder
 from app.logging.events import Log
-from app.logging.middleware import RequestContextMiddleware
+from app.logging.middleware import RequestContextMiddleware, restore_request_context
 from app.oauth_exceptions import OAuthError
 from app.routers.default import router as default_router
 from app.routers.health import router as health_router
@@ -203,6 +203,7 @@ def _oauth_exceptions(request: Request, exc: Exception) -> JSONResponse:
     )
 
 
+@restore_request_context
 def _unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     Log.event(
         logger,
