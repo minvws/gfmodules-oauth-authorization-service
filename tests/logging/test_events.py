@@ -1,82 +1,90 @@
 import logging
 
 import pytest
+from gfmodules.logging import DefaultEventCatalogue, LoggingStreams, declared_events
+from gfmodules.logging.testing import assert_catalogue_complete
 
 from app.logging.events import Log
-from app.logging.filters import LoggingStreams
+
+_APP = LoggingStreams.APP
+_SIEM = LoggingStreams.SIEM
 
 
-def test_log_event_attaches_event_id_and_streams(caplog: pytest.LogCaptureFixture) -> None:
-    logger = logging.getLogger("test_events")
-    logger.setLevel(logging.DEBUG)
-    with caplog.at_level(logging.DEBUG, logger="test_events"):
-        Log.event(logger, Log.SYS_APP_STARTED, "started", version="1.0")
-
-    record = caplog.records[-1]
-    assert record.event_id == Log.SYS_APP_STARTED.event_id  # type: ignore
-    assert LoggingStreams.APP in record.stream  # type: ignore
-    assert record.version == "1.0"  # type: ignore
-    assert record.levelno == logging.INFO
+def test_the_catalogue_fills_every_required_slot() -> None:
+    assert_catalogue_complete(Log)
 
 
 @pytest.mark.parametrize(
-    "event,expected_level",
+    "name,event_id",
     [
-        (Log.SYS_APP_STARTED, logging.INFO),
-        (Log.HEALTH_UNHEALTHY, logging.ERROR),
-        (Log.SYS_UNHANDLED_EXCEPTION, logging.ERROR),
+        ("HEALTH_UNHEALTHY", "100600"),
+        ("SYS_APP_STARTED", "100601"),
+        ("SYS_APP_STOPPED", "100602"),
+        ("SYS_APP_CRASHED", "100602"),
+        ("SYS_UNHANDLED_EXCEPTION", "100604"),
+        ("SYS_MISSING_CORRELATION_ID", "100606"),
+        ("TOKEN_ISSUED", "094450"),
+        ("ACCESS_REQUEST", "094500"),
+        ("AUTH_CA_NOT_KNOWN", "094501"),
+        ("FINGERPRINT_MISMATCH", "094502"),
+        ("AUTH_INVALID_REQUEST", "094503"),
+        ("URA_NOT_FOUND", "094504"),
+        ("OIN_VALIDATION_FAILED", "094507"),
     ],
 )
-def test_log_event_uses_event_level(caplog: pytest.LogCaptureFixture, event: object, expected_level: int) -> None:
-    logger = logging.getLogger("test_events_levels")
-    logger.setLevel(logging.DEBUG)
-    with caplog.at_level(logging.DEBUG, logger="test_events_levels"):
-        Log.event(logger, event, "msg")  # type: ignore[arg-type]
-    assert caplog.records[-1].levelno == expected_level
+def test_events_carry_the_id_the_nvi_spec_assigns(name: str, event_id: str) -> None:
+    assert getattr(Log, name).event_id == event_id
 
 
-def test_log_event_attaches_field_streams_for_routed_events(caplog: pytest.LogCaptureFixture) -> None:
-    logger = logging.getLogger("test_events_routing")
-    logger.setLevel(logging.DEBUG)
-    with caplog.at_level(logging.DEBUG, logger="test_events_routing"):
-        Log.event(logger, Log.AUTH_CA_NOT_KNOWN, "ca unknown", cert_issuer_dn="CN=Issuer")
+class TestTheOverriddenSlots:
+    def test_the_started_event_reports_whether_the_management_api_is_mocked(self) -> None:
+        added = set(Log.SYS_APP_STARTED.fields[_APP]) - set(DefaultEventCatalogue.SYS_APP_STARTED.fields[_APP])
+        assert added == {"management_api_mock_enabled"}
 
-    record = caplog.records[-1]
-    field_streams = record.field_streams  # type: ignore[attr-defined]
-    assert field_streams[LoggingStreams.SIEM] == ("cert_issuer_dn", "endpoint")
-    assert "cert_subject_dn" in field_streams[LoggingStreams.APP]
-
-
-def test_invalid_request_emits_error_reason_field(caplog: pytest.LogCaptureFixture) -> None:
-    from app.logging.utils import log_invalid_request
-
-    logger = logging.getLogger("test_events_error_reason")
-    logger.setLevel(logging.DEBUG)
-    with caplog.at_level(logging.DEBUG, logger="test_events_error_reason"):
-        log_invalid_request(logger, reason="scope not in allowed scopes", scope="bad")
-
-    record = caplog.records[-1]
-    assert record.event_id == Log.AUTH_INVALID_REQUEST.event_id  # type: ignore[attr-defined]
-    # spec field name (NVI-AUTH-104), routed to both APP and SIEM
-    assert record.error_reason == "scope not in allowed scopes"  # type: ignore[attr-defined]
+    def test_every_other_system_slot_keeps_the_shared_routing(self) -> None:
+        rerouted = {
+            name
+            for name, event in vars(Log).items()
+            if not name.startswith("_")
+            and name in vars(DefaultEventCatalogue)
+            and event.replace(event_id="") != getattr(DefaultEventCatalogue, name)
+        }
+        assert rerouted == {"SYS_APP_STARTED"}
 
 
-def test_log_event_omits_field_streams_for_plain_events(caplog: pytest.LogCaptureFixture) -> None:
-    logger = logging.getLogger("test_events_plain")
-    logger.setLevel(logging.DEBUG)
-    with caplog.at_level(logging.DEBUG, logger="test_events_plain"):
-        Log.event(logger, Log.SYS_APP_STARTED, "started")
+class TestStreamRoutingIsDeclared:
+    def test_no_event_routes_to_public_inspect(self) -> None:
+        assert [name for name, event in declared_events(Log) if LoggingStreams.PUBLIC_INSPECT in event.streams] == []
 
-    assert not hasattr(caplog.records[-1], "field_streams")
+    def test_every_auth_event_narrows_what_siem_receives(self) -> None:
+        for name, event in declared_events(Log):
+            if name.startswith(("AUTH_", "OIN_", "URA_", "FINGERPRINT_")):
+                assert event.fields, f"{name} routes to SIEM without a field allow-list"
+
+    def test_the_access_record_is_app_only(self) -> None:
+        assert Log.ACCESS_REQUEST.streams == (_APP,)
 
 
-def test_log_event_includes_exc_info(caplog: pytest.LogCaptureFixture) -> None:
-    logger = logging.getLogger("test_events_exc")
-    logger.setLevel(logging.DEBUG)
-    try:
-        raise ValueError("boom")
-    except ValueError as e:
-        with caplog.at_level(logging.DEBUG, logger="test_events_exc"):
-            Log.event(logger, Log.SYS_UNHANDLED_EXCEPTION, "fail", exc_info=e)
+def test_hashing_a_thumbprint_is_stable_and_truncated() -> None:
+    assert Log.hash_thumbprint(None) is None
+    assert Log.hash_thumbprint("") is None
+    digest = Log.hash_thumbprint("AA:BB:CC")
+    assert digest is not None
+    assert len(digest) == 16
+    assert digest == Log.hash_thumbprint("AA:BB:CC")
 
-    assert caplog.records[-1].exc_info is not None
+
+def test_the_invalid_request_helper_emits_the_spec_field_name() -> None:
+    from gfmodules.logging.testing import capture_records
+
+    from app.logging.utils import log_invalid_scope
+
+    logger = logging.getLogger("app.test_events")
+    with capture_records(logger.name) as captured:
+        log_invalid_scope(logger, scope="bad")
+
+    record = captured.entries[-1]
+    assert record.event_id == Log.AUTH_INVALID_REQUEST.event_id
+    assert record.message["error_reason"] == "scope not in allowed scopes"
+    # ``stacklevel`` walks past the helpers, so source names this test.
+    assert record.payload["source"].startswith("test_events:")

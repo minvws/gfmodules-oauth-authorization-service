@@ -4,6 +4,7 @@ import os
 from enum import Enum
 from typing import Any, List, Self
 
+from gfmodules.logging import ConfigLogging
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 logger = logging.getLogger(__name__)
@@ -20,14 +21,6 @@ class LogLevel(str, Enum):
     warning = "warning"
     error = "error"
     critical = "critical"
-
-
-class ConfigLogging(BaseModel):
-    syslog_path: str | None = Field(default=None)
-    application_id: str | None = Field(default=None)
-    include_traces: bool = Field(default=True)
-    debug_logs_in_console: bool = Field(default=False)
-    correlation_id_expected: bool = Field(default=False)
 
 
 class ConfigApp(BaseModel):

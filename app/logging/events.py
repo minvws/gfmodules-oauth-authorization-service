@@ -1,46 +1,35 @@
 import hashlib
 import logging
-from collections.abc import Mapping
-from dataclasses import dataclass, field
-from typing import Any
 
-from app.logging.filters import LoggingStreams
+from gfmodules.logging import DefaultEventCatalogue, LogEvent, LoggingStreams
 
 _APP = LoggingStreams.APP
 _SIEM = LoggingStreams.SIEM
 
-
-@dataclass(frozen=True)
-class NVIEvent:
-    event_id: str
-    level: int
-    streams: tuple[LoggingStreams, ...]
-    # Per-stream allow-list of field names. APP == "stroom 2", SIEM == "stroom 3".
-    # When empty, no per-field routing is applied and every field is sent to all
-    # streams in ``streams`` (used by the System / Health events).
-    fields: Mapping[LoggingStreams, tuple[str, ...]] = field(default_factory=dict)
+_Base = DefaultEventCatalogue
 
 
-class Log:
-    # System / Health (NVI-SYS / NVI-HEALTH)
-    SYS_APP_STARTED = NVIEvent("100601", logging.INFO, (_APP,))
-    SYS_APP_STOPPED = NVIEvent("100602", logging.INFO, (_APP, _SIEM))
-    SYS_APP_CRASHED = NVIEvent("100602", logging.CRITICAL, (_APP, _SIEM))
-    SYS_UNHANDLED_EXCEPTION = NVIEvent("100604", logging.ERROR, (_APP,))
-    SYS_MISSING_CORRELATION_ID = NVIEvent("100606", logging.ERROR, (_APP, _SIEM))
-    HEALTH_UNHEALTHY = NVIEvent("100600", logging.ERROR, (_APP, _SIEM))
-    TOKEN_ISSUED = NVIEvent("094450", logging.INFO, (_APP, _SIEM))
+class Log(_Base):
+    SYS_MISSING_CORRELATION_ID = _Base.SYS_MISSING_CORRELATION_ID.with_id("100606")  # NVI-SYS-006
+    SYS_APP_STARTED = _Base.SYS_APP_STARTED.replace(  # NVI-SYS-001
+        event_id="100601",
+        fields={_APP: ("version", "config_path", "management_api_mock_enabled")},
+    )
+    SYS_APP_STOPPED = _Base.SYS_APP_STOPPED.with_id("100602")  # NVI-SYS-002
+    SYS_APP_CRASHED = _Base.SYS_APP_CRASHED.with_id("100602")  # NVI-SYS-002
+    SYS_UNHANDLED_EXCEPTION = _Base.SYS_UNHANDLED_EXCEPTION.with_id("100604")  # NVI-SYS-004
+    ACCESS_REQUEST = _Base.ACCESS_REQUEST.with_id("094500")  # NVI-AUTH-101
+
+    HEALTH_UNHEALTHY = LogEvent(  # NVI-HEALTH-001
+        "100600",
+        logging.ERROR,
+        (_APP, _SIEM),
+        {_APP: ("component", "status", "error_detail"), _SIEM: ("component", "status")},
+    )
+    TOKEN_ISSUED = LogEvent("094450", logging.INFO, (_APP, _SIEM))
 
     # Authentication / Authorization (NVI-AUTH)
-    # See https://github.com/minvws/gfmodules-coordination-private/issues/995
-    # The ``fields`` map mirrors the "Stroom 2" / "Stroom 3" columns of the spec.
-    ACCESS_REQUEST = NVIEvent(  # NVI-AUTH-101
-        "094500",
-        logging.INFO,
-        (_APP,),
-        {_APP: ("endpoint", "method")},
-    )
-    AUTH_CA_NOT_KNOWN = NVIEvent(  # NVI-AUTH-102
+    AUTH_CA_NOT_KNOWN = LogEvent(  # NVI-AUTH-102
         "094501",
         logging.WARNING,
         (_APP, _SIEM),
@@ -49,7 +38,7 @@ class Log:
             _SIEM: ("cert_issuer_dn", "endpoint"),
         },
     )
-    FINGERPRINT_MISMATCH = NVIEvent(  # NVI-AUTH-103
+    FINGERPRINT_MISMATCH = LogEvent(  # NVI-AUTH-103
         "094502",
         logging.WARNING,
         (_APP, _SIEM),
@@ -58,7 +47,7 @@ class Log:
             _SIEM: ("cert_thumbprint_presented", "endpoint"),
         },
     )
-    AUTH_INVALID_REQUEST = NVIEvent(  # NVI-AUTH-104
+    AUTH_INVALID_REQUEST = LogEvent(  # NVI-AUTH-104
         "094503",
         logging.WARNING,
         (_APP, _SIEM),
@@ -67,7 +56,7 @@ class Log:
             _SIEM: ("error_reason", "endpoint"),
         },
     )
-    URA_NOT_FOUND = NVIEvent(  # NVI-AUTH-105
+    URA_NOT_FOUND = LogEvent(  # NVI-AUTH-105
         "094504",
         logging.WARNING,
         (_APP, _SIEM),
@@ -76,7 +65,7 @@ class Log:
             _SIEM: ("ura_number",),
         },
     )
-    OIN_VALIDATION_FAILED = NVIEvent(  # NVI-AUTH-108
+    OIN_VALIDATION_FAILED = LogEvent(  # NVI-AUTH-108
         "094507",
         logging.WARNING,
         (_APP, _SIEM),
@@ -91,21 +80,3 @@ class Log:
         if not value:
             return None
         return hashlib.sha256(value.encode("ascii")).hexdigest()[:16]
-
-    @staticmethod
-    def event(
-        logger: logging.Logger,
-        event: NVIEvent,
-        message: str,
-        *,
-        exc_info: Any = None,
-        **fields: Any,
-    ) -> None:
-        extra: dict[str, Any] = {
-            "event_id": event.event_id,
-            "stream": list(event.streams),
-        }
-        if event.fields:
-            extra["field_streams"] = event.fields
-        extra.update(fields)
-        logger.log(event.level, message, extra=extra, exc_info=exc_info)
