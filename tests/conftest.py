@@ -1,14 +1,27 @@
 from collections.abc import Generator
 from types import SimpleNamespace
 
+import gfmodules.logging as gflog
 import inject
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from gfmodules.logging import ConfigLogging
+from gfmodules.logging.testing import reset_for_tests
 
 from app.application import create_fastapi_app
 from app.config import Config, ConfigOAuth, set_config
+from app.logging.events import Log
 from tests.test_config import get_test_config
+
+
+@pytest.fixture(autouse=True)
+def logging_catalogue() -> Generator[None, None, None]:
+    gflog.configure(config=ConfigLogging(debug_logs_in_console=True, access_logs=True), loglevel="DEBUG", catalogue=Log)
+    try:
+        yield
+    finally:
+        reset_for_tests()
 
 
 @pytest.fixture()

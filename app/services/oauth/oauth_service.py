@@ -3,6 +3,7 @@ import time
 import uuid
 from typing import Any, Dict
 
+import gfmodules.logging as gflog
 import jwt
 
 from app.config import ConfigOAuth
@@ -70,11 +71,11 @@ class OAuthService:
             raise OAuthServerError("Unable to process current request")
 
         if not set(token_request.sanitized_scopes).issubset(registration_result.allowed_scopes):
-            Log.event(
+            gflog.emit(
                 logger,
                 Log.URA_NOT_FOUND,
                 "No organization was resolved",
-                client_oin=auth_context.client_organization_id,
+                fields={"client_oin": auth_context.client_organization_id},
             )
             raise OAuthInvalidClientError(
                 "Requested scopes are not registered for requested organization for this client"

@@ -1,8 +1,9 @@
+from gfmodules.logging import ConfigLogging
+
 from app.config import (
     Config,
     ConfigApp,
     ConfigJwks,
-    ConfigLogging,
     ConfigManagementApi,
     ConfigOAuth,
     ConfigStats,

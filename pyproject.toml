@@ -28,6 +28,9 @@ python-multipart = ">=0.0.26,<0.0.33"
 cryptography = ">=50.0.0,<51.0.0"
 pyopenssl = "^26.0.0"
 pyhanko-certvalidator = ">=0.30.2,<0.32.0"
+gfmodules-python-logging-library = { git = "https://github.com/minvws/gfmodules-python-logging-library", tag = "v0.2.0", extras = [
+    "fastapi",
+] }
 
 [tool.poetry.group.dev.dependencies]
 mypy = ">=1.20,<3.0"

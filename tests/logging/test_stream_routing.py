@@ -1,168 +1,131 @@
-"""Integration tests for per-field stream routing.
-
-Wires up the APP (stroom 2) and SIEM (stroom 3) handlers the same way
-``LogConfigBuilder`` does and asserts each stream only receives the fields the
-NVI-AUTH spec assigns to it.
-"""
-
-import io
-import json
 import logging
-from typing import Any, Iterator
+from contextlib import ExitStack
+from typing import Any, Callable
 
+import gfmodules.logging as gflog
 import pytest
+from gfmodules.logging import LogEvent, LoggingStreams, bind_context
+from gfmodules.logging.testing import assert_fields_absent, capture_stream
 
-from app.logging.context import correlation_id_var, endpoint_var, ip_var, method_var, request_id_var
 from app.logging.events import Log
-from app.logging.filters import AppFilter, LoggingStreams, SiemFilter
-from app.logging.formatter import JsonFormatter
+
+_LOGGER_NAME = "app.test_stream_routing"
+
+Streams = dict[LoggingStreams, list[dict[str, Any]]]
+Route = Callable[..., Streams]
 
 
 @pytest.fixture
-def streams() -> Iterator[tuple[logging.Logger, io.StringIO, io.StringIO]]:
-    app_buf, siem_buf = io.StringIO(), io.StringIO()
+def route() -> Route:
+    logger = logging.getLogger(_LOGGER_NAME)
 
-    app_handler = logging.StreamHandler(app_buf)
-    app_handler.addFilter(AppFilter())
-    app_handler.setFormatter(JsonFormatter(include_traces=False, stream=LoggingStreams.APP))
+    def _emit(event: LogEvent, message: str, **fields: Any) -> Streams:
+        captured: Streams = {}
+        with ExitStack() as stack:
+            for stream in LoggingStreams:
+                captured[stream] = stack.enter_context(capture_stream(stream, _LOGGER_NAME))
+            with bind_context(
+                {
+                    "request_id": "req-1",
+                    "ip": "10.0.0.1",
+                    "correlation_id": "corr-1",
+                    "endpoint": "/token",
+                    "method": "POST",
+                }
+            ):
+                gflog.emit(logger, event, message, fields={**fields})
+        return captured
 
-    siem_handler = logging.StreamHandler(siem_buf)
-    siem_handler.addFilter(SiemFilter())
-    siem_handler.setFormatter(JsonFormatter(include_traces=False, stream=LoggingStreams.SIEM))
-
-    logger = logging.getLogger("app.test_stream_routing")
-    logger.setLevel(logging.DEBUG)
-    logger.handlers = [app_handler, siem_handler]
-    logger.propagate = False
-
-    tokens = [
-        request_id_var.set("req-1"),
-        ip_var.set("10.0.0.1"),
-        endpoint_var.set("/token"),
-        method_var.set("POST"),
-        correlation_id_var.set("corr-1"),
-    ]
-    try:
-        yield logger, app_buf, siem_buf
-    finally:
-        logger.handlers = []
-        request_id_var.reset(tokens[0])
-        ip_var.reset(tokens[1])
-        endpoint_var.reset(tokens[2])
-        method_var.reset(tokens[3])
-        correlation_id_var.reset(tokens[4])
+    return _emit
 
 
-def _messages(buf: io.StringIO) -> list[dict[str, Any]]:
-    return [json.loads(line)["message"] for line in buf.getvalue().splitlines()]
-
-
-def test_ca_not_known_withholds_subject_dn_from_siem(
-    streams: tuple[logging.Logger, io.StringIO, io.StringIO],
-) -> None:
-    logger, app_buf, siem_buf = streams
-    Log.event(
-        logger,
+def test_ca_not_known_withholds_the_subject_dn_from_siem(route: Route) -> None:
+    streams = route(
         Log.AUTH_CA_NOT_KNOWN,
         "ca not trusted",
         cert_issuer_dn="C=NL,CN=Issuer",
         cert_subject_dn="C=NL,CN=Subject",
     )
+    app, siem = streams[LoggingStreams.APP][0], streams[LoggingStreams.SIEM][0]
 
-    app_msg = _messages(app_buf)[0]
-    siem_msg = _messages(siem_buf)[0]
+    assert app["cert_issuer_dn"] == "C=NL,CN=Issuer"
+    assert app["cert_subject_dn"] == "C=NL,CN=Subject"
+    assert app["endpoint"] == "/token"
 
-    # APP (stroom 2) gets issuer + subject + endpoint
-    assert app_msg["cert_issuer_dn"] == "C=NL,CN=Issuer"
-    assert app_msg["cert_subject_dn"] == "C=NL,CN=Subject"
-    assert app_msg["endpoint"] == "/token"
-
-    # SIEM (stroom 3) gets issuer + endpoint, but NOT the subject DN
-    assert siem_msg["cert_issuer_dn"] == "C=NL,CN=Issuer"
-    assert siem_msg["endpoint"] == "/token"
-    assert "cert_subject_dn" not in siem_msg
-
-    # correlation metadata is retained in both
-    for msg in (app_msg, siem_msg):
-        assert msg["request_id"] == "req-1"
-        assert msg["ip"] == "10.0.0.1"
-        assert msg["correlation_id"] == "corr-1"
+    assert siem["cert_issuer_dn"] == "C=NL,CN=Issuer"
+    assert siem["endpoint"] == "/token"
+    assert_fields_absent([siem], "cert_subject_dn")
 
 
-def test_oin_validation_failed_drops_endpoint_from_siem(
-    streams: tuple[logging.Logger, io.StringIO, io.StringIO],
-) -> None:
-    logger, app_buf, siem_buf = streams
-    Log.event(logger, Log.OIN_VALIDATION_FAILED, "oin invalid", oin_value_presented="bad-oin")
+def test_correlation_metadata_survives_the_allow_list_on_every_stream(route: Route) -> None:
+    streams = route(Log.AUTH_CA_NOT_KNOWN, "ca not trusted", cert_issuer_dn="C=NL,CN=Issuer")
 
-    app_msg = _messages(app_buf)[0]
-    siem_msg = _messages(siem_buf)[0]
-
-    assert app_msg["oin_value_presented"] == "bad-oin"
-    assert app_msg["endpoint"] == "/token"  # endpoint allowed for APP
-
-    assert siem_msg["oin_value_presented"] == "bad-oin"
-    assert "endpoint" not in siem_msg  # endpoint NOT in SIEM allow-list for 108
+    for message in (streams[LoggingStreams.APP][0], streams[LoggingStreams.SIEM][0]):
+        assert message["request_id"] == "req-1"
+        assert message["ip"] == "10.0.0.1"
+        assert message["correlation_id"] == "corr-1"
 
 
-def test_invalid_request_drops_method_and_ura_from_siem(
-    streams: tuple[logging.Logger, io.StringIO, io.StringIO],
-) -> None:
-    logger, app_buf, siem_buf = streams
-    Log.event(
-        logger,
+def test_oin_validation_failure_drops_the_endpoint_from_siem(route: Route) -> None:
+    streams = route(Log.OIN_VALIDATION_FAILED, "oin invalid", oin_value_presented="bad-oin")
+    app, siem = streams[LoggingStreams.APP][0], streams[LoggingStreams.SIEM][0]
+
+    assert app["oin_value_presented"] == "bad-oin"
+    assert app["endpoint"] == "/token"
+
+    assert siem["oin_value_presented"] == "bad-oin"
+    assert_fields_absent([siem], "endpoint")
+
+
+def test_an_invalid_request_keeps_the_ura_and_method_out_of_siem(route: Route) -> None:
+    streams = route(
         Log.AUTH_INVALID_REQUEST,
         "bad request",
         error_reason="scope_missing",
         ura_number="12345678",
     )
+    app, siem = streams[LoggingStreams.APP][0], streams[LoggingStreams.SIEM][0]
 
-    app_msg = _messages(app_buf)[0]
-    siem_msg = _messages(siem_buf)[0]
+    assert app["error_reason"] == "scope_missing"
+    assert app["ura_number"] == "12345678"
+    assert app["method"] == "POST"
 
-    # APP keeps error_reason, ura_number, endpoint, method
-    assert app_msg["error_reason"] == "scope_missing"
-    assert app_msg["ura_number"] == "12345678"
-    assert app_msg["method"] == "POST"
-
-    # SIEM only keeps error_reason + endpoint
-    assert siem_msg["error_reason"] == "scope_missing"
-    assert siem_msg["endpoint"] == "/token"
-    assert "ura_number" not in siem_msg
-    assert "method" not in siem_msg
+    assert siem["error_reason"] == "scope_missing"
+    assert siem["endpoint"] == "/token"
+    assert_fields_absent([siem], "ura_number", "method")
 
 
-def test_access_request_goes_to_app_only(
-    streams: tuple[logging.Logger, io.StringIO, io.StringIO],
-) -> None:
-    logger, app_buf, siem_buf = streams
-    Log.event(logger, Log.ACCESS_REQUEST, "access", status_code=200, duration_ms=5)
+def test_fields_no_stream_allow_lists_reach_neither(route: Route) -> None:
+    streams = route(Log.URA_NOT_FOUND, "no ura", ura_number="12345678", oin="00000001000000000001")
+    app, siem = streams[LoggingStreams.APP][0], streams[LoggingStreams.SIEM][0]
 
-    app_msg = _messages(app_buf)[0]
-    assert app_msg["endpoint"] == "/token"
-    assert app_msg["method"] == "POST"
-    # off-spec extras are not forwarded to the stream
-    assert "status_code" not in app_msg
-    assert "duration_ms" not in app_msg
-
-    # ACCESS_REQUEST is APP-only (stroom 3 == "-")
-    assert siem_buf.getvalue() == ""
+    assert app["ura_number"] == "12345678"
+    assert app["endpoint"] == "/token"
+    assert siem["ura_number"] == "12345678"
+    assert_fields_absent([app, siem], "oin")
+    assert_fields_absent([siem], "endpoint")
 
 
-def test_unfiltered_fields_off_spec_extras_dropped_from_both_streams(
-    streams: tuple[logging.Logger, io.StringIO, io.StringIO],
-) -> None:
-    logger, app_buf, siem_buf = streams
-    Log.event(logger, Log.URA_NOT_FOUND, "no ura", ura_number="12345678", oin="00000001000000000001")
+def test_the_access_record_reaches_app_only_and_now_carries_status_and_duration(route: Route) -> None:
+    streams = route(Log.ACCESS_REQUEST, "access", status_code=200, duration_ms=5)
 
-    app_msg = _messages(app_buf)[0]
-    siem_msg = _messages(siem_buf)[0]
+    app = streams[LoggingStreams.APP][0]
+    assert app["endpoint"] == "/token"
+    assert app["method"] == "POST"
+    assert app["status_code"] == 200
+    assert app["duration_ms"] == 5
 
-    # ura_number is in both; endpoint only in APP; off-spec `oin` dropped from both streams
-    assert app_msg["ura_number"] == "12345678"
-    assert app_msg["endpoint"] == "/token"
-    assert "oin" not in app_msg
+    assert streams[LoggingStreams.SIEM] == []
 
-    assert siem_msg["ura_number"] == "12345678"
-    assert "endpoint" not in siem_msg
-    assert "oin" not in siem_msg
+
+def test_a_missing_correlation_id_reaches_the_app_stream_only(route: Route) -> None:
+    streams = route(Log.SYS_MISSING_CORRELATION_ID, "no correlation id")
+
+    assert streams[LoggingStreams.APP][0]["endpoint"] == "/token"
+    assert streams[LoggingStreams.SIEM] == []
+
+
+def test_nothing_reaches_the_public_inspect_stream(route: Route) -> None:
+    streams = route(Log.TOKEN_ISSUED, "token issued", client_id="client-1")
+
+    assert streams[LoggingStreams.PUBLIC_INSPECT] == []
