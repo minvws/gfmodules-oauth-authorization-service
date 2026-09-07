@@ -178,14 +178,6 @@ def get_config(path: str | None = None) -> Config:
     ini_data = read_ini_file(path)
 
     try:
-        # Convert logging.stream_paths to a list of strings
-        if (
-            "logging" in ini_data
-            and "stream_paths" in ini_data["logging"]
-            and isinstance(ini_data["logging"]["stream_paths"], str)
-        ):
-            ini_data["logging"]["stream_paths"] = [i.strip() for i in ini_data["logging"]["stream_paths"].split(",")]
-
         _CONFIG = Config.model_validate(ini_data)
     except ValidationError as e:
         raise e
