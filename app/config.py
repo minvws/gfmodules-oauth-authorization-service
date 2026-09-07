@@ -177,6 +177,16 @@ def get_config(path: str | None = None) -> Config:
         ):
             ini_data["logging"]["stream_paths"] = [i.strip() for i in ini_data["logging"]["stream_paths"].split(",")]
 
+        # Convert logging.console_streams to a list of strings
+        if (
+            "logging" in ini_data
+            and "console_streams" in ini_data["logging"]
+            and isinstance(ini_data["logging"]["console_streams"], str)
+        ):
+            ini_data["logging"]["console_streams"] = [
+                i.strip() for i in ini_data["logging"]["console_streams"].split(",")
+            ]
+
         _CONFIG = Config.model_validate(ini_data)
     except ValidationError as e:
         raise e
