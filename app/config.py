@@ -4,7 +4,8 @@ import os
 from enum import Enum
 from typing import Any, List, Self
 
-from gfmodules.logging import ConfigLogging
+from gfmodules.logging import ConfigLogging as GFConfigLogging
+from gfmodules.logging.ini import split_comma_separated
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 logger = logging.getLogger(__name__)
@@ -116,6 +117,10 @@ class ConfigJwks(BaseModel):
     active_kid: str = Field(default="")
 
 
+class ConfigLogging(GFConfigLogging):
+    _split_console_streams = field_validator("console_streams", mode="before")(split_comma_separated())
+
+
 class Config(BaseModel):
     app: ConfigApp
     logging: ConfigLogging
@@ -169,14 +174,6 @@ def get_config(path: str | None = None) -> Config:
     ini_data = read_ini_file(path)
 
     try:
-        # Convert logging.stream_paths to a list of strings
-        if (
-            "logging" in ini_data
-            and "stream_paths" in ini_data["logging"]
-            and isinstance(ini_data["logging"]["stream_paths"], str)
-        ):
-            ini_data["logging"]["stream_paths"] = [i.strip() for i in ini_data["logging"]["stream_paths"].split(",")]
-
         _CONFIG = Config.model_validate(ini_data)
     except ValidationError as e:
         raise e

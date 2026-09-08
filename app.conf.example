@@ -14,8 +14,9 @@ application_id = oauth-authorization-service
 access_logs = True
 # Include exception/stack traces in JSON logs
 include_traces = False
-# Whether to display debug logs in the console
-debug_logs_in_console = False
+# Comma-separated list of streams to also print to stdout. Valid values:
+# app, siem, debug. Leave empty to silence stdout entirely.
+console_streams = app
 # Log an error when a request arrives without an X-GF-Correlation-ID header
 correlation_id_expected = False
 # Read the client ip from X-Forwarded-For. The header is set by the caller, so
