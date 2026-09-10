@@ -10,6 +10,8 @@ syslog_path = syslog:5514
 # Identifies this application in the JSON records (application_id field),
 # so the log server can tell apart applications sharing the channel.
 application_id = oauth-authorization-service
+# Emit an access record per request.
+access_logs = True
 # Include exception/stack traces in JSON logs
 include_traces = False
 # Comma-separated list of streams to also print to stdout. Valid values:
