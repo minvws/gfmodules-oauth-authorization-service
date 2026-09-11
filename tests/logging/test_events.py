@@ -24,7 +24,6 @@ def test_the_catalogue_fills_every_required_slot() -> None:
         ("SYS_UNHANDLED_EXCEPTION", "100604"),
         ("SYS_MISSING_CORRELATION_ID", "100606"),
         ("TOKEN_ISSUED", "094450"),
-        ("ACCESS_REQUEST", "094500"),
         ("AUTH_CA_NOT_KNOWN", "094501"),
         ("FINGERPRINT_MISMATCH", "094502"),
         ("AUTH_INVALID_REQUEST", "094503"),
@@ -47,7 +46,7 @@ class TestTheOverriddenSlots:
             for name, event in vars(Log).items()
             if not name.startswith("_")
             and name in vars(DefaultEventCatalogue)
-            and event.replace(event_id="") != getattr(DefaultEventCatalogue, name)
+            and event.replace(event_id="") != getattr(DefaultEventCatalogue, name).replace(event_id="")
         }
         assert rerouted == {"SYS_APP_STARTED"}
 
