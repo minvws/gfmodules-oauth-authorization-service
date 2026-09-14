@@ -1,420 +1,342 @@
-import base64
 import datetime
-import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from unittest.mock import Mock
 
 import pytest
 from cryptography import x509
-from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from cryptography.x509.oid import NameOID
+from jwcrypto import jwk, jwt
 
 from app.config import ConfigJwks
-from app.services.jwks import (
-    JwksService,
-    _b64url_uint,
-    _load_rsa_pub_from_pem,
-)
+from app.services.jwks import MAX_PEM_SIZE, JwksService
+
+PRIVATE_JWK_PARAMETERS = {"d", "p", "q", "dp", "dq", "qi"}
 
 
 @pytest.fixture
-def rsa_private_key():
-    return rsa.generate_private_key(public_exponent=65537, key_size=2048, backend=default_backend())
+def rsa_private_keys() -> dict[str, rsa.RSAPrivateKey]:
+    return {
+        "key1": rsa.generate_private_key(public_exponent=65537, key_size=2048),
+        "key2": rsa.generate_private_key(public_exponent=65537, key_size=2048),
+    }
 
 
-@pytest.fixture
-def rsa_certificate(rsa_private_key):
-    subject = issuer = x509.Name(
-        [
-            x509.NameAttribute(NameOID.COUNTRY_NAME, "NL"),
-            x509.NameAttribute(NameOID.STATE_OR_PROVINCE_NAME, "North Holland"),
-            x509.NameAttribute(NameOID.LOCALITY_NAME, "Amsterdam"),
-            x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Test Corp"),
-            x509.NameAttribute(NameOID.COMMON_NAME, "test.example.com"),
-        ]
-    )
-
-    cert = (
+def _certificate(private_key: rsa.RSAPrivateKey) -> x509.Certificate:
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "test.example.com")])
+    now = datetime.datetime.now(datetime.UTC)
+    return (
         x509.CertificateBuilder()
-        .subject_name(subject)
-        .issuer_name(issuer)
-        .public_key(rsa_private_key.public_key())
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(private_key.public_key())
         .serial_number(x509.random_serial_number())
-        .not_valid_before(datetime.datetime.now(datetime.UTC))
-        .not_valid_after(datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=365))
-        .sign(rsa_private_key, hashes.SHA256(), default_backend())
+        .not_valid_before(now)
+        .not_valid_after(now + datetime.timedelta(days=1))
+        .sign(private_key, hashes.SHA256())
     )
 
-    return cert
+
+def _private_pem(private_key: rsa.RSAPrivateKey) -> bytes:
+    return private_key.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    )
+
+
+def _public_pem(private_key: rsa.RSAPrivateKey) -> bytes:
+    return private_key.public_key().public_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo,
+    )
 
 
 @pytest.fixture
-def temp_cert_dir(tmp_path, rsa_private_key, rsa_certificate):
+def cert_dir(tmp_path: Path, rsa_private_keys: dict[str, rsa.RSAPrivateKey]) -> Path:
     cert_dir = tmp_path / "certs"
     cert_dir.mkdir()
-
-    # Create key1 private key
-    key1_path = cert_dir / "key1.key"
-    key1_pem = rsa_private_key.private_bytes(
-        encoding=serialization.Encoding.PEM,
-        format=serialization.PrivateFormat.PKCS8,
-        encryption_algorithm=serialization.NoEncryption(),
-    )
-    key1_path.write_bytes(key1_pem)
-
-    # Create key1 certificate
-    key1_pub_path = cert_dir / "key1.pub"
-    cert_pem = rsa_certificate.public_bytes(serialization.Encoding.PEM)
-    key1_pub_path.write_bytes(cert_pem)
-
-    # Create key2 with different RSA key
-    key2_private = rsa.generate_private_key(public_exponent=65537, key_size=2048, backend=default_backend())
-
-    key2_path = cert_dir / "key2.key"
-    key2_pem = key2_private.private_bytes(
-        encoding=serialization.Encoding.PEM,
-        format=serialization.PrivateFormat.PKCS8,
-        encryption_algorithm=serialization.NoEncryption(),
-    )
-    key2_path.write_bytes(key2_pem)
-
-    # Create key2 public key (not certificate)
-    key2_pub_path = cert_dir / "key2.pub"
-    key2_pub_pem = key2_private.public_key().public_bytes(
-        encoding=serialization.Encoding.PEM, format=serialization.PublicFormat.SubjectPublicKeyInfo
-    )
-    key2_pub_path.write_bytes(key2_pub_pem)
-
+    (cert_dir / "key1.key").write_bytes(_private_pem(rsa_private_keys["key1"]))
+    (cert_dir / "key1.pub").write_bytes(_certificate(rsa_private_keys["key1"]).public_bytes(serialization.Encoding.PEM))
+    (cert_dir / "key2.key").write_bytes(_private_pem(rsa_private_keys["key2"]))
+    (cert_dir / "key2.pub").write_bytes(_public_pem(rsa_private_keys["key2"]))
     return cert_dir
 
 
 @pytest.fixture
-def mock_config(temp_cert_dir):
-    config = Mock(spec=ConfigJwks)
-    config.active_kid = "key1"
-    config.kid_list = "key1 key2"
-    config.cert_dir = str(temp_cert_dir)
-    return config
+def service(cert_dir: Path) -> JwksService:
+    return JwksService(ConfigJwks(cert_dir=str(cert_dir), kid_list="key2 key1", active_kid="key1"))
 
 
-@pytest.fixture
-def jwks_service(mock_config):
-    return JwksService(mock_config)
+def test_get_jwks_accepts_certificate_and_public_pem_in_configured_order(service: JwksService) -> None:
+    result = service.get_jwks()
+
+    assert [key["kid"] for key in result["keys"]] == ["key2", "key1"]
+    for key in result["keys"]:
+        assert set(key) == {"kty", "kid", "use", "alg", "n", "e"}
+        assert key["kty"] == "RSA"
+        assert key["use"] == "sig"
+        assert key["alg"] == "PS256"
+        assert PRIVATE_JWK_PARAMETERS.isdisjoint(key)
 
 
-class TestJwksServiceInit:
-    def test_init_stores_config(self, mock_config):
-        service = JwksService(mock_config)
-        assert service.config == mock_config
+def test_get_signing_key_returns_configured_private_rsa_jwk(service: JwksService) -> None:
+    signing_key = service.get_signing_key("key1")
+
+    assert isinstance(signing_key, jwk.JWK)
+    assert signing_key["kty"] == "RSA"
+    assert signing_key.has_private
+    assert signing_key["kid"] == "key1"
+    assert signing_key["use"] == "sig"
+    assert signing_key["alg"] == "PS256"
 
 
-class TestGetActiveKid:
-    def test_get_active_kid(self, jwks_service, mock_config):
-        result = jwks_service.get_active_kid()
-        assert result == "key1"
-        assert result == mock_config.active_kid
+def test_repeated_private_key_loads_return_the_same_cached_jwk(service: JwksService) -> None:
+    first = service.get_signing_key("key1")
+    second = service.get_signing_key("key1")
 
-    def test_get_active_kid_different_value(self, mock_config):
-        mock_config.active_kid = "key3"
-        service = JwksService(mock_config)
-        result = service.get_active_kid()
-        assert result == "key3"
+    assert second is first
 
 
-class TestGetJwks:
-    def test_get_jwks_structure(self, jwks_service):
-        result = jwks_service.get_jwks()
-        assert isinstance(result, dict)
-        assert "keys" in result
-        assert isinstance(result["keys"], list)
+def test_public_and_private_files_form_a_ps256_signing_pair(service: JwksService) -> None:
+    token = jwt.JWT(header={"alg": "PS256", "kid": "key1"}, claims={"sub": "subject"}, algs=["PS256"])
+    token.make_signed_token(service.get_signing_key("key1"))
+    public_key = jwk.JWK(**service.get_jwks()["keys"][1])
 
-    def test_get_jwks_multiple_keys(self, jwks_service):
-        result = jwks_service.get_jwks()
-        assert len(result["keys"]) == 2
+    verified = jwt.JWT(jwt=token.serialize(), key=public_key, algs=["PS256"], check_claims=False)
 
-    def test_get_jwks_key_properties(self, jwks_service):
-        result = jwks_service.get_jwks()
-
-        for key in result["keys"]:
-            assert key["kty"] == "RSA"
-            assert key["use"] == "sig"
-            assert key["alg"] == "RS256"
-            assert "kid" in key
-            assert "n" in key  # Modulus
-            assert "e" in key  # Exponent
-
-    def test_get_jwks_kid_values(self, jwks_service):
-        result = jwks_service.get_jwks()
-        kids = [key["kid"] for key in result["keys"]]
-        assert "key1" in kids
-        assert "key2" in kids
-
-    def test_get_jwks_modulus_exponent_format(self, jwks_service):
-        result = jwks_service.get_jwks()
-
-        for key in result["keys"]:
-            assert isinstance(key["n"], str)
-            assert isinstance(key["e"], str)
-            assert "=" not in key["n"]  # No padding
-            assert "=" not in key["e"]  # No padding
-            for char in key["n"]:
-                assert char in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
-
-    def test_get_jwks_single_key(self, mock_config):
-        mock_config.kid_list = "key1"
-        service = JwksService(mock_config)
-
-        result = service.get_jwks()
-        assert len(result["keys"]) == 1
-        assert result["keys"][0]["kid"] == "key1"
-
-    def test_get_jwks_missing_pub_file(self, mock_config):
-        mock_config.kid_list = "nonexistent"
-        service = JwksService(mock_config)
-
-        with pytest.raises(Exception):  # FileNotFoundError or similar
-            service.get_jwks()
+    assert verified.claims == '{"sub":"subject"}'
+    assert not public_key.has_private
 
 
-class TestGetPrivateKey:
-    def test_get_private_key_success(self, jwks_service):
-        key = jwks_service.get_private_key("key1")
-        assert isinstance(key, rsa.RSAPrivateKey)
+@pytest.mark.parametrize("kid", ["../secret", "nested/key", "key.pem", "key space", ""])
+def test_get_signing_key_rejects_invalid_or_traversal_kids(service: JwksService, kid: str) -> None:
+    with pytest.raises(ValueError, match="^Invalid kid:"):
+        service.get_signing_key(kid)
 
-    def test_get_private_key_different_kid(self, jwks_service):
-        key1 = jwks_service.get_private_key("key1")
-        key2 = jwks_service.get_private_key("key2")
-        assert key1.public_key().public_numbers().n != key2.public_key().public_numbers().n
 
-    def test_get_private_key_missing_file(self, jwks_service):
-        with pytest.raises(FileNotFoundError):
-            jwks_service.get_private_key("nonexistent")
+@pytest.mark.parametrize("kid", ["../secret", "nested/key", "key.pem"])
+def test_get_jwks_rejects_invalid_or_traversal_kids(cert_dir: Path, kid: str) -> None:
+    service = JwksService(ConfigJwks(cert_dir=str(cert_dir), kid_list=kid, active_kid="key1"))
 
-    def test_get_private_key_invalid_format(self, mock_config, temp_cert_dir):
-        ec_key = ec.generate_private_key(ec.SECP256R1(), default_backend())
-        ec_key_path = temp_cert_dir / "ec_key.key"
-        ec_key_pem = ec_key.private_bytes(
-            encoding=serialization.Encoding.PEM,
-            format=serialization.PrivateFormat.PKCS8,
-            encryption_algorithm=serialization.NoEncryption(),
+    with pytest.raises(ValueError, match="^Invalid kid:"):
+        service.get_jwks()
+
+
+@pytest.mark.parametrize("suffix", ["pub", "key"])
+def test_rejects_ec_keys(cert_dir: Path, suffix: str) -> None:
+    ec_key = ec.generate_private_key(ec.SECP256R1())
+    pem = (
+        ec_key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+        if suffix == "pub"
+        else ec_key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
         )
-        ec_key_path.write_bytes(ec_key_pem)
+    )
+    (cert_dir / f"ec.{suffix}").write_bytes(pem)
+    service = JwksService(ConfigJwks(cert_dir=str(cert_dir), kid_list="ec", active_kid="ec"))
 
-        service = JwksService(mock_config)
-
-        with pytest.raises(ValueError) as exc_info:
-            service.get_private_key("ec_key")
-
-        assert "does not contain an RSA private key" in str(exc_info.value)
-
-    def test_get_private_key_can_sign(self, jwks_service):
-        from cryptography.hazmat.primitives import hashes
-        from cryptography.hazmat.primitives.asymmetric import padding
-
-        key = jwks_service.get_private_key("key1")
-        message = b"test message"
-
-        # Should be able to sign
-        signature = key.sign(message, padding.PKCS1v15(), hashes.SHA256())
-        assert signature is not None
-        assert len(signature) > 0
+    operation = service.get_jwks if suffix == "pub" else lambda: service.get_signing_key("ec")
+    with pytest.raises(ValueError, match=rf"ec\.{suffix} does not contain a valid RSA key$"):
+        operation()
 
 
-class TestLoadRsaPubFromPem:
-    def test_load_from_certificate(self, tmp_path, rsa_certificate):
-        cert_path = tmp_path / "test.pem"
-        cert_pem = rsa_certificate.public_bytes(serialization.Encoding.PEM)
-        cert_path.write_bytes(cert_pem)
+def test_public_file_rejects_private_key(cert_dir: Path, rsa_private_keys: dict[str, rsa.RSAPrivateKey]) -> None:
+    (cert_dir / "wrong.pub").write_bytes(_private_pem(rsa_private_keys["key1"]))
+    service = JwksService(ConfigJwks(cert_dir=str(cert_dir), kid_list="wrong", active_kid="key1"))
 
-        pub, cert = _load_rsa_pub_from_pem(Path(cert_path))
-        assert isinstance(pub, rsa.RSAPublicKey)
-        assert cert is not None
-        assert isinstance(cert, x509.Certificate)
-
-    def test_load_from_public_key(self, tmp_path, rsa_private_key):
-        pub_key_path = tmp_path / "test.pub"
-        pub_pem = rsa_private_key.public_key().public_bytes(
-            encoding=serialization.Encoding.PEM, format=serialization.PublicFormat.SubjectPublicKeyInfo
-        )
-        pub_key_path.write_bytes(pub_pem)
-
-        pub, cert = _load_rsa_pub_from_pem(Path(pub_key_path))
-        assert isinstance(pub, rsa.RSAPublicKey)
-        assert cert is None
-
-    def test_load_non_rsa_key(self, tmp_path):
-        ec_key = ec.generate_private_key(ec.SECP256R1(), default_backend())
-        ec_key_path = tmp_path / "ec.key"
-        ec_pem = ec_key.private_bytes(
-            encoding=serialization.Encoding.PEM,
-            format=serialization.PrivateFormat.PKCS8,
-            encryption_algorithm=serialization.NoEncryption(),
-        )
-        ec_key_path.write_bytes(ec_pem)
-
-        with pytest.raises(ValueError) as exc_info:
-            _load_rsa_pub_from_pem(Path(ec_key_path))
-
-        assert "does not contain an RSA " in str(exc_info.value)
-
-    def test_load_missing_file(self):
-        with pytest.raises(FileNotFoundError):
-            _load_rsa_pub_from_pem(Path("/nonexistent/path.pem"))
+    with pytest.raises(ValueError, match=r"wrong\.pub does not contain a valid RSA key$"):
+        service.get_jwks()
 
 
-class TestB64urlUint:
-    def test_encode_zero(self):
-        result = _b64url_uint(0)
-        assert isinstance(result, str)
-        assert result == "AA"  # 0x00 in base64url
+def test_private_file_rejects_public_key(cert_dir: Path, rsa_private_keys: dict[str, rsa.RSAPrivateKey]) -> None:
+    (cert_dir / "wrong.key").write_bytes(_public_pem(rsa_private_keys["key1"]))
+    service = JwksService(ConfigJwks(cert_dir=str(cert_dir)))
 
-    def test_encode_small_number(self):
-        result = _b64url_uint(65537)  # Common RSA exponent
-        assert isinstance(result, str)
-        assert "=" not in result  # No padding
-
-    def test_encode_large_number(self):
-        large_num = 2**2048 - 1  # Large number similar to RSA modulus
-
-        result = _b64url_uint(large_num)
-        assert isinstance(result, str)
-        assert len(result) > 0
-        assert "=" not in result  # No padding
-
-    def test_encode_negative_number(self):
-        with pytest.raises(ValueError) as exc_info:
-            _b64url_uint(-1)
-        assert "non-negative" in str(exc_info.value)
-
-    def test_encode_one(self):
-        result = _b64url_uint(1)
-        assert isinstance(result, str)
-        assert result == "AQ"  # 0x01 in base64url
-
-    def test_encode_255(self):
-        result = _b64url_uint(255)
-        assert isinstance(result, str)
-        assert result == "_w"  # 0xFF in base64url (urlsafe)
-
-    def test_encode_256(self):
-        result = _b64url_uint(256)
-        assert isinstance(result, str)
-        assert len(result) > 0
-
-    def test_encode_deterministic(self):
-        num = 12345
-
-        result1 = _b64url_uint(num)
-        result2 = _b64url_uint(num)
-        assert result1 == result2
-
-    def test_encode_decode_roundtrip(self):
-        original = 65537
-
-        encoded = _b64url_uint(original)
-        # Add padding if needed for decoding
-        padding = "=" * (-len(encoded) % 4)
-        decoded_bytes = base64.urlsafe_b64decode(encoded + padding)
-        decoded = int.from_bytes(decoded_bytes, "big")
-        assert decoded == original
-
-    def test_no_padding_in_output(self):
-        test_numbers = [0, 1, 255, 256, 65537, 2**16, 2**32, 2**64]
-
-        for num in test_numbers:
-            result = _b64url_uint(num)
-            assert "=" not in result
+    with pytest.raises(ValueError, match=r"wrong\.key does not contain a valid RSA key$"):
+        service.get_signing_key("wrong")
 
 
-class TestJwksIntegration:
-    def test_jwks_matches_private_key(self, jwks_service):
-        jwks = jwks_service.get_jwks()
-        private_key = jwks_service.get_private_key("key1")
+@pytest.mark.parametrize("suffix", ["pub", "key"])
+def test_malformed_files_have_normalized_errors(cert_dir: Path, suffix: str) -> None:
+    (cert_dir / f"broken.{suffix}").write_bytes(b"not a PEM")
+    service = JwksService(ConfigJwks(cert_dir=str(cert_dir), kid_list="broken", active_kid="broken"))
 
-        # Find key1 in JWKS
-        key1_jwk = next(k for k in jwks["keys"] if k["kid"] == "key1")
-
-        # Get public numbers from private key
-        public_numbers = private_key.public_key().public_numbers()
-
-        # Decode JWK modulus and exponent
-        n_bytes = base64.urlsafe_b64decode(key1_jwk["n"] + "===")
-        e_bytes = base64.urlsafe_b64decode(key1_jwk["e"] + "===")
-
-        jwk_n = int.from_bytes(n_bytes, "big")
-        jwk_e = int.from_bytes(e_bytes, "big")
-
-        # Should match
-        assert jwk_n == public_numbers.n
-        assert jwk_e == public_numbers.e
-
-    def test_can_verify_with_jwks_key(self, jwks_service):
-        from cryptography.hazmat.primitives import hashes
-        from cryptography.hazmat.primitives.asymmetric import padding
-
-        # Sign with private key
-        private_key = jwks_service.get_private_key("key1")
-        message = b"test message"
-        signature = private_key.sign(message, padding.PKCS1v15(), hashes.SHA256())
-
-        # Get public key from JWKS
-        jwks = jwks_service.get_jwks()
-        key1_jwk = next(k for k in jwks["keys"] if k["kid"] == "key1")
-
-        # Reconstruct public key from JWKS
-        n_bytes = base64.urlsafe_b64decode(key1_jwk["n"] + "===")
-        e_bytes = base64.urlsafe_b64decode(key1_jwk["e"] + "===")
-        n = int.from_bytes(n_bytes, "big")
-        e = int.from_bytes(e_bytes, "big")
-
-        from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicNumbers
-
-        public_numbers = RSAPublicNumbers(e, n)
-        public_key = public_numbers.public_key(default_backend())
-
-        # Verify signature
-        public_key.verify(signature, message, padding.PKCS1v15(), hashes.SHA256())  # Should not raise
-
-    def test_jwks_output_is_valid_json(self, jwks_service):
-        jwks = jwks_service.get_jwks()
-
-        # Should be able to serialize to JSON
-        json_str = json.dumps(jwks)
-
-        # Should be able to deserialize
-        parsed = json.loads(json_str)
-        assert parsed == jwks
-
-    def test_multiple_keys_have_unique_kids(self, jwks_service):
-        jwks = jwks_service.get_jwks()
-
-        kids = [key["kid"] for key in jwks["keys"]]
-        assert len(kids) == len(set(kids))
+    operation = service.get_jwks if suffix == "pub" else lambda: service.get_signing_key("broken")
+    with pytest.raises(ValueError, match=rf"broken\.{suffix} does not contain a valid RSA key$"):
+        operation()
 
 
-class TestEdgeCases:
-    def test_empty_kid_list(self, mock_config):
-        mock_config.kid_list = ""
-        service = JwksService(mock_config)
+def test_unexpected_jwk_import_failure_propagates(service: JwksService, monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail_import(_pem: bytes) -> jwk.JWK:
+        raise RuntimeError("backend failure")
 
-        result = service.get_jwks()
-        assert result == {"keys": []}
+    monkeypatch.setattr(jwk.JWK, "from_pem", fail_import)
 
-    def test_kid_list_with_extra_spaces(self, mock_config):
-        mock_config.kid_list = "  key1   key2  "
-        service = JwksService(mock_config)
+    with pytest.raises(RuntimeError, match="backend failure"):
+        service.get_jwks()
 
-        result = service.get_jwks()
-        kids = [key["kid"] for key in result["keys"]]
-        assert "key1" in kids
-        assert "key2" in kids
 
-    def test_cert_dir_with_trailing_slash(self, temp_cert_dir, mock_config):
-        mock_config.cert_dir = str(temp_cert_dir) + "/"
-        service = JwksService(mock_config)
+def test_valid_public_pem_exactly_at_size_limit_is_accepted(
+    cert_dir: Path,
+    rsa_private_keys: dict[str, rsa.RSAPrivateKey],
+) -> None:
+    pem = _public_pem(rsa_private_keys["key1"])
+    (cert_dir / "limit.pub").write_bytes(pem + b"\n" * (MAX_PEM_SIZE - len(pem)))
+    service = JwksService(ConfigJwks(cert_dir=str(cert_dir), kid_list="limit"))
 
-        # Should still work
-        jwks = service.get_jwks()
-        assert len(jwks["keys"]) == 2
+    assert service.get_jwks()["keys"][0]["kid"] == "limit"
+
+
+@pytest.mark.parametrize("suffix", ["pub", "key"])
+def test_pem_one_byte_over_size_limit_is_rejected(cert_dir: Path, suffix: str) -> None:
+    path = cert_dir / f"large.{suffix}"
+    path.write_bytes(b"x" * (MAX_PEM_SIZE + 1))
+    service = JwksService(ConfigJwks(cert_dir=str(cert_dir), kid_list="large", active_kid="large"))
+
+    operation = service.get_jwks if suffix == "pub" else lambda: service.get_signing_key("large")
+    with pytest.raises(ValueError, match=rf"^PEM file too large: .*large\.{suffix}$"):
+        operation()
+
+
+def test_repeated_public_key_loads_parse_once(
+    cert_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    original_from_pem = jwk.JWK.from_pem
+    parse_count = 0
+
+    def counting_from_pem(pem: bytes) -> jwk.JWK:
+        nonlocal parse_count
+        parse_count += 1
+        return original_from_pem(pem)
+
+    monkeypatch.setattr(jwk.JWK, "from_pem", counting_from_pem)
+    service = JwksService(ConfigJwks(cert_dir=str(cert_dir), kid_list="key1"))
+
+    service.get_jwks()
+    service.get_jwks()
+
+    assert parse_count == 1
+
+
+def test_concurrent_first_private_key_load_parses_once(
+    service: JwksService,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class InstrumentedLock:
+        def __init__(self) -> None:
+            self._lock = threading.Lock()
+            self._counter_lock = threading.Lock()
+            self.attempt_count = 0
+            self.contended = threading.Event()
+
+        def __enter__(self) -> None:
+            with self._counter_lock:
+                self.attempt_count += 1
+                if self.attempt_count == 1:
+                    self._lock.acquire()
+                    return
+                assert self.attempt_count == 2
+                assert self._lock.locked(), "second cache-lock entry was not contended"
+                self.contended.set()
+            self._lock.acquire()
+
+        def __exit__(self, exc_type: object, exc_value: object, traceback: object) -> None:
+            self._lock.release()
+
+    original_from_pem = jwk.JWK.from_pem
+    start = threading.Barrier(3)
+    instrumented_lock = InstrumentedLock()
+    parse_count = 0
+
+    def blocking_from_pem(pem: bytes) -> jwk.JWK:
+        nonlocal parse_count
+        parse_count += 1
+        assert instrumented_lock.contended.wait(timeout=5), "second worker did not contend for the cache lock"
+        return original_from_pem(pem)
+
+    def load_key() -> jwk.JWK:
+        start.wait(timeout=5)
+        return service.get_signing_key("key1")
+
+    monkeypatch.setattr(jwk.JWK, "from_pem", blocking_from_pem)
+    monkeypatch.setattr(service, "_key_cache_lock", instrumented_lock)
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first = executor.submit(load_key)
+        second = executor.submit(load_key)
+        start.wait(timeout=5)
+        first_key = first.result(timeout=10)
+        second_key = second.result(timeout=10)
+
+    assert instrumented_lock.contended.is_set()
+    assert instrumented_lock.attempt_count == 2
+    assert parse_count == 1
+    assert second_key is first_key
+
+
+def test_get_jwks_returns_fresh_non_polluting_dictionaries(service: JwksService) -> None:
+    first = service.get_jwks()
+    first["keys"][0]["kid"] = "changed"
+    first["keys"].append({"kid": "injected"})
+
+    second = service.get_jwks()
+
+    assert second is not first
+    assert second["keys"] is not first["keys"]
+    assert second["keys"][0] is not first["keys"][0]
+    assert [key["kid"] for key in second["keys"]] == ["key2", "key1"]
+
+
+def test_cached_public_key_ignores_file_replacement_until_new_service(
+    cert_dir: Path,
+    rsa_private_keys: dict[str, rsa.RSAPrivateKey],
+) -> None:
+    config = ConfigJwks(cert_dir=str(cert_dir), kid_list="key1")
+    service = JwksService(config)
+    original = service.get_jwks()["keys"][0]
+    (cert_dir / "key1.pub").write_bytes(_public_pem(rsa_private_keys["key2"]))
+
+    cached = service.get_jwks()["keys"][0]
+    replacement = JwksService(config).get_jwks()["keys"][0]
+
+    assert cached["n"] == original["n"]
+    assert replacement["n"] != original["n"]
+
+
+def test_failed_load_is_not_cached_and_can_succeed_after_file_correction(
+    cert_dir: Path,
+    rsa_private_keys: dict[str, rsa.RSAPrivateKey],
+) -> None:
+    path = cert_dir / "recover.pub"
+    path.write_bytes(b"not a PEM")
+    service = JwksService(ConfigJwks(cert_dir=str(cert_dir), kid_list="recover"))
+
+    with pytest.raises(ValueError, match=r"recover\.pub does not contain a valid RSA key$"):
+        service.get_jwks()
+
+    path.write_bytes(_public_pem(rsa_private_keys["key1"]))
+
+    assert service.get_jwks()["keys"][0]["kid"] == "recover"
+
+
+def test_missing_public_file_preserves_file_not_found(cert_dir: Path) -> None:
+    service = JwksService(ConfigJwks(cert_dir=str(cert_dir), kid_list="missing"))
+
+    with pytest.raises(FileNotFoundError):
+        service.get_jwks()
+
+
+def test_missing_private_file_preserves_file_not_found(service: JwksService) -> None:
+    with pytest.raises(FileNotFoundError):
+        service.get_signing_key("missing")
+
+
+def test_empty_kid_list_returns_empty_jwks(cert_dir: Path) -> None:
+    service = JwksService(ConfigJwks(cert_dir=str(cert_dir), kid_list=""))
+
+    assert service.get_jwks() == {"keys": []}

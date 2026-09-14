@@ -1,10 +1,10 @@
 import logging
 import time
 import uuid
-from typing import Any, Dict
+from typing import Any
 
 import gfmodules.logging as gflog
-import jwt
+from jwcrypto import jwt
 
 from app.config import ConfigOAuth
 from app.logging.events import Log
@@ -19,7 +19,7 @@ from app.oauth_exceptions import (
     OAuthInvalidRequestError,
     OAuthServerError,
 )
-from app.services.jwks import JwksService
+from app.services.jwks import SIGNING_ALGORITHM, JwksService
 from app.services.management_api.api import ManagementApiService
 from app.services.management_api.exceptions import (
     InvalidRequestFieldsError,
@@ -49,8 +49,8 @@ class OAuthService:
 
     def _validate(
         self, auth_context: AuthContext, token_request: TokenRequest
-    ) -> tuple[RegistrationResult, Dict[str, str]]:
-        token_request_context: Dict[str, str] = token_request.model_extra if token_request.model_extra else {}
+    ) -> tuple[RegistrationResult, dict[str, str]]:
+        token_request_context: dict[str, str] = token_request.model_extra if token_request.model_extra else {}
 
         if token_request.grant_type != CLIENT_CREDENTIALS:
             raise OAuthInvalidGrantType(description="unsupported grant type")
@@ -94,14 +94,14 @@ class OAuthService:
         auth_context: AuthContext,
         token_request: TokenRequest,
         registration_result: RegistrationResult,
-        extra_claims: Dict[str, str],
+        extra_claims: dict[str, str],
     ) -> TokenResponse:
         """
         Generate an OAuth2 access token
         """
         now = int(time.time())
         kid = self.jwks_service.get_active_kid()
-        private_key = self.jwks_service.get_private_key(kid)
+        signing_key = self.jwks_service.get_signing_key(kid)
 
         logger.debug(
             "issuing access token (kid=%s, aud=%r, scope=%r, lifetime=%ds)",
@@ -111,7 +111,7 @@ class OAuthService:
             self.config.access_token_lifetime_seconds,
         )
 
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "iss": self.config.base_url,
             "aud": token_request.target_audience,
             "sub": token_request.organization_external_id,
@@ -128,13 +128,16 @@ class OAuthService:
         }
         payload.update(extra_claims)
 
-        headers = {"kid": kid, "typ": "JWT"}
+        headers = {"alg": SIGNING_ALGORITHM, "kid": kid, "typ": "JWT"}
+        access_token = jwt.JWT(header=headers, claims=payload)
+        access_token.make_signed_token(signing_key)
+
         return TokenResponse(
-            access_token=jwt.encode(payload, private_key, algorithm="RS256", headers=headers),
+            access_token=access_token.serialize(),
             scope=token_request.scope,
         )
 
-    def get_well_known_metadata(self) -> Dict[str, Any]:
+    def get_well_known_metadata(self) -> dict[str, Any]:
         base_url = self.config.base_url or ""
 
         return {
@@ -146,6 +149,6 @@ class OAuthService:
                 "tls_client_auth",
                 "private_key_jwt",
             ],
-            "token_endpoint_auth_signing_alg_values_supported": ["RS256"],
+            "token_endpoint_auth_signing_alg_values_supported": [SIGNING_ALGORITHM],
             "tls_client_certificate_bound_access_tokens": True,
         }
