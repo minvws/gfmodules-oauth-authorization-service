@@ -221,22 +221,19 @@ jobs:
           vuln-type: "library"
           ignore-policy: .trivyignore.rego
 
-      # TODO: Re-enable when repository is made public
-      # Code Security must be enabled for this repository to use code scanning
-      # - name: Upload Trivy scan results to GitHub Security tab
-      #   uses: github/codeql-action/upload-sarif@v4
-      #   # Only upload SARIF results on main branch or version tags
-      #   if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
-      #   with:
-      #     sarif_file: "trivy-results.sarif"
+      - name: Upload Trivy scan results to GitHub Security tab
+        uses: github/codeql-action/upload-sarif@v4
+        # Only upload SARIF results on main branch or version tags
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        with:
+          sarif_file: "trivy-results.sarif"
 
       - name: Fail build on vulnerabilities
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
           format: "table"
-          exit-code: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref,
-            'refs/tags/v')) && '0' || '1' }}
+          exit-code: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && '0' || '1' }}
           severity: "CRITICAL,HIGH"
           vuln-type: "library"
           ignore-policy: .trivyignore.rego
