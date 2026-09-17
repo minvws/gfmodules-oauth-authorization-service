@@ -80,7 +80,7 @@ def test_the_invalid_request_helper_emits_the_spec_field_name() -> None:
 
     logger = logging.getLogger("app.test_events")
     with capture_records(logger.name) as captured:
-        log_invalid_scope(logger, scope="bad")
+        log_invalid_scope(logger)
 
     record = captured.entries[-1]
     assert record.event_id == Log.AUTH_INVALID_REQUEST.event_id

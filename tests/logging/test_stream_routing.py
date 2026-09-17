@@ -66,7 +66,7 @@ def test_correlation_metadata_survives_the_allow_list_on_every_stream(route: Rou
         assert message["correlation_id"] == "corr-1"
 
 
-def test_oin_validation_failure_drops_the_endpoint_from_siem(route: Route) -> None:
+def test_oin_validation_failure_reaches_siem(route: Route) -> None:
     streams = route(Log.OIN_VALIDATION_FAILED, "oin invalid", oin_value_presented="bad-oin")
     app, siem = streams[LoggingStreams.APP][0], streams[LoggingStreams.SIEM][0]
 
@@ -74,10 +74,10 @@ def test_oin_validation_failure_drops_the_endpoint_from_siem(route: Route) -> No
     assert app["endpoint"] == "/token"
 
     assert siem["oin_value_presented"] == "bad-oin"
-    assert_fields_absent([siem], "endpoint")
+    assert siem["endpoint"] == "/token"
 
 
-def test_an_invalid_request_keeps_the_ura_and_method_out_of_siem(route: Route) -> None:
+def test_an_invalid_request_keeps_the_ura_out_of_siem(route: Route) -> None:
     streams = route(
         Log.AUTH_INVALID_REQUEST,
         "bad request",
@@ -92,7 +92,8 @@ def test_an_invalid_request_keeps_the_ura_and_method_out_of_siem(route: Route) -
 
     assert siem["error_reason"] == "scope_missing"
     assert siem["endpoint"] == "/token"
-    assert_fields_absent([siem], "ura_number", "method")
+    assert siem["method"] == "POST"
+    assert_fields_absent([siem], "ura_number")
 
 
 def test_fields_no_stream_allow_lists_reach_neither(route: Route) -> None:
@@ -102,8 +103,8 @@ def test_fields_no_stream_allow_lists_reach_neither(route: Route) -> None:
     assert app["ura_number"] == "12345678"
     assert app["endpoint"] == "/token"
     assert siem["ura_number"] == "12345678"
+    assert siem["endpoint"] == "/token"
     assert_fields_absent([app, siem], "oin")
-    assert_fields_absent([siem], "endpoint")
 
 
 def test_the_access_record_reaches_app_only_and_now_carries_status_and_duration(route: Route) -> None:

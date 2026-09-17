@@ -23,8 +23,8 @@ def log_missing_authorized_role(logger: logging.Logger) -> None:
     log_invalid_request(logger, reason="authorized role missing from request", stacklevel=2)
 
 
-def log_invalid_scope(logger: logging.Logger, scope: str) -> None:
-    log_invalid_request(logger, reason="scope not in allowed scopes", stacklevel=2, scope=scope)
+def log_invalid_scope(logger: logging.Logger) -> None:
+    log_invalid_request(logger, reason="scope not in allowed scopes", stacklevel=2)
 
 
 def log_invalid_request(logger: logging.Logger, reason: str, *, stacklevel: int = 1, **kwargs: Any) -> None:

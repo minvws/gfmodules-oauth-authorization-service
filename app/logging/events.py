@@ -33,8 +33,8 @@ class Log(_Base):
         logging.WARNING,
         (_APP, _SIEM),
         {
-            _APP: ("cert_issuer_dn", "cert_subject_dn", "endpoint"),
-            _SIEM: ("cert_issuer_dn", "endpoint"),
+            _APP: ("cert_issuer_dn", "cert_subject_dn"),
+            _SIEM: ("cert_issuer_dn",),
         },
     )
     FINGERPRINT_MISMATCH = LogEvent(  # NVI-AUTH-103
@@ -42,8 +42,8 @@ class Log(_Base):
         logging.WARNING,
         (_APP, _SIEM),
         {
-            _APP: ("cert_thumbprint_presented", "endpoint"),
-            _SIEM: ("cert_thumbprint_presented", "endpoint"),
+            _APP: ("cert_thumbprint_presented",),
+            _SIEM: ("cert_thumbprint_presented",),
         },
     )
     AUTH_INVALID_REQUEST = LogEvent(  # NVI-AUTH-104
@@ -51,8 +51,8 @@ class Log(_Base):
         logging.WARNING,
         (_APP, _SIEM),
         {
-            _APP: ("error_reason", "ura_number", "endpoint", "method"),
-            _SIEM: ("error_reason", "endpoint"),
+            _APP: ("error_reason", "ura_number"),
+            _SIEM: ("error_reason",),
         },
     )
     URA_NOT_FOUND = LogEvent(  # NVI-AUTH-105
@@ -60,7 +60,7 @@ class Log(_Base):
         logging.WARNING,
         (_APP, _SIEM),
         {
-            _APP: ("ura_number", "endpoint"),
+            _APP: ("ura_number",),
             _SIEM: ("ura_number",),
         },
     )
@@ -69,7 +69,7 @@ class Log(_Base):
         logging.WARNING,
         (_APP, _SIEM),
         {
-            _APP: ("ura_number", "oin_value_presented", "endpoint"),
+            _APP: ("ura_number", "oin_value_presented"),
             _SIEM: ("ura_number", "oin_value_presented"),
         },
     )
