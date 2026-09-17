@@ -25,18 +25,18 @@ bash: ## Runs a bash prompt inside the container
 	docker compose run --rm app bash
 
 lint: ## Check for linting errors
-	$(RUN_PREFIX) ruff check --select E4,E7,E9,F,I,Q
+	$(RUN_PREFIX) ruff check
 	$(RUN_PREFIX) ruff format --diff
 
 lint-fix: ## Fix linting errors
-	$(RUN_PREFIX) ruff check --select E4,E7,E9,F,I,Q --fix --show-fixes
+	$(RUN_PREFIX) ruff check --fix --show-fixes
 	$(RUN_PREFIX) ruff format
 
 type-check: ## Check for typing errors
 	$(RUN_PREFIX) mypy app tests
 
 safety-check: ## Check for security vulnerabilities
-	$(RUN_PREFIX) pip-audit --ignore PYSEC-2025-183
+	$(RUN_PREFIX) pip-audit
 
 spelling-check: ## Check spelling mistakes
 	$(RUN_PREFIX) codespell .
