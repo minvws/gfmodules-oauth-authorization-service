@@ -1,5 +1,6 @@
 import logging
 from typing import Dict
+from uuid import UUID
 
 from app.config import ConfigManagementApi
 from app.models.oin import Oin
@@ -20,6 +21,7 @@ class MockManagementApi(ManagementApiService):
     def resolve(
         self,
         organization_id: str,
+        client_id: UUID,
         client_organization_id: Oin,
         client_common_name: str,
         token_request_context: Dict[str, str],

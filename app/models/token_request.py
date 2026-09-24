@@ -1,5 +1,6 @@
 import logging
 from typing import Any, Dict, List, Self
+from uuid import UUID
 
 from pydantic import (
     BaseModel,
@@ -13,6 +14,7 @@ from pydantic.functional_validators import ModelWrapValidatorHandler
 from pydantic_core import InitErrorDetails
 
 from app.config import get_config
+from app.models.oin import Oin
 from app.oauth_exceptions import OAuthInvalidRequestError
 
 CLIENT_CREDENTIALS = "client_credentials"
@@ -29,6 +31,7 @@ class TokenRequest(BaseModel):
     target_audience: str
     scope: str
     organization_id: str
+    client_id: UUID
 
     @computed_field  # type: ignore[prop-decorator]
     @property

@@ -1,4 +1,5 @@
 from typing import Any, Optional
+from uuid import UUID
 
 import pytest
 from pytest_mock import MockerFixture
@@ -13,6 +14,8 @@ from app.services.management_api.exceptions import (
     ManagementApiError,
     RegistrationNotFoundError,
 )
+
+CLIENT_ID = UUID("11111111-1111-1111-1111-111111111111")
 
 
 @pytest.fixture
@@ -68,6 +71,7 @@ def _stub_response(
 def _resolve(management_api: ManagementApiService, org_id: Oin, common_name: str) -> RegistrationResult:
     return management_api.resolve(
         organization_id="some-id",
+        client_id=CLIENT_ID,
         client_organization_id=org_id,
         client_common_name=common_name,
         token_request_context={},
@@ -93,6 +97,7 @@ def test_resolve_success(
             "organization_id": "some-id",
             "client_organization_id": mock_client_organization_id,
             "client_common_name": mock_client_common_name,
+            "client_id": str(CLIENT_ID),
         },
     )
 
@@ -108,6 +113,7 @@ def test_resolve_success_passes_token_request_context(
 
     result = management_api.resolve(
         organization_id="some-id",
+        client_id=CLIENT_ID,
         client_organization_id=mock_client_organization_id,
         client_common_name=mock_client_common_name,
         token_request_context={"request": "context"},
@@ -121,6 +127,7 @@ def test_resolve_success_passes_token_request_context(
             "organization_id": "some-id",
             "client_organization_id": mock_client_organization_id,
             "client_common_name": mock_client_common_name,
+            "client_id": str(CLIENT_ID),
             "request": "context",
         },
     )
@@ -171,6 +178,7 @@ def test_resolve_422_reports_only_the_invalid_caller_fields(
     with pytest.raises(InvalidRequestFieldsError) as exc_info:
         management_api.resolve(
             organization_id="some-id",
+            client_id=CLIENT_ID,
             client_organization_id=mock_client_organization_id,
             client_common_name=mock_client_common_name,
             token_request_context={"custom_field": "value"},
@@ -235,6 +243,7 @@ def test_resolve_missing_response_body_raises_management_api_error(
     with pytest.raises(ManagementApiError):
         management_api.resolve(
             organization_id="some-id",
+            client_id=CLIENT_ID,
             client_organization_id=mock_client_organization_id,
             client_common_name=mock_client_common_name,
             token_request_context={"request": "context"},
