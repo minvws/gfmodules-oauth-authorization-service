@@ -60,8 +60,8 @@ class Oin(str):
         return str_value
 
     @classmethod
-    def validate_pydantic(cls, value: Any, info: core_schema.ValidationInfo) -> str:
-        return Oin.validate(value)
+    def validate_pydantic(cls, value: Any, info: core_schema.ValidationInfo) -> "Oin":
+        return cls(value)
 
     @classmethod
     def __get_pydantic_core_schema__(cls, source_type: Any, handler: GetCoreSchemaHandler) -> core_schema.CoreSchema:
