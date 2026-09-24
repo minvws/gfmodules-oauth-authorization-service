@@ -9,5 +9,5 @@ class AuthContext:
     Authentication context provided through trusted headers
     """
 
-    client_organization_id: Oin
-    client_common_name: str
+    certificate_organization_identifier: Oin
+    certificate_domain: str

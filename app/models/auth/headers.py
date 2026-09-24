@@ -3,12 +3,14 @@ from typing import Annotated, Any, Dict, Self
 from fastapi import Request
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.models.oin import Oin
+
 
 class AuthHeaders(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    client_organization_id: Annotated[str, Field(alias="x-gf-act-sub")]
-    client_common_name: Annotated[str, Field(alias="x-gf-act-cn")]
+    certificate_organization_identifier: Annotated[Oin, Field(alias="x-gf-act-sub")]
+    certificate_domain: Annotated[str, Field(alias="x-gf-act-cn")]
 
     @classmethod
     def from_request(cls, req: Request) -> Self:

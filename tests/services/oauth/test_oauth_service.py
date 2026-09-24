@@ -29,7 +29,7 @@ CLIENT_ID = UUID("11111111-1111-1111-1111-111111111111")
 
 @pytest.fixture()
 def auth_context() -> AuthContext:
-    return AuthContext(client_organization_id=CLIENT_OIN, client_common_name="test-client")
+    return AuthContext(certificate_organization_identifier=CLIENT_OIN, certificate_domain="test-client")
 
 
 @pytest.fixture()
@@ -128,8 +128,8 @@ def test_client_id_propagates_to_resolve_and_issued_token(
     management_api_service.resolve.assert_called_once_with(
         organization_external_id=token_request.organization_external_id,
         client_id=CLIENT_ID,
-        certificate_organization_identifier=auth_context.client_organization_id,
-        certificate_domain=auth_context.client_common_name,
+        certificate_organization_identifier=auth_context.certificate_organization_identifier,
+        certificate_domain=auth_context.certificate_domain,
         token_request_context={},
     )
     decoded = jwt.decode(result.access_token, options={"verify_signature": False})
