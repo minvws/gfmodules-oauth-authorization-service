@@ -58,10 +58,10 @@ class OAuthService:
 
         try:
             registration_result = self.management_api_service.resolve(
-                organization_id=token_request.organization_id,
+                organization_external_id=token_request.organization_id,
                 client_id=token_request.client_id,
-                client_organization_id=auth_context.client_organization_id,
-                client_common_name=auth_context.client_common_name,
+                certificate_organization_identifier=auth_context.client_organization_id,
+                certificate_domain=auth_context.client_common_name,
                 token_request_context=token_request_context,
             )
         except RegistrationNotFoundError as error:

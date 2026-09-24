@@ -126,10 +126,10 @@ def test_client_id_propagates_to_resolve_and_issued_token(
     result = service.validate_and_get_token(auth_context, token_request)
 
     management_api_service.resolve.assert_called_once_with(
-        organization_id=token_request.organization_id,
+        organization_external_id=token_request.organization_id,
         client_id=CLIENT_ID,
-        client_organization_id=auth_context.client_organization_id,
-        client_common_name=auth_context.client_common_name,
+        certificate_organization_identifier=auth_context.client_organization_id,
+        certificate_domain=auth_context.client_common_name,
         token_request_context={},
     )
     decoded = jwt.decode(result.access_token, options={"verify_signature": False})

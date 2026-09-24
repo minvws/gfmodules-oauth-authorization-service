@@ -71,10 +71,10 @@ def _stub_response(
 
 def _resolve(management_api: ManagementApiService, org_id: Oin, common_name: str) -> RegistrationResult:
     return management_api.resolve(
-        organization_id=ORGANIZATION_ID,
+        organization_external_id=ORGANIZATION_ID,
         client_id=CLIENT_ID,
-        client_organization_id=org_id,
-        client_common_name=common_name,
+        certificate_organization_identifier=org_id,
+        certificate_domain=common_name,
         token_request_context={},
     )
 
@@ -113,10 +113,10 @@ def test_resolve_success_passes_token_request_context(
     mocker.patch.object(management_api._http_service, "do_request", return_value=mock_response)
 
     result = management_api.resolve(
-        organization_id=ORGANIZATION_ID,
+        organization_external_id=ORGANIZATION_ID,
         client_id=CLIENT_ID,
-        client_organization_id=mock_client_organization_id,
-        client_common_name=mock_client_common_name,
+        certificate_organization_identifier=mock_client_organization_id,
+        certificate_domain=mock_client_common_name,
         token_request_context={"request": "context"},
     )
 
@@ -178,10 +178,10 @@ def test_resolve_422_reports_only_the_invalid_caller_fields(
 
     with pytest.raises(InvalidRequestFieldsError) as exc_info:
         management_api.resolve(
-            organization_id=ORGANIZATION_ID,
+            organization_external_id=ORGANIZATION_ID,
             client_id=CLIENT_ID,
-            client_organization_id=mock_client_organization_id,
-            client_common_name=mock_client_common_name,
+            certificate_organization_identifier=mock_client_organization_id,
+            certificate_domain=mock_client_common_name,
             token_request_context={"custom_field": "value"},
         )
     message = str(exc_info.value)
@@ -243,9 +243,9 @@ def test_resolve_missing_response_body_raises_management_api_error(
 
     with pytest.raises(ManagementApiError):
         management_api.resolve(
-            organization_id=ORGANIZATION_ID,
+            organization_external_id=ORGANIZATION_ID,
             client_id=CLIENT_ID,
-            client_organization_id=mock_client_organization_id,
-            client_common_name=mock_client_common_name,
+            certificate_organization_identifier=mock_client_organization_id,
+            certificate_domain=mock_client_common_name,
             token_request_context={"request": "context"},
         )

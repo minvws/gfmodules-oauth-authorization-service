@@ -60,28 +60,29 @@ class ManagementApiService:
 
     def resolve(
         self,
-        organization_id: Oin,
+        organization_external_id: Oin,
         client_id: UUID,
-        client_organization_id: Oin,
-        client_common_name: str,
+        certificate_organization_identifier: Oin,
+        certificate_domain: str,
         token_request_context: Dict[str, str],
     ) -> RegistrationResult:
         """
         Find registration based on parameters from a client organization with id from the mandating entity.
         """
         logger.debug(
-            "looking up for client (OIN= %s, common_name = %s) organization_id = %s client_id = %s with context: %r",
-            client_organization_id,
-            client_common_name,
-            organization_id,
+            "looking up for client (OIN= %s, common_name = %s) organization_external_id = %s client_id = %s "
+            "with context: %r",
+            certificate_organization_identifier,
+            certificate_domain,
+            organization_external_id,
             client_id,
             token_request_context,
         )
 
         body = {
-            "certificate_organization_identifier": client_organization_id,
-            "certificate_domain": client_common_name,
-            "organization_external_id": organization_id,
+            "certificate_organization_identifier": certificate_organization_identifier,
+            "certificate_domain": certificate_domain,
+            "organization_external_id": organization_external_id,
             "client_id": str(client_id),
         }
         body.update(token_request_context)
