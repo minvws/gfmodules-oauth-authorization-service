@@ -60,7 +60,7 @@ class ManagementApiService:
 
     def resolve(
         self,
-        organization_id: str,
+        organization_id: Oin,
         client_id: UUID,
         client_organization_id: Oin,
         client_common_name: str,

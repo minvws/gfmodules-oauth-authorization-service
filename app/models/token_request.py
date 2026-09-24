@@ -30,7 +30,7 @@ class TokenRequest(BaseModel):
     grant_type: str
     target_audience: str
     scope: str
-    organization_id: str
+    organization_id: Oin
     client_id: UUID
 
     @computed_field  # type: ignore[prop-decorator]

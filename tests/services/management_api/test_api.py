@@ -16,6 +16,7 @@ from app.services.management_api.exceptions import (
 )
 
 CLIENT_ID = UUID("11111111-1111-1111-1111-111111111111")
+ORGANIZATION_ID = Oin("00000002000000020000")
 
 
 @pytest.fixture
@@ -70,7 +71,7 @@ def _stub_response(
 
 def _resolve(management_api: ManagementApiService, org_id: Oin, common_name: str) -> RegistrationResult:
     return management_api.resolve(
-        organization_id="some-id",
+        organization_id=ORGANIZATION_ID,
         client_id=CLIENT_ID,
         client_organization_id=org_id,
         client_common_name=common_name,
@@ -94,7 +95,7 @@ def test_resolve_success(
         method="POST",
         sub_route="/resolve",
         data={
-            "organization_id": "some-id",
+            "organization_id": ORGANIZATION_ID,
             "client_organization_id": mock_client_organization_id,
             "client_common_name": mock_client_common_name,
             "client_id": str(CLIENT_ID),
@@ -112,7 +113,7 @@ def test_resolve_success_passes_token_request_context(
     mocker.patch.object(management_api._http_service, "do_request", return_value=mock_response)
 
     result = management_api.resolve(
-        organization_id="some-id",
+        organization_id=ORGANIZATION_ID,
         client_id=CLIENT_ID,
         client_organization_id=mock_client_organization_id,
         client_common_name=mock_client_common_name,
@@ -124,7 +125,7 @@ def test_resolve_success_passes_token_request_context(
         method="POST",
         sub_route="/resolve",
         data={
-            "organization_id": "some-id",
+            "organization_id": ORGANIZATION_ID,
             "client_organization_id": mock_client_organization_id,
             "client_common_name": mock_client_common_name,
             "client_id": str(CLIENT_ID),
@@ -177,7 +178,7 @@ def test_resolve_422_reports_only_the_invalid_caller_fields(
 
     with pytest.raises(InvalidRequestFieldsError) as exc_info:
         management_api.resolve(
-            organization_id="some-id",
+            organization_id=ORGANIZATION_ID,
             client_id=CLIENT_ID,
             client_organization_id=mock_client_organization_id,
             client_common_name=mock_client_common_name,
@@ -242,7 +243,7 @@ def test_resolve_missing_response_body_raises_management_api_error(
 
     with pytest.raises(ManagementApiError):
         management_api.resolve(
-            organization_id="some-id",
+            organization_id=ORGANIZATION_ID,
             client_id=CLIENT_ID,
             client_organization_id=mock_client_organization_id,
             client_common_name=mock_client_common_name,
