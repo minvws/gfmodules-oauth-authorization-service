@@ -63,7 +63,7 @@ test_token_data = [
         "request": {
             "target_audience": "target_audience",
             "grant_type": "password",
-            "organization_id": "org_id",
+            "organization_external_id": "org_id",
         },
         "status_code": 400,
         "error": "invalid_request",
@@ -72,7 +72,7 @@ test_token_data = [
         "request": {
             "grant_type": "password",
             "scope": "test-scope",
-            "organization_id": "org_id",
+            "organization_external_id": "org_id",
         },
         "status_code": 400,
         "error": "invalid_request",
@@ -82,7 +82,7 @@ test_token_data = [
             "target_audience": "target_audience",
             "grant_type": "password",
             "scope": "test-scope",
-            "organization_id": "00000001000000010000",
+            "organization_external_id": "00000001000000010000",
             "client_id": "11111111-1111-1111-1111-111111111111",
         },
         "status_code": 400,
@@ -117,7 +117,7 @@ def test_token_generate_error(
             "grant_type": "client_credentials",
             "scope": "scope",
             "target_audience": "aud",
-            "organization_id": "00000001000000010000",
+            "organization_external_id": "00000001000000010000",
             "client_id": "11111111-1111-1111-1111-111111111111",
         },
         headers={
@@ -187,7 +187,7 @@ def test_token_client_credentials_success(test_client: TestClient, mock_client_o
             "grant_type": "client_credentials",
             "scope": "scope",
             "target_audience": "aud",
-            "organization_id": "00000001000000010000",
+            "organization_external_id": "00000001000000010000",
             "client_id": "11111111-1111-1111-1111-111111111111",
         },
         headers={

@@ -38,7 +38,7 @@ def token_request() -> TokenRequest:
         grant_type="client_credentials",
         target_audience=TARGET_AUDIENCE,
         scope="prs:read",
-        organization_id="90000106",
+        organization_external_id="90000106",
         client_id=CLIENT_ID,
     )
 
@@ -126,7 +126,7 @@ def test_client_id_propagates_to_resolve_and_issued_token(
     result = service.validate_and_get_token(auth_context, token_request)
 
     management_api_service.resolve.assert_called_once_with(
-        organization_external_id=token_request.organization_id,
+        organization_external_id=token_request.organization_external_id,
         client_id=CLIENT_ID,
         certificate_organization_identifier=auth_context.client_organization_id,
         certificate_domain=auth_context.client_common_name,

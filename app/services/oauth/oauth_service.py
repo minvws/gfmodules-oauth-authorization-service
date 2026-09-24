@@ -58,7 +58,7 @@ class OAuthService:
 
         try:
             registration_result = self.management_api_service.resolve(
-                organization_external_id=token_request.organization_id,
+                organization_external_id=token_request.organization_external_id,
                 client_id=token_request.client_id,
                 certificate_organization_identifier=auth_context.client_organization_id,
                 certificate_domain=auth_context.client_common_name,
@@ -110,7 +110,7 @@ class OAuthService:
         payload: Dict[str, Any] = {
             "iss": self.config.base_url,
             "aud": token_request.target_audience,
-            "sub": token_request.organization_id,
+            "sub": token_request.organization_external_id,
             "client_id": str(token_request.client_id),
             "act": {
                 "sub": auth_context.client_organization_id,
