@@ -95,9 +95,9 @@ def test_resolve_success(
         method="POST",
         sub_route="/resolve",
         data={
-            "organization_id": ORGANIZATION_ID,
-            "client_organization_id": mock_client_organization_id,
-            "client_common_name": mock_client_common_name,
+            "certificate_organization_identifier": mock_client_organization_id,
+            "certificate_domain": mock_client_common_name,
+            "organization_external_id": ORGANIZATION_ID,
             "client_id": str(CLIENT_ID),
         },
     )
@@ -125,9 +125,9 @@ def test_resolve_success_passes_token_request_context(
         method="POST",
         sub_route="/resolve",
         data={
-            "organization_id": ORGANIZATION_ID,
-            "client_organization_id": mock_client_organization_id,
-            "client_common_name": mock_client_common_name,
+            "certificate_organization_identifier": mock_client_organization_id,
+            "certificate_domain": mock_client_common_name,
+            "organization_external_id": ORGANIZATION_ID,
             "client_id": str(CLIENT_ID),
             "request": "context",
         },
@@ -153,12 +153,12 @@ def test_resolve_422_on_caller_field_raises_invalid_organization_id(
     mock_client_organization_id: Oin,
     mock_client_common_name: str,
 ) -> None:
-    mock_response = _stub_response(mocker, 422, _validation_error("organization_id"))
+    mock_response = _stub_response(mocker, 422, _validation_error("organization_external_id"))
     mocker.patch.object(management_api._http_service, "do_request", return_value=mock_response)
 
     with pytest.raises(InvalidRequestFieldsError) as exc_info:
         _resolve(management_api, mock_client_organization_id, mock_client_common_name)
-    assert "organization_id" in str(exc_info.value)
+    assert "organization_external_id" in str(exc_info.value)
 
 
 def test_resolve_422_reports_only_the_invalid_caller_fields(
@@ -169,8 +169,8 @@ def test_resolve_422_reports_only_the_invalid_caller_fields(
 ) -> None:
     body = {
         "detail": [
-            {"loc": ["body", "organization_id"], "msg": "invalid", "type": "value_error"},
-            {"loc": ["body", "client_organization_id"], "msg": "invalid", "type": "value_error"},
+            {"loc": ["body", "organization_external_id"], "msg": "invalid", "type": "value_error"},
+            {"loc": ["body", "certificate_organization_identifier"], "msg": "invalid", "type": "value_error"},
         ]
     }
     mock_response = _stub_response(mocker, 422, body)
@@ -185,8 +185,8 @@ def test_resolve_422_reports_only_the_invalid_caller_fields(
             token_request_context={"custom_field": "value"},
         )
     message = str(exc_info.value)
-    assert "organization_id" in message
-    assert "client_organization_id" not in message
+    assert "organization_external_id" in message
+    assert "certificate_organization_identifier" not in message
 
 
 def test_resolve_422_on_non_caller_field_raises_management_api_error(
@@ -195,7 +195,7 @@ def test_resolve_422_on_non_caller_field_raises_management_api_error(
     mock_client_organization_id: Oin,
     mock_client_common_name: str,
 ) -> None:
-    mock_response = _stub_response(mocker, 422, _validation_error("client_organization_id"))
+    mock_response = _stub_response(mocker, 422, _validation_error("certificate_organization_identifier"))
     mocker.patch.object(management_api._http_service, "do_request", return_value=mock_response)
 
     with pytest.raises(ManagementApiError) as exc_info:

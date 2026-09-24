@@ -79,9 +79,9 @@ class ManagementApiService:
         )
 
         body = {
-            "client_organization_id": client_organization_id,
-            "client_common_name": client_common_name,
-            "organization_id": organization_id,
+            "certificate_organization_identifier": client_organization_id,
+            "certificate_domain": client_common_name,
+            "organization_external_id": organization_id,
             "client_id": str(client_id),
         }
         body.update(token_request_context)
@@ -94,7 +94,7 @@ class ManagementApiService:
         try:
             response.raise_for_status()
         except HTTPError as http_error:
-            caller_fields = {"organization_id", "client_id", *token_request_context.keys()}
+            caller_fields = {"organization_external_id", "client_id", *token_request_context.keys()}
             raise self._translate_http_error(http_error, caller_fields) from http_error
 
         data = response.json()
