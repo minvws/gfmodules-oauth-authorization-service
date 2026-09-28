@@ -96,7 +96,7 @@ def test_resolve_success(
         sub_route="/resolve",
         data={
             "certificate_organization_identifier": mock_client_organization_id,
-            "client_common_name": mock_client_common_name,
+            "certificate_domain": mock_client_common_name,
             "organization_external_id": ORGANIZATION_ID,
             "client_id": str(CLIENT_ID),
         },
@@ -126,7 +126,7 @@ def test_resolve_success_passes_token_request_context(
         sub_route="/resolve",
         data={
             "certificate_organization_identifier": mock_client_organization_id,
-            "client_common_name": mock_client_common_name,
+            "certificate_domain": mock_client_common_name,
             "organization_external_id": ORGANIZATION_ID,
             "client_id": str(CLIENT_ID),
             "request": "context",

@@ -81,7 +81,7 @@ class ManagementApiService:
 
         body = {
             "certificate_organization_identifier": certificate_organization_identifier,
-            "client_common_name": client_common_name,
+            "certificate_domain": client_common_name,
             "organization_external_id": organization_external_id,
             "client_id": str(client_id),
         }
