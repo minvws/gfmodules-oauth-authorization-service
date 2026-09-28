@@ -63,7 +63,7 @@ class ManagementApiService:
         organization_external_id: Oin,
         client_id: UUID,
         certificate_organization_identifier: Oin,
-        certificate_domain: str,
+        client_common_name: str,
         token_request_context: Dict[str, str],
     ) -> RegistrationResult:
         """
@@ -73,7 +73,7 @@ class ManagementApiService:
             "looking up for client (OIN= %s, common_name = %s) organization_external_id = %s client_id = %s "
             "with context: %r",
             certificate_organization_identifier,
-            certificate_domain,
+            client_common_name,
             organization_external_id,
             client_id,
             token_request_context,
@@ -81,7 +81,7 @@ class ManagementApiService:
 
         body = {
             "certificate_organization_identifier": certificate_organization_identifier,
-            "certificate_domain": certificate_domain,
+            "client_common_name": client_common_name,
             "organization_external_id": organization_external_id,
             "client_id": str(client_id),
         }

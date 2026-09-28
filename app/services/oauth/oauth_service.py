@@ -61,7 +61,7 @@ class OAuthService:
                 organization_external_id=token_request.organization_external_id,
                 client_id=token_request.client_id,
                 certificate_organization_identifier=auth_context.certificate_organization_identifier,
-                certificate_domain=auth_context.certificate_domain,
+                client_common_name=auth_context.client_common_name,
                 token_request_context=token_request_context,
             )
         except RegistrationNotFoundError as error:
@@ -114,7 +114,7 @@ class OAuthService:
             "client_id": str(token_request.client_id),
             "act": {
                 "sub": auth_context.certificate_organization_identifier,
-                "cn": auth_context.certificate_domain,
+                "cn": auth_context.client_common_name,
             },
             "scope": token_request.scope,
             "iat": now,

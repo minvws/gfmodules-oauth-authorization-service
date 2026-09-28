@@ -23,14 +23,14 @@ class MockManagementApi(ManagementApiService):
         organization_external_id: Oin,
         client_id: UUID,
         certificate_organization_identifier: Oin,
-        certificate_domain: str,
+        client_common_name: str,
         token_request_context: Dict[str, str],
     ) -> RegistrationResult:
         logger.debug(
             "looking up for client (OIN= %s, common_name = %s) organization_external_id = %s client_id = %s "
             "in Mock server",
             certificate_organization_identifier,
-            certificate_domain,
+            client_common_name,
             organization_external_id,
             client_id,
         )

@@ -74,7 +74,7 @@ def _resolve(management_api: ManagementApiService, org_id: Oin, common_name: str
         organization_external_id=ORGANIZATION_ID,
         client_id=CLIENT_ID,
         certificate_organization_identifier=org_id,
-        certificate_domain=common_name,
+        client_common_name=common_name,
         token_request_context={},
     )
 
@@ -96,7 +96,7 @@ def test_resolve_success(
         sub_route="/resolve",
         data={
             "certificate_organization_identifier": mock_client_organization_id,
-            "certificate_domain": mock_client_common_name,
+            "client_common_name": mock_client_common_name,
             "organization_external_id": ORGANIZATION_ID,
             "client_id": str(CLIENT_ID),
         },
@@ -116,7 +116,7 @@ def test_resolve_success_passes_token_request_context(
         organization_external_id=ORGANIZATION_ID,
         client_id=CLIENT_ID,
         certificate_organization_identifier=mock_client_organization_id,
-        certificate_domain=mock_client_common_name,
+        client_common_name=mock_client_common_name,
         token_request_context={"request": "context"},
     )
 
@@ -126,7 +126,7 @@ def test_resolve_success_passes_token_request_context(
         sub_route="/resolve",
         data={
             "certificate_organization_identifier": mock_client_organization_id,
-            "certificate_domain": mock_client_common_name,
+            "client_common_name": mock_client_common_name,
             "organization_external_id": ORGANIZATION_ID,
             "client_id": str(CLIENT_ID),
             "request": "context",
@@ -181,7 +181,7 @@ def test_resolve_422_reports_only_the_invalid_caller_fields(
             organization_external_id=ORGANIZATION_ID,
             client_id=CLIENT_ID,
             certificate_organization_identifier=mock_client_organization_id,
-            certificate_domain=mock_client_common_name,
+            client_common_name=mock_client_common_name,
             token_request_context={"custom_field": "value"},
         )
     message = str(exc_info.value)
@@ -246,6 +246,6 @@ def test_resolve_missing_response_body_raises_management_api_error(
             organization_external_id=ORGANIZATION_ID,
             client_id=CLIENT_ID,
             certificate_organization_identifier=mock_client_organization_id,
-            certificate_domain=mock_client_common_name,
+            client_common_name=mock_client_common_name,
             token_request_context={"request": "context"},
         )

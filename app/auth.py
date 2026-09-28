@@ -17,7 +17,7 @@ def get_auth_ctx(
 
         ctx = AuthContext(
             certificate_organization_identifier=auth_headers.certificate_organization_identifier,
-            certificate_domain=auth_headers.certificate_domain,
+            client_common_name=auth_headers.client_common_name,
         )
         request.state.auth = ctx
         return ctx
