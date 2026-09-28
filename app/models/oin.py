@@ -34,7 +34,7 @@ class Oin(str):
     _LONG_SUFFIX = "0000"  # used when mainnumber is 8 digits
     _SHORT_SUFFIX = "000"  # used when mainnumber is 9 digits
 
-    def __new__(cls, value: str) -> "Oin":
+    def __new__(cls, value: str) -> Oin:
         cls.validate(value)
         return super().__new__(cls, value)
 
@@ -60,7 +60,7 @@ class Oin(str):
         return str_value
 
     @classmethod
-    def validate_pydantic(cls, value: Any, info: core_schema.ValidationInfo) -> "Oin":
+    def validate_pydantic(cls, value: Any, info: core_schema.ValidationInfo) -> Oin:
         return cls(value)
 
     @classmethod
