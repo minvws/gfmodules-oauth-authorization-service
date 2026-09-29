@@ -1,6 +1,7 @@
 from typing import Any
 
 import pytest
+from pydantic import TypeAdapter, ValidationError
 
 from app.models.oin import Oin
 
@@ -81,3 +82,15 @@ def test_prefix_length_is_8() -> None:
 def test_number_length_is_12() -> None:
     oin = Oin("00000000901234560000")
     assert len(oin.number) == 12
+
+
+def test_pydantic_validation_returns_oin_instance() -> None:
+    validated = TypeAdapter(Oin).validate_python("00000001000000010000")
+    assert isinstance(validated, Oin)
+    assert validated.prefix == "00000001"
+    assert validated.number == "000000010000"
+
+
+def test_pydantic_validation_rejects_invalid_oin() -> None:
+    with pytest.raises(ValidationError):
+        TypeAdapter(Oin).validate_python("not-a-valid-oin")

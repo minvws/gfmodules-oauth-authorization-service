@@ -58,8 +58,9 @@ class OAuthService:
 
         try:
             registration_result = self.management_api_service.resolve(
-                organization_id=token_request.organization_id,
-                client_organization_id=auth_context.client_organization_id,
+                organization_external_id=token_request.organization_external_id,
+                client_id=token_request.client_id,
+                certificate_organization_identifier=auth_context.certificate_organization_identifier,
                 client_common_name=auth_context.client_common_name,
                 token_request_context=token_request_context,
             )
@@ -75,7 +76,7 @@ class OAuthService:
                 logger,
                 Log.URA_NOT_FOUND,
                 "No organization was resolved",
-                fields={"client_oin": auth_context.client_organization_id},
+                fields={"client_oin": auth_context.certificate_organization_identifier},
             )
             raise OAuthInvalidClientError(
                 "Requested scopes are not registered for requested organization for this client"
@@ -109,9 +110,10 @@ class OAuthService:
         payload: Dict[str, Any] = {
             "iss": self.config.base_url,
             "aud": token_request.target_audience,
-            "sub": token_request.organization_id,
+            "sub": token_request.organization_external_id,
+            "client_id": str(token_request.client_id),
             "act": {
-                "sub": auth_context.client_organization_id,
+                "sub": auth_context.certificate_organization_identifier,
                 "cn": auth_context.client_common_name,
             },
             "scope": token_request.scope,

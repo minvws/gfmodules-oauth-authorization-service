@@ -1,5 +1,6 @@
 import logging
 from typing import Dict
+from uuid import UUID
 
 from requests import HTTPError, Response
 
@@ -59,8 +60,9 @@ class ManagementApiService:
 
     def resolve(
         self,
-        organization_id: str,
-        client_organization_id: Oin,
+        organization_external_id: str,
+        client_id: UUID,
+        certificate_organization_identifier: Oin,
         client_common_name: str,
         token_request_context: Dict[str, str],
     ) -> RegistrationResult:
@@ -68,17 +70,20 @@ class ManagementApiService:
         Find registration based on parameters from a client organization with id from the mandating entity.
         """
         logger.debug(
-            "looking up for client (OIN= %s, common_name = %s) organization_id = %s with context: %r",
-            client_organization_id,
+            "looking up for client (OIN= %s, common_name = %s) organization_external_id = %s client_id = %s "
+            "with context: %r",
+            certificate_organization_identifier,
             client_common_name,
-            organization_id,
+            organization_external_id,
+            client_id,
             token_request_context,
         )
 
         body = {
-            "client_organization_id": client_organization_id,
-            "client_common_name": client_common_name,
-            "organization_id": organization_id,
+            "certificate_organization_identifier": certificate_organization_identifier,
+            "certificate_domain": client_common_name,
+            "organization_external_id": organization_external_id,
+            "client_id": str(client_id),
         }
         body.update(token_request_context)
         response = self._http_service.do_request(
@@ -90,7 +95,7 @@ class ManagementApiService:
         try:
             response.raise_for_status()
         except HTTPError as http_error:
-            caller_fields = {"organization_id", *token_request_context.keys()}
+            caller_fields = {"organization_external_id", "client_id", *token_request_context.keys()}
             raise self._translate_http_error(http_error, caller_fields) from http_error
 
         data = response.json()

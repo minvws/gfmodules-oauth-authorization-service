@@ -1,5 +1,6 @@
 import logging
 from typing import Any, Dict, List, Self
+from uuid import UUID
 
 from pydantic import (
     BaseModel,
@@ -28,7 +29,8 @@ class TokenRequest(BaseModel):
     grant_type: str
     target_audience: str
     scope: str
-    organization_id: str
+    organization_external_id: str
+    client_id: UUID
 
     @computed_field  # type: ignore[prop-decorator]
     @property

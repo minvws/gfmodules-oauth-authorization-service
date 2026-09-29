@@ -1,6 +1,10 @@
 from unittest.mock import MagicMock
+from uuid import UUID
 
+import jwt
 import pytest
+from cryptography.hazmat.backends import default_backend
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 from app.models.auth.context import AuthContext
 from app.models.oin import Oin
@@ -20,11 +24,12 @@ from app.services.oauth.oauth_service import OAuthService
 
 TARGET_AUDIENCE = "https://api.example.com"
 CLIENT_OIN = Oin("00000001000000010000")
+CLIENT_ID = UUID("11111111-1111-1111-1111-111111111111")
 
 
 @pytest.fixture()
 def auth_context() -> AuthContext:
-    return AuthContext(client_organization_id=CLIENT_OIN, client_common_name="test-client")
+    return AuthContext(certificate_organization_identifier=CLIENT_OIN, client_common_name="test-client")
 
 
 @pytest.fixture()
@@ -33,7 +38,8 @@ def token_request() -> TokenRequest:
         grant_type="client_credentials",
         target_audience=TARGET_AUDIENCE,
         scope="prs:read",
-        organization_id="90000106",
+        organization_external_id="90000106",
+        client_id=CLIENT_ID,
     )
 
 
@@ -92,3 +98,39 @@ def test_resolve_unregistered_scope_raises_invalid_client(
 
     with pytest.raises(OAuthInvalidClientError):
         oauth_service.validate_and_get_token(auth_context, token_request)
+
+
+def test_client_id_propagates_to_resolve_and_issued_token(
+    auth_context: AuthContext,
+    token_request: TokenRequest,
+) -> None:
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048, backend=default_backend())
+    config = MagicMock()
+    config.base_url = "https://auth.example.com"
+    config.access_token_lifetime_seconds = 3600
+    jwks_service = MagicMock()
+    jwks_service.get_active_kid.return_value = "kid-1"
+    jwks_service.get_private_key.return_value = private_key
+    management_api_service = MagicMock()
+    management_api_service.resolve.return_value = RegistrationResult(
+        allowed_scopes=["prs:read"],
+        organization_name="Test Org",
+    )
+    service = OAuthService(
+        config=config,
+        jwks_service=jwks_service,
+        management_api_service=management_api_service,
+        allowed_audiences={TARGET_AUDIENCE},
+    )
+
+    result = service.validate_and_get_token(auth_context, token_request)
+
+    management_api_service.resolve.assert_called_once_with(
+        organization_external_id=token_request.organization_external_id,
+        client_id=CLIENT_ID,
+        certificate_organization_identifier=auth_context.certificate_organization_identifier,
+        client_common_name=auth_context.client_common_name,
+        token_request_context={},
+    )
+    decoded = jwt.decode(result.access_token, options={"verify_signature": False})
+    assert decoded["client_id"] == str(CLIENT_ID)

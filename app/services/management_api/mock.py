@@ -1,5 +1,6 @@
 import logging
 from typing import Dict
+from uuid import UUID
 
 from app.config import ConfigManagementApi
 from app.models.oin import Oin
@@ -19,15 +20,19 @@ class MockManagementApi(ManagementApiService):
 
     def resolve(
         self,
-        organization_id: str,
-        client_organization_id: Oin,
+        organization_external_id: str,
+        client_id: UUID,
+        certificate_organization_identifier: Oin,
         client_common_name: str,
         token_request_context: Dict[str, str],
     ) -> RegistrationResult:
         logger.debug(
-            "looking up for client (OIN= %s, common_name = %s) in Mock server",
-            client_organization_id,
+            "looking up for client (OIN= %s, common_name = %s) organization_external_id = %s client_id = %s "
+            "in Mock server",
+            certificate_organization_identifier,
             client_common_name,
+            organization_external_id,
+            client_id,
         )
         return RegistrationResult(
             allowed_scopes=self.config.mock_scopes if self.config.mock_scopes else [],

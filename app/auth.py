@@ -5,7 +5,6 @@ from starlette.requests import Request
 
 from app.models.auth.context import AuthContext
 from app.models.auth.headers import AuthHeaders
-from app.models.oin import Oin
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +16,7 @@ def get_auth_ctx(
         auth_headers = AuthHeaders.from_request(request)
 
         ctx = AuthContext(
-            client_organization_id=Oin(auth_headers.client_organization_id),
+            certificate_organization_identifier=auth_headers.certificate_organization_identifier,
             client_common_name=auth_headers.client_common_name,
         )
         request.state.auth = ctx

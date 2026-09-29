@@ -15,5 +15,5 @@ class RegistrationNotFoundError(ManagementApiError):
 class InvalidRequestFieldsError(ManagementApiError):
     """
     The management API rejected the caller-supplied fields
-    (organization_id or any of the token request context fields) as invalid
+    (organization_external_id, client_id, or any of the token request context fields) as invalid
     """
