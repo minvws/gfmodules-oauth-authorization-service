@@ -5,6 +5,8 @@ import jwt
 import pytest
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives.asymmetric import rsa
+from gfmodules.logging import LoggingStreams
+from gfmodules.logging.testing import capture_stream
 
 from app.models.auth.context import AuthContext
 from app.models.oin import Oin
@@ -20,6 +22,7 @@ from app.services.management_api.exceptions import (
     ManagementApiError,
     RegistrationNotFoundError,
 )
+from app.services.oauth import oauth_service as oauth_service_module
 from app.services.oauth.oauth_service import OAuthService
 
 TARGET_AUDIENCE = "https://api.example.com"
@@ -134,3 +137,54 @@ def test_client_id_propagates_to_resolve_and_issued_token(
     )
     decoded = jwt.decode(result.access_token, options={"verify_signature": False})
     assert decoded["client_id"] == str(CLIENT_ID)
+
+
+def test_successful_issuance_emits_token_issued_to_siem(
+    auth_context: AuthContext,
+    token_request: TokenRequest,
+) -> None:
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048, backend=default_backend())
+    config = MagicMock()
+    config.base_url = "https://auth.example.com"
+    config.access_token_lifetime_seconds = 3600
+    jwks_service = MagicMock()
+    jwks_service.get_active_kid.return_value = "kid-1"
+    jwks_service.get_private_key.return_value = private_key
+    management_api_service = MagicMock()
+    management_api_service.resolve.return_value = RegistrationResult(
+        allowed_scopes=["prs:read"],
+        organization_name="Test Org",
+    )
+    service = OAuthService(
+        config=config,
+        jwks_service=jwks_service,
+        management_api_service=management_api_service,
+        allowed_audiences={TARGET_AUDIENCE},
+    )
+
+    with capture_stream(LoggingStreams.SIEM, oauth_service_module.logger.name) as siem_stream:
+        service.validate_and_get_token(auth_context, token_request)
+
+    assert len(siem_stream) == 1
+    event = siem_stream[0]
+    assert event["oin"] == str(CLIENT_OIN)
+    assert event["client_common_name"] == "test-client"
+    assert event["client_id"] == str(CLIENT_ID)
+    assert event["organization_external_id"] == "90000106"
+    assert event["target_audience"] == TARGET_AUDIENCE
+    assert event["requested_scope"] == "prs:read"
+    assert event["token_lifetime_seconds"] == 3600
+
+
+def test_failed_issuance_does_not_emit_token_issued(
+    oauth_service: OAuthService,
+    auth_context: AuthContext,
+    token_request: TokenRequest,
+) -> None:
+    oauth_service.management_api_service.resolve.side_effect = RegistrationNotFoundError("not found")  # type: ignore
+
+    with capture_stream(LoggingStreams.SIEM, oauth_service_module.logger.name) as siem_stream:
+        with pytest.raises(OAuthInvalidClientError):
+            oauth_service.validate_and_get_token(auth_context, token_request)
+
+    assert all("token_lifetime_seconds" not in event for event in siem_stream)

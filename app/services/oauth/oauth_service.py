@@ -8,7 +8,7 @@ import jwt
 
 from app.config import ConfigOAuth
 from app.logging.events import Log
-from app.logging.utils import log_target_audience_not_recognized
+from app.logging.utils import log_target_audience_not_recognized, log_token_issued
 from app.models.auth.context import AuthContext
 from app.models.token_request import CLIENT_CREDENTIALS, TokenRequest
 from app.models.token_response import TokenResponse
@@ -44,7 +44,18 @@ class OAuthService:
 
     def validate_and_get_token(self, auth_context: AuthContext, token_request: TokenRequest) -> TokenResponse:
         extra_claims = self._validate(auth_context, token_request)
-        return self._generate_token(auth_context, token_request, extra_claims)
+        response = self._generate_token(auth_context, token_request, extra_claims)
+        log_token_issued(
+            logger,
+            oin=auth_context.certificate_organization_identifier,
+            client_common_name=auth_context.client_common_name,
+            client_id=str(token_request.client_id),
+            organization_external_id=token_request.organization_external_id,
+            target_audience=token_request.target_audience,
+            scope=token_request.scope,
+            access_token_lifetime_seconds=self.config.access_token_lifetime_seconds,
+        )
+        return response
 
     def _validate(self, auth_context: AuthContext, token_request: TokenRequest) -> Dict[str, str]:
         token_request_context: Dict[str, str] = token_request.model_extra if token_request.model_extra else {}
