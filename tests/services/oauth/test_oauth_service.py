@@ -103,6 +103,24 @@ def test_resolve_unregistered_scope_raises_invalid_client(
         oauth_service.validate_and_get_token(auth_context, token_request)
 
 
+def test_resolve_unregistered_scope_emits_invalid_request_to_siem(
+    oauth_service: OAuthService,
+    auth_context: AuthContext,
+    token_request: TokenRequest,
+) -> None:
+    oauth_service.management_api_service.resolve.return_value = RegistrationResult(  # type: ignore
+        allowed_scopes=["prs:write"],
+        organization_name="Test Org",
+    )
+
+    with capture_stream(LoggingStreams.SIEM, oauth_service_module.logger.name) as siem_stream:
+        with pytest.raises(OAuthInvalidClientError):
+            oauth_service.validate_and_get_token(auth_context, token_request)
+
+    assert len(siem_stream) == 1
+    assert siem_stream[0]["error_reason"] == "scope not in allowed scopes"
+
+
 def test_client_id_propagates_to_resolve_and_issued_token(
     auth_context: AuthContext,
     token_request: TokenRequest,

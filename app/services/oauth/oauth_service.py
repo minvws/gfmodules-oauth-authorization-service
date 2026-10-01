@@ -3,12 +3,10 @@ import time
 import uuid
 from typing import Any, Dict
 
-import gfmodules.logging as gflog
 import jwt
 
 from app.config import ConfigOAuth
-from app.logging.events import Log
-from app.logging.utils import log_target_audience_not_recognized, log_token_issued
+from app.logging.utils import log_invalid_scope, log_target_audience_not_recognized, log_token_issued
 from app.models.auth.context import AuthContext
 from app.models.token_request import CLIENT_CREDENTIALS, TokenRequest
 from app.models.token_response import TokenResponse
@@ -83,12 +81,7 @@ class OAuthService:
             raise OAuthServerError("Unable to process current request")
 
         if not set(token_request.sanitized_scopes).issubset(registration_result.allowed_scopes):
-            gflog.emit(
-                logger,
-                Log.URA_NOT_FOUND,
-                "No organization was resolved",
-                fields={"client_oin": auth_context.certificate_organization_identifier},
-            )
+            log_invalid_scope(logger)
             raise OAuthInvalidClientError(
                 "Requested scopes are not registered for requested organization for this client"
             )
