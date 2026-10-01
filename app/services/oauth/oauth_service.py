@@ -107,7 +107,10 @@ class OAuthService:
             self.config.access_token_lifetime_seconds,
         )
 
+        # Extra claims are merged first so that they can never override the claims the
+        # authorization server is authoritative for (issuer, audience, subject, lifetime, ...).
         payload: Dict[str, Any] = {
+            **extra_claims,
             "iss": self.config.base_url,
             "aud": token_request.target_audience,
             "sub": token_request.organization_external_id,
@@ -122,7 +125,6 @@ class OAuthService:
             "exp": now + self.config.access_token_lifetime_seconds,
             "jti": str(uuid.uuid4()),
         }
-        payload.update(extra_claims)
 
         headers = {"kid": kid, "typ": "JWT"}
         return TokenResponse(

@@ -15,6 +15,30 @@ _PATH = "app.conf"
 _ENVIRONMENT_CONFIG_PATH_NAME = "FASTAPI_CONFIG_PATH"
 _CONFIG = None
 
+# Keys that additional token request context may never use. They are either fields of the
+# management-api lookup body (derived from the verified client certificate) or claims the
+# authorization server is authoritative for in the issued access token.
+RESERVED_TOKEN_REQUEST_CONTEXT_KEYS: frozenset[str] = frozenset(
+    {
+        # management-api request body
+        "certificate_organization_identifier",
+        "certificate_domain",
+        "organization_external_id",
+        "client_id",
+        # access token claims
+        "iss",
+        "aud",
+        "sub",
+        "act",
+        "scope",
+        "iat",
+        "nbf",
+        "exp",
+        "jti",
+        "organization_name",
+    }
+)
+
 
 class LogLevel(str, Enum):
     debug = "debug"
@@ -101,6 +125,16 @@ class ConfigOAuth(BaseModel):
     def parse_space_separated_token_request_additional_context_keys(cls, v: Any) -> Any:
         if isinstance(v, str):
             return v.split()
+        return v
+
+    @field_validator("token_request_additional_context_keys", mode="after")
+    @classmethod
+    def reject_reserved_token_request_additional_context_keys(cls, v: List[str]) -> List[str]:
+        reserved = sorted(set(v) & RESERVED_TOKEN_REQUEST_CONTEXT_KEYS)
+        if reserved:
+            raise ValueError(
+                "token_request_additional_context_keys may not contain reserved keys: " + ", ".join(reserved)
+            )
         return v
 
     @field_validator("allowed_audiences", mode="before")

@@ -58,6 +58,8 @@ class TokenRequest(BaseModel):
                             type="value_error",
                         )
                     )
+            if errors:
+                raise ValidationError.from_exception_data(title=cls.__name__, line_errors=errors)
             return model
         except ValidationError as e:
             raise OAuthInvalidRequestError(
