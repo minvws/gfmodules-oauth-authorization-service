@@ -134,3 +134,20 @@ def test_client_id_propagates_to_resolve_and_issued_token(
     )
     decoded = jwt.decode(result.access_token, options={"verify_signature": False})
     assert decoded["client_id"] == str(CLIENT_ID)
+
+
+def test_well_known_metadata_only_advertises_implemented_features(oauth_service: OAuthService) -> None:
+    oauth_service.config.base_url = "https://auth.example.com"
+
+    metadata = oauth_service.get_well_known_metadata()
+
+    assert metadata == {
+        "issuer": "https://auth.example.com",
+        "token_endpoint": "https://auth.example.com/token",
+        "jwks_uri": "https://auth.example.com/jwks.json",
+        "grant_types_supported": ["client_credentials"],
+        "token_endpoint_auth_methods_supported": ["tls_client_auth"],
+    }
+    # Tokens carry no cnf claim and private_key_jwt is not implemented
+    assert "tls_client_certificate_bound_access_tokens" not in metadata
+    assert "private_key_jwt" not in metadata["token_endpoint_auth_methods_supported"]
