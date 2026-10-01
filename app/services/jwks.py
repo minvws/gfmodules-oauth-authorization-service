@@ -24,6 +24,10 @@ class JwksService:
 
     def __init__(self, config: ConfigJwks) -> None:
         self.config = config
+        # Signing keys are loaded from disk once and kept in memory; a key rotation
+        # changes active_kid in the config and requires a restart anyway. Concurrent
+        # first calls may load the same key twice, which is harmless.
+        self._private_keys: Dict[str, rsa.RSAPrivateKey] = {}
 
     def get_active_kid(self) -> str:
         """
@@ -58,8 +62,15 @@ class JwksService:
 
     def get_private_key(self, kid: str) -> rsa.RSAPrivateKey:
         """
-        Get the RSA private key for the given Key ID (kid).
+        Get the RSA private key for the given Key ID (kid), loading it from disk on first use.
         """
+        key = self._private_keys.get(kid)
+        if key is None:
+            key = self._load_private_key(kid)
+            self._private_keys[kid] = key
+        return key
+
+    def _load_private_key(self, kid: str) -> rsa.RSAPrivateKey:
         if not re.fullmatch(r"[a-zA-Z0-9_\-]+", kid):
             raise ValueError(f"Invalid kid: {kid}")
         pem_path = Path(self.config.cert_dir) / f"{kid}.key"

@@ -209,6 +209,22 @@ class TestGetPrivateKey:
 
         assert "does not contain an RSA private key" in str(exc_info.value)
 
+    def test_get_private_key_is_loaded_once(self, jwks_service, temp_cert_dir):
+        first = jwks_service.get_private_key("key1")
+        (temp_cert_dir / "key1.key").unlink()
+
+        second = jwks_service.get_private_key("key1")
+
+        assert second is first
+
+    def test_get_private_key_failure_is_not_cached(self, jwks_service, temp_cert_dir):
+        with pytest.raises(FileNotFoundError):
+            jwks_service.get_private_key("later")
+
+        (temp_cert_dir / "later.key").write_bytes((temp_cert_dir / "key1.key").read_bytes())
+
+        assert isinstance(jwks_service.get_private_key("later"), rsa.RSAPrivateKey)
+
     def test_get_private_key_can_sign(self, jwks_service):
         from cryptography.hazmat.primitives import hashes
         from cryptography.hazmat.primitives.asymmetric import padding
