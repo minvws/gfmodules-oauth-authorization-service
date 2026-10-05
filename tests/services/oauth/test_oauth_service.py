@@ -2,6 +2,8 @@ import json
 from unittest.mock import MagicMock
 
 import pytest
+from gfmodules.logging import LoggingStreams
+from gfmodules.logging.testing import capture_stream
 from jwcrypto import jwk, jwt
 
 from app.models.auth.context import AuthContext
@@ -19,6 +21,7 @@ from app.services.management_api.exceptions import (
     ManagementApiError,
     RegistrationNotFoundError,
 )
+from app.services.oauth import oauth_service as oauth_service_module
 from app.services.oauth.oauth_service import OAuthService
 
 
@@ -99,6 +102,25 @@ def test_resolve_unregistered_scope_raises_invalid_client(
         oauth_service.validate_and_get_token(auth_context, token_request)
 
 
+def test_resolve_unregistered_scope_emits_invalid_request_to_siem(
+    oauth_service: OAuthService,
+    auth_context: AuthContext,
+    token_request: TokenRequest,
+    management_api_service: MagicMock,
+    registration_result: RegistrationResult,
+) -> None:
+    management_api_service.resolve.return_value = registration_result.model_copy(
+        update={"allowed_scopes": ["prs:write"]}
+    )
+
+    with capture_stream(LoggingStreams.SIEM, oauth_service_module.logger.name) as siem_stream:
+        with pytest.raises(OAuthInvalidClientError):
+            oauth_service.validate_and_get_token(auth_context, token_request)
+
+    assert len(siem_stream) == 1
+    assert siem_stream[0]["error_reason"] == "scope not in allowed scopes"
+
+
 def test_client_id_propagates_to_resolve_and_issued_token(
     oauth_service: OAuthService,
     auth_context: AuthContext,
@@ -148,3 +170,40 @@ def test_oauth_error_contract(error: OAuthError, code: str, status_code: int) ->
     assert error.description == "message"
     assert error.status_code == status_code
     assert str(error) == "message"
+
+
+def test_successful_issuance_emits_token_issued_to_siem(
+    oauth_service: OAuthService,
+    auth_context: AuthContext,
+    token_request: TokenRequest,
+    registration_result: RegistrationResult,
+) -> None:
+    with capture_stream(LoggingStreams.SIEM, oauth_service_module.logger.name) as siem_stream:
+        oauth_service.validate_and_get_token(auth_context, token_request)
+
+    assert len(siem_stream) == 1
+    event = siem_stream[0]
+    assert event["oin"] == str(auth_context.certificate_organization_identifier)
+    # The domain the registration matched, not the list the certificate presented
+    assert event["client_domain"] == registration_result.matched_domain
+    assert event["client_domain"] != auth_context.client_domains[0]
+    assert event["client_id"] == str(token_request.client_id)
+    assert event["organization_external_id"] == token_request.organization_external_id
+    assert event["target_audience"] == token_request.target_audience
+    assert event["requested_scope"] == token_request.scope
+    assert event["token_lifetime_seconds"] == oauth_service.config.access_token_lifetime_seconds
+
+
+def test_failed_issuance_does_not_emit_token_issued(
+    oauth_service: OAuthService,
+    auth_context: AuthContext,
+    token_request: TokenRequest,
+    management_api_service: MagicMock,
+) -> None:
+    management_api_service.resolve.side_effect = RegistrationNotFoundError("not found")
+
+    with capture_stream(LoggingStreams.SIEM, oauth_service_module.logger.name) as siem_stream:
+        with pytest.raises(OAuthInvalidClientError):
+            oauth_service.validate_and_get_token(auth_context, token_request)
+
+    assert all("token_lifetime_seconds" not in event for event in siem_stream)

@@ -7,7 +7,8 @@ from pydantic_core import core_schema
 
 # An OIN is always 20 characters:
 #   prefix (8 digits) + mainnumber (8 or 9 alphanumeric) + suffix (4 or 3 zeros)
-_OIN_PATTERN = re.compile(r"^\d{8}(?:[A-Za-z0-9]{8}0{4}|[A-Za-z0-9]{9}0{3})$")
+# ASCII only: ``\d`` and ``str.isdigit`` would also accept other Unicode decimal digits.
+_OIN_PATTERN = re.compile(r"^[0-9]{8}(?:[A-Za-z0-9]{8}0{4}|[A-Za-z0-9]{9}0{3})$", re.ASCII)
 
 
 class Oin(str):
@@ -48,8 +49,8 @@ class Oin(str):
 
         str_value = str(value)
 
-        if not str_value.isdigit():
-            raise ValueError("OIN must contain digits only")
+        if not (str_value.isascii() and str_value.isdigit()):
+            raise ValueError("OIN must contain ASCII digits only")
 
         if not _OIN_PATTERN.match(str_value):
             raise ValueError(
