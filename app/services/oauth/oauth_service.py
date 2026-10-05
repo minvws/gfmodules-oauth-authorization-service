@@ -3,12 +3,10 @@ import time
 import uuid
 from typing import Any
 
-import gfmodules.logging as gflog
 from jwcrypto import jwt
 
 from app.config import ConfigOAuth
-from app.logging.events import Log
-from app.logging.utils import log_target_audience_not_recognized
+from app.logging.utils import log_invalid_scope, log_target_audience_not_recognized, log_token_issued
 from app.models.auth.context import AuthContext
 from app.models.registration_result import RegistrationResult
 from app.models.token_request import CLIENT_CREDENTIALS, TokenRequest
@@ -45,7 +43,18 @@ class OAuthService:
 
     def validate_and_get_token(self, auth_context: AuthContext, token_request: TokenRequest) -> TokenResponse:
         registration_result, extra_claims = self._validate(auth_context, token_request)
-        return self._generate_token(auth_context, token_request, registration_result, extra_claims)
+        response = self._generate_token(auth_context, token_request, registration_result, extra_claims)
+        log_token_issued(
+            logger,
+            oin=auth_context.certificate_organization_identifier,
+            client_domain=registration_result.matched_domain,
+            client_id=str(token_request.client_id),
+            organization_external_id=token_request.organization_external_id,
+            target_audience=token_request.target_audience,
+            scope=token_request.scope,
+            access_token_lifetime_seconds=self.config.access_token_lifetime_seconds,
+        )
+        return response
 
     def _validate(
         self, auth_context: AuthContext, token_request: TokenRequest
@@ -75,12 +84,7 @@ class OAuthService:
             raise OAuthServerError("Unable to process current request")
 
         if not set(token_request.sanitized_scopes).issubset(registration_result.allowed_scopes):
-            gflog.emit(
-                logger,
-                Log.URA_NOT_FOUND,
-                "No organization was resolved",
-                fields={"client_oin": auth_context.certificate_organization_identifier},
-            )
+            log_invalid_scope(logger)
             raise OAuthInvalidClientError(
                 "Requested scopes are not registered for requested organization for this client"
             )

@@ -58,6 +58,11 @@ def test_hashable_usable_as_dict_key() -> None:
         "000000010000000000001",
         "0000000100000000000a",
         "abcdefghijklmnopqrst",
+        "\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0661000000010000",  # Arabic-Indic digits in prefix
+        "\uff10\uff10\uff10\uff10\uff10\uff10\uff10\uff11000000010000",  # fullwidth digits in prefix
+        "00000001\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u06610000",  # Arabic-Indic digits in main number
+        "0000000100000001\u0660\u0660\u0660\u0660",  # Arabic-Indic digits in suffix
+        "00000001000000010000\n",
         "",
         None,
         12.34,
