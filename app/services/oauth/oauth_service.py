@@ -145,10 +145,9 @@ class OAuthService:
             "token_endpoint": f"{base_url}/token",
             "jwks_uri": f"{base_url}/jwks.json",
             "grant_types_supported": ["client_credentials"],
-            "token_endpoint_auth_methods_supported": [
-                "tls_client_auth",
-                "private_key_jwt",
-            ],
+            # Clients authenticate with mTLS only (RFC 8705 tls_client_auth, enforced by the
+            # gateway). Issued tokens are plain bearer tokens: they carry no cnf claim, so
+            # certificate binding must not be advertised.
+            "token_endpoint_auth_methods_supported": ["tls_client_auth"],
             "token_endpoint_auth_signing_alg_values_supported": [SIGNING_ALGORITHM],
-            "tls_client_certificate_bound_access_tokens": True,
         }

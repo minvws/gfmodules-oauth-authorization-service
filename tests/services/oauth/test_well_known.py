@@ -12,12 +12,8 @@ def test_get_well_known_metadata_returns_current_contract(oauth_service: OAuthSe
         "token_endpoint": f"{base_url}/token",
         "jwks_uri": f"{base_url}/jwks.json",
         "grant_types_supported": ["client_credentials"],
-        "token_endpoint_auth_methods_supported": [
-            "tls_client_auth",
-            "private_key_jwt",
-        ],
+        "token_endpoint_auth_methods_supported": ["tls_client_auth"],
         "token_endpoint_auth_signing_alg_values_supported": ["PS256"],
-        "tls_client_certificate_bound_access_tokens": True,
     }
 
 
@@ -37,10 +33,14 @@ def test_get_well_known_metadata_accepts_empty_base_url(
         "token_endpoint": "/token",
         "jwks_uri": "/jwks.json",
         "grant_types_supported": ["client_credentials"],
-        "token_endpoint_auth_methods_supported": [
-            "tls_client_auth",
-            "private_key_jwt",
-        ],
+        "token_endpoint_auth_methods_supported": ["tls_client_auth"],
         "token_endpoint_auth_signing_alg_values_supported": ["PS256"],
-        "tls_client_certificate_bound_access_tokens": True,
     }
+
+
+def test_get_well_known_metadata_does_not_advertise_unimplemented_features(oauth_service: OAuthService) -> None:
+    metadata = oauth_service.get_well_known_metadata()
+
+    # Tokens carry no cnf claim and private_key_jwt is not implemented
+    assert "tls_client_certificate_bound_access_tokens" not in metadata
+    assert "private_key_jwt" not in metadata["token_endpoint_auth_methods_supported"]
