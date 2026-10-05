@@ -63,17 +63,17 @@ class ManagementApiService:
         organization_external_id: str,
         client_id: UUID,
         certificate_organization_identifier: Oin,
-        client_common_name: str,
+        client_domains: list[str],
         token_request_context: Dict[str, str],
     ) -> RegistrationResult:
         """
         Find registration based on parameters from a client organization with id from the mandating entity.
         """
         logger.debug(
-            "looking up for client (OIN= %s, common_name = %s) organization_external_id = %s client_id = %s "
+            "looking up for client (OIN= %s, domains = %r) organization_external_id = %s client_id = %s "
             "with context: %r",
             certificate_organization_identifier,
-            client_common_name,
+            client_domains,
             organization_external_id,
             client_id,
             token_request_context,
@@ -84,7 +84,7 @@ class ManagementApiService:
         body = {
             **token_request_context,
             "certificate_organization_identifier": certificate_organization_identifier,
-            "certificate_domain": client_common_name,
+            "certificate_domains": client_domains,
             "organization_external_id": organization_external_id,
             "client_id": str(client_id),
         }
@@ -101,13 +101,14 @@ class ManagementApiService:
             raise self._translate_http_error(http_error, caller_fields) from http_error
 
         data = response.json()
-        if "scopes" not in data or "organization_name" not in data:
+        if "scopes" not in data or "organization_name" not in data or "matched_domain" not in data:
             logger.error("invalid response body from management-api url=%s", self._http_service._endpoint)
             raise ManagementApiError("management-api returned an unexpected response body")
 
         return RegistrationResult(
             allowed_scopes=data["scopes"].split(" "),
             organization_name=data["organization_name"],
+            matched_domain=data["matched_domain"],
         )
 
     @staticmethod

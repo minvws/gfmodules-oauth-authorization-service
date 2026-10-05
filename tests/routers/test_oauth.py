@@ -103,6 +103,8 @@ def test_token_errors(test_client: TestClient, test_token_data: Dict[str, Any]) 
     )
     assert response.status_code == test_token_data["status_code"]
     assert response.json()["error"] == test_token_data["error"]
+    assert isinstance(response.json()["error_description"], str)
+    assert "details" not in response.json()
 
 
 def test_token_generate_error(
