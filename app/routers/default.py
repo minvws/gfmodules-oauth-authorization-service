@@ -3,6 +3,10 @@ import logging
 from pathlib import Path
 
 from fastapi import APIRouter, Response
+from fastapi.responses import JSONResponse
+
+from app.config import get_config
+from app.features import enabled_features
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -39,9 +43,10 @@ def index() -> Response:
 def version_json() -> Response:
     try:
         with open(Path(__file__).parent.parent.parent / "version.json", "r") as file:
-            content = file.read()
+            content = json.load(file)
     except (FileNotFoundError, json.JSONDecodeError) as e:
         logger.debug("version info could not be loaded: %r" % e)
         return Response(status_code=404)
 
-    return Response(content, media_type="application/json")
+    content["features"] = [feature.model_dump() for feature in enabled_features(get_config())]
+    return JSONResponse(content)

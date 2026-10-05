@@ -10,6 +10,7 @@ from app.config import ConfigOAuth
 from app.logging.events import Log
 from app.logging.utils import log_target_audience_not_recognized
 from app.models.auth.context import AuthContext
+from app.models.registration_result import RegistrationResult
 from app.models.token_request import CLIENT_CREDENTIALS, TokenRequest
 from app.models.token_response import TokenResponse
 from app.oauth_exceptions import (
@@ -43,10 +44,12 @@ class OAuthService:
         self.allowed_audiences = allowed_audiences
 
     def validate_and_get_token(self, auth_context: AuthContext, token_request: TokenRequest) -> TokenResponse:
-        extra_claims = self._validate(auth_context, token_request)
-        return self._generate_token(auth_context, token_request, extra_claims)
+        registration_result, extra_claims = self._validate(auth_context, token_request)
+        return self._generate_token(auth_context, token_request, registration_result, extra_claims)
 
-    def _validate(self, auth_context: AuthContext, token_request: TokenRequest) -> Dict[str, str]:
+    def _validate(
+        self, auth_context: AuthContext, token_request: TokenRequest
+    ) -> tuple[RegistrationResult, Dict[str, str]]:
         token_request_context: Dict[str, str] = token_request.model_extra if token_request.model_extra else {}
 
         if token_request.grant_type != CLIENT_CREDENTIALS:
@@ -61,7 +64,7 @@ class OAuthService:
                 organization_external_id=token_request.organization_external_id,
                 client_id=token_request.client_id,
                 certificate_organization_identifier=auth_context.certificate_organization_identifier,
-                client_common_name=auth_context.client_common_name,
+                client_domains=auth_context.client_domains,
                 token_request_context=token_request_context,
             )
         except RegistrationNotFoundError as error:
@@ -81,7 +84,7 @@ class OAuthService:
             raise OAuthInvalidClientError(
                 "Requested scopes are not registered for requested organization for this client"
             )
-        return {
+        return registration_result, {
             **token_request_context,
             "organization_name": registration_result.organization_name,
         }
@@ -90,6 +93,7 @@ class OAuthService:
         self,
         auth_context: AuthContext,
         token_request: TokenRequest,
+        registration_result: RegistrationResult,
         extra_claims: Dict[str, str],
     ) -> TokenResponse:
         """
@@ -114,7 +118,7 @@ class OAuthService:
             "client_id": str(token_request.client_id),
             "act": {
                 "sub": auth_context.certificate_organization_identifier,
-                "cn": auth_context.client_common_name,
+                "cn": registration_result.matched_domain,
             },
             "scope": token_request.scope,
             "iat": now,

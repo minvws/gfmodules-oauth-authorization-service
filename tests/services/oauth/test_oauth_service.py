@@ -29,7 +29,7 @@ CLIENT_ID = UUID("11111111-1111-1111-1111-111111111111")
 
 @pytest.fixture()
 def auth_context() -> AuthContext:
-    return AuthContext(certificate_organization_identifier=CLIENT_OIN, client_common_name="test-client")
+    return AuthContext(certificate_organization_identifier=CLIENT_OIN, client_domains=["test-client"])
 
 
 @pytest.fixture()
@@ -94,6 +94,7 @@ def test_resolve_unregistered_scope_raises_invalid_client(
     oauth_service.management_api_service.resolve.return_value = RegistrationResult(  # type: ignore
         allowed_scopes=["prs:write"],
         organization_name="Test Org",
+        matched_domain="test-client",
     )
 
     with pytest.raises(OAuthInvalidClientError):
@@ -115,6 +116,7 @@ def test_client_id_propagates_to_resolve_and_issued_token(
     management_api_service.resolve.return_value = RegistrationResult(
         allowed_scopes=["prs:read"],
         organization_name="Test Org",
+        matched_domain="test-client",
     )
     service = OAuthService(
         config=config,
@@ -129,7 +131,7 @@ def test_client_id_propagates_to_resolve_and_issued_token(
         organization_external_id=token_request.organization_external_id,
         client_id=CLIENT_ID,
         certificate_organization_identifier=auth_context.certificate_organization_identifier,
-        client_common_name=auth_context.client_common_name,
+        client_domains=auth_context.client_domains,
         token_request_context={},
     )
     decoded = jwt.decode(result.access_token, options={"verify_signature": False})
