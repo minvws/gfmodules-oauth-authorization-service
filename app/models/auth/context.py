@@ -10,4 +10,4 @@ class AuthContext:
     """
 
     certificate_organization_identifier: Oin
-    client_common_name: str
+    client_domains: list[str]
