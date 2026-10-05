@@ -38,12 +38,14 @@ def log_invalid_request(logger: logging.Logger, reason: str, *, stacklevel: int 
 
 def log_token_issued(
     logger: Logger,
-    access_token_lifetime_seconds: int,
     *,
-    ura_number: str | None = None,
-    source_identifier: str | None = None,
-    client_id: str | None = None,
-    oin: str | None = None,
+    oin: str,
+    client_domain: str,
+    client_id: str,
+    organization_external_id: str,
+    target_audience: str,
+    scope: str,
+    access_token_lifetime_seconds: int,
 ) -> None:
     # endpoint and method are attached automatically from the request context.
     gflog.emit(
@@ -51,10 +53,12 @@ def log_token_issued(
         Log.TOKEN_ISSUED,
         "token issued",
         fields={
-            "ura_number": ura_number,
-            "source_identifier": source_identifier,
-            "client_id": client_id,
             "oin": oin,
+            "client_domain": client_domain,
+            "client_id": client_id,
+            "organization_external_id": organization_external_id,
+            "target_audience": target_audience,
+            "requested_scope": scope,
             "token_lifetime_seconds": access_token_lifetime_seconds,
         },
         stacklevel=2,
