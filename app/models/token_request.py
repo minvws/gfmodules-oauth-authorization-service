@@ -1,5 +1,5 @@
 import logging
-from typing import Any, Dict, List, Self
+from typing import Any, Self
 from uuid import UUID
 
 from pydantic import (
@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 class TokenRequest(BaseModel):
     model_config = ConfigDict(extra="allow")
-    __pydantic_extra__: Dict[str, str] = Field(init=False)
+    __pydantic_extra__: dict[str, str] = Field(init=False)
 
     grant_type: str
     target_audience: str
@@ -34,7 +34,7 @@ class TokenRequest(BaseModel):
 
     @computed_field  # type: ignore[prop-decorator]
     @property
-    def sanitized_scopes(self) -> List[str]:
+    def sanitized_scopes(self) -> list[str]:
         stripped_scopes = self.scope.lstrip().rstrip()
         return [x.strip() for x in stripped_scopes.split(" ")]
 
@@ -43,7 +43,7 @@ class TokenRequest(BaseModel):
     def validation_wrap(cls, data: Any, handler: ModelWrapValidatorHandler[Self]) -> "TokenRequest":
         try:
             model = handler(data)
-            errors: List[InitErrorDetails] = []
+            errors: list[InitErrorDetails] = []
 
             token_request_additional_keys = get_config().oauth.token_request_additional_context_keys
             model_extra = model.model_extra if model.model_extra else {}

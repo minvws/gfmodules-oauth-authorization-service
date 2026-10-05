@@ -2,7 +2,7 @@ import configparser
 import logging
 import os
 from enum import Enum
-from typing import Any, List, Self
+from typing import Any, Self
 
 from gfmodules.logging import ConfigLogging as GFConfigLogging
 from gfmodules.logging.ini import split_comma_separated
@@ -62,7 +62,7 @@ class ConfigManagementApi(BaseModel):
     mock_enabled: bool = Field(default=False)
     base_url: str = Field(default="http://localhost")
     subroute: str = Field(default="example")
-    mock_scopes: List[str] | None = Field(default=None)
+    mock_scopes: list[str] | None = Field(default=None)
     client_cert: str | None = Field(default=None)
     client_key: str | None = Field(default=None)
     verify_ca: str | bool = Field(default=True)
@@ -84,7 +84,7 @@ class ConfigManagementApi(BaseModel):
 
     @field_validator("mock_scopes", mode="before")
     @classmethod
-    def validate_mock_scopes(cls, v: Any) -> List[str] | None:
+    def validate_mock_scopes(cls, v: Any) -> list[str] | None:
         if isinstance(v, str):
             return v.split() or None
         return v if v is None or isinstance(v, list) else None
@@ -94,7 +94,7 @@ class ConfigOAuth(BaseModel):
     base_url: str = Field(default="http://localhost")
     access_token_lifetime_seconds: int = Field(default=3600, gt=0)
     allowed_audiences: set[str] = Field(default_factory=set)
-    token_request_additional_context_keys: List[str] = Field(default=[])
+    token_request_additional_context_keys: list[str] = Field(default=[])
 
     @field_validator("token_request_additional_context_keys", mode="before")
     @classmethod

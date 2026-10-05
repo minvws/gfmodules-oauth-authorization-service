@@ -1,5 +1,4 @@
 import logging
-from typing import Dict
 from uuid import UUID
 
 from requests import HTTPError, Response
@@ -64,7 +63,7 @@ class ManagementApiService:
         client_id: UUID,
         certificate_organization_identifier: Oin,
         client_domains: list[str],
-        token_request_context: Dict[str, str],
+        token_request_context: dict[str, str],
     ) -> RegistrationResult:
         """
         Find registration based on parameters from a client organization with id from the mandating entity.

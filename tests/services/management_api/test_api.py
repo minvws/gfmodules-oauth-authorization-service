@@ -1,4 +1,4 @@
-from typing import Any, Optional
+from typing import Any
 from uuid import UUID
 
 import pytest
@@ -53,7 +53,7 @@ def _validation_error(field: str) -> dict[str, Any]:
 def _stub_response(
     mocker: MockerFixture,
     status_code: int,
-    json_body: Optional[Any] = None,
+    json_body: Any | None = None,
     json_raises: bool = False,
 ) -> Any:
     response = mocker.Mock()
