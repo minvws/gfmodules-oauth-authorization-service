@@ -22,7 +22,7 @@ RESERVED_TOKEN_REQUEST_CONTEXT_KEYS: frozenset[str] = frozenset(
     {
         # management-api request body
         "certificate_organization_identifier",
-        "certificate_domain",
+        "certificate_domains",
         "organization_external_id",
         "client_id",
         # access token claims

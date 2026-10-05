@@ -150,6 +150,7 @@ def test_token_request_context_cannot_override_registered_claims(auth_context: A
     management_api_service.resolve.return_value = RegistrationResult(
         allowed_scopes=["prs:read"],
         organization_name="Test Org",
+        matched_domain="test-client",
     )
     service = OAuthService(
         config=config,

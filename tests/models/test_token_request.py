@@ -47,7 +47,7 @@ def test_configured_additional_context_key_is_accepted() -> None:
         "act",
         "iss",
         "certificate_organization_identifier",
-        "certificate_domain",
+        "certificate_domains",
         "organization_name",
         "is_admin",
     ],

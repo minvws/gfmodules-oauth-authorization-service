@@ -228,6 +228,6 @@ def test_token_rejects_unknown_form_fields(test_client: TestClient, mock_client_
 
     assert response.status_code == 400
     assert response.json()["error"] == "invalid_request"
-    assert "sub not allowed" in response.json()["details"]
-    assert "certificate_organization_identifier not allowed" in response.json()["details"]
+    assert "sub not allowed" in response.json()["error_description"]
+    assert "certificate_organization_identifier not allowed" in response.json()["error_description"]
     mock_client_oauth_service.validate_and_get_token.assert_not_called()
