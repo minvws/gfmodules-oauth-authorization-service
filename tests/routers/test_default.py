@@ -3,6 +3,9 @@ from unittest.mock import mock_open, patch
 
 from fastapi.testclient import TestClient
 
+from app.config import get_config
+from app.features import enabled_features
+
 
 def version_file() -> str:
     return """
@@ -34,7 +37,8 @@ def test_no_version_present(mock_open: Any, test_client: TestClient) -> None:
 def test_version_json(mock_open: Any, test_client: TestClient) -> None:
     response = test_client.get("/version.json")
     assert response.status_code == 200
-    assert response.json() == {"version": "1.0.0", "git_ref": "abc123def"}
+    features = [feature.model_dump() for feature in enabled_features(get_config())]
+    assert response.json() == {"version": "1.0.0", "git_ref": "abc123def", "features": features}
 
 
 @patch("builtins.open")
@@ -43,3 +47,9 @@ def test_version_json_not_found(mock_open: Any, test_client: TestClient) -> None
     response = test_client.get("/version.json")
     assert response.status_code == 404
     assert response.text == ""
+
+
+@patch("builtins.open", new_callable=mock_open, read_data="not json")
+def test_version_json_invalid(mock_open: Any, test_client: TestClient) -> None:
+    response = test_client.get("/version.json")
+    assert response.status_code == 404
