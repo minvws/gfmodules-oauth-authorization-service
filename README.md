@@ -70,8 +70,8 @@ For testing purposes, certificate requests can be made through organizations lis
 
 
 > [!NOTE]
-> Be sure to start or restart the docker container **after** generating new certificates to ensure that the application picks up the
-> changes.
+> Signing keys are cached for the lifetime of the application process. Start a new deployment or restart the docker container **after**
+> updating certificates so the application loads the new keys.
 
 After generating the certificates, you can use the `run-oauth.sh` script to see how the OAuth server works.
 

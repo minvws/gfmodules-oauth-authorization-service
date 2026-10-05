@@ -1,17 +1,16 @@
+import json
 from unittest.mock import MagicMock
-from uuid import UUID
 
-import jwt
 import pytest
-from cryptography.hazmat.backends import default_backend
-from cryptography.hazmat.primitives.asymmetric import rsa
+from jwcrypto import jwk, jwt
 
 from app.models.auth.context import AuthContext
-from app.models.oin import Oin
 from app.models.registration_result import RegistrationResult
 from app.models.token_request import TokenRequest
 from app.oauth_exceptions import (
+    OAuthError,
     OAuthInvalidClientError,
+    OAuthInvalidGrantType,
     OAuthInvalidRequestError,
     OAuthServerError,
 )
@@ -22,45 +21,42 @@ from app.services.management_api.exceptions import (
 )
 from app.services.oauth.oauth_service import OAuthService
 
-TARGET_AUDIENCE = "https://api.example.com"
-CLIENT_OIN = Oin("00000001000000010000")
-CLIENT_ID = UUID("11111111-1111-1111-1111-111111111111")
+
+def test_unsupported_grant_type_raises_invalid_grant(
+    oauth_service: OAuthService,
+    auth_context: AuthContext,
+    token_request: TokenRequest,
+    management_api_service: MagicMock,
+) -> None:
+    unsupported_request = token_request.model_copy(update={"grant_type": "password"})
+
+    with pytest.raises(OAuthInvalidGrantType, match="unsupported grant type"):
+        oauth_service.validate_and_get_token(auth_context, unsupported_request)
+    management_api_service.resolve.assert_not_called()
 
 
-@pytest.fixture()
-def auth_context() -> AuthContext:
-    return AuthContext(certificate_organization_identifier=CLIENT_OIN, client_domains=["test-client"])
+def test_disallowed_audience_raises_invalid_client(
+    oauth_service: OAuthService,
+    auth_context: AuthContext,
+    token_request: TokenRequest,
+    management_api_service: MagicMock,
+) -> None:
+    disallowed_request = token_request.model_copy(update={"target_audience": "https://other.example.com"})
 
-
-@pytest.fixture()
-def token_request() -> TokenRequest:
-    return TokenRequest.model_construct(
-        grant_type="client_credentials",
-        target_audience=TARGET_AUDIENCE,
-        scope="prs:read",
-        organization_external_id="90000106",
-        client_id=CLIENT_ID,
-    )
-
-
-@pytest.fixture()
-def oauth_service() -> OAuthService:
-    return OAuthService(
-        config=MagicMock(),
-        jwks_service=MagicMock(),
-        management_api_service=MagicMock(),
-        allowed_audiences={TARGET_AUDIENCE},
-    )
+    with pytest.raises(OAuthInvalidClientError, match="target audience not allowed for this client"):
+        oauth_service.validate_and_get_token(auth_context, disallowed_request)
+    management_api_service.resolve.assert_not_called()
 
 
 def test_registration_not_found_maps_to_invalid_client(
     oauth_service: OAuthService,
     auth_context: AuthContext,
     token_request: TokenRequest,
+    management_api_service: MagicMock,
 ) -> None:
-    oauth_service.management_api_service.resolve.side_effect = RegistrationNotFoundError("not found")  # type: ignore
+    management_api_service.resolve.side_effect = RegistrationNotFoundError("not found")
 
-    with pytest.raises(OAuthInvalidClientError):
+    with pytest.raises(OAuthInvalidClientError, match="not found"):
         oauth_service.validate_and_get_token(auth_context, token_request)
 
 
@@ -68,10 +64,11 @@ def test_invalid_organization_id_maps_to_invalid_request(
     oauth_service: OAuthService,
     auth_context: AuthContext,
     token_request: TokenRequest,
+    management_api_service: MagicMock,
 ) -> None:
-    oauth_service.management_api_service.resolve.side_effect = InvalidRequestFieldsError("bad id")  # type: ignore
+    management_api_service.resolve.side_effect = InvalidRequestFieldsError("bad id")
 
-    with pytest.raises(OAuthInvalidRequestError):
+    with pytest.raises(OAuthInvalidRequestError, match="bad id"):
         oauth_service.validate_and_get_token(auth_context, token_request)
 
 
@@ -79,10 +76,11 @@ def test_generic_management_api_error_maps_to_server_error(
     oauth_service: OAuthService,
     auth_context: AuthContext,
     token_request: TokenRequest,
+    management_api_service: MagicMock,
 ) -> None:
-    oauth_service.management_api_service.resolve.side_effect = ManagementApiError("boom")  # type: ignore
+    management_api_service.resolve.side_effect = ManagementApiError("boom")
 
-    with pytest.raises(OAuthServerError):
+    with pytest.raises(OAuthServerError, match="Unable to process current request"):
         oauth_service.validate_and_get_token(auth_context, token_request)
 
 
@@ -90,49 +88,63 @@ def test_resolve_unregistered_scope_raises_invalid_client(
     oauth_service: OAuthService,
     auth_context: AuthContext,
     token_request: TokenRequest,
+    management_api_service: MagicMock,
+    registration_result: RegistrationResult,
 ) -> None:
-    oauth_service.management_api_service.resolve.return_value = RegistrationResult(  # type: ignore
-        allowed_scopes=["prs:write"],
-        organization_name="Test Org",
-        matched_domain="test-client",
+    management_api_service.resolve.return_value = registration_result.model_copy(
+        update={"allowed_scopes": ["prs:write"]}
     )
 
-    with pytest.raises(OAuthInvalidClientError):
+    with pytest.raises(OAuthInvalidClientError, match="Requested scopes are not registered"):
         oauth_service.validate_and_get_token(auth_context, token_request)
 
 
 def test_client_id_propagates_to_resolve_and_issued_token(
+    oauth_service: OAuthService,
     auth_context: AuthContext,
     token_request: TokenRequest,
+    private_key: jwk.JWK,
+    management_api_service: MagicMock,
 ) -> None:
-    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048, backend=default_backend())
-    config = MagicMock()
-    config.base_url = "https://auth.example.com"
-    config.access_token_lifetime_seconds = 3600
-    jwks_service = MagicMock()
-    jwks_service.get_active_kid.return_value = "kid-1"
-    jwks_service.get_private_key.return_value = private_key
-    management_api_service = MagicMock()
-    management_api_service.resolve.return_value = RegistrationResult(
-        allowed_scopes=["prs:read"],
-        organization_name="Test Org",
-        matched_domain="test-client",
-    )
-    service = OAuthService(
-        config=config,
-        jwks_service=jwks_service,
-        management_api_service=management_api_service,
-        allowed_audiences={TARGET_AUDIENCE},
+    request_without_context = TokenRequest.model_construct(
+        grant_type=token_request.grant_type,
+        target_audience=token_request.target_audience,
+        scope=token_request.scope,
+        organization_external_id=token_request.organization_external_id,
+        client_id=token_request.client_id,
     )
 
-    result = service.validate_and_get_token(auth_context, token_request)
+    result = oauth_service.validate_and_get_token(auth_context, request_without_context)
 
     management_api_service.resolve.assert_called_once_with(
         organization_external_id=token_request.organization_external_id,
-        client_id=CLIENT_ID,
+        client_id=token_request.client_id,
         certificate_organization_identifier=auth_context.certificate_organization_identifier,
         client_domains=auth_context.client_domains,
         token_request_context={},
     )
-    decoded = jwt.decode(result.access_token, options={"verify_signature": False})
-    assert decoded["client_id"] == str(CLIENT_ID)
+    verified = jwt.JWT(
+        jwt=result.access_token,
+        key=jwk.JWK(**private_key.export_public(as_dict=True)),
+        algs=["PS256"],
+        expected_type="JWS",
+    )
+    decoded = json.loads(verified.claims)
+    assert decoded["client_id"] == str(token_request.client_id)
+
+
+@pytest.mark.parametrize(
+    ("error", "code", "status_code"),
+    [
+        pytest.param(OAuthError("custom_error", "message"), "custom_error", 400, id="base"),
+        pytest.param(OAuthInvalidClientError("message"), "invalid_client", 400, id="invalid-client"),
+        pytest.param(OAuthInvalidGrantType("message"), "invalid_grant", 400, id="invalid-grant"),
+        pytest.param(OAuthInvalidRequestError("message"), "invalid_request", 400, id="invalid-request"),
+        pytest.param(OAuthServerError("message"), "server_error", 500, id="server-error"),
+    ],
+)
+def test_oauth_error_contract(error: OAuthError, code: str, status_code: int) -> None:
+    assert error.code == code
+    assert error.description == "message"
+    assert error.status_code == status_code
+    assert str(error) == "message"

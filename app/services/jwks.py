@@ -1,20 +1,15 @@
-import base64
-import logging
-import os
 import re
+import threading
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any
 
-from cryptography import x509
 from cryptography.exceptions import UnsupportedAlgorithm
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import rsa
+from jwcrypto import jwk
 
 from app.config import ConfigJwks
 
-logger = logging.getLogger(__name__)
-
 MAX_PEM_SIZE = 64 * 1024
+SIGNING_ALGORITHM = "PS256"
 
 
 class JwksService:
@@ -24,6 +19,8 @@ class JwksService:
 
     def __init__(self, config: ConfigJwks) -> None:
         self.config = config
+        self._key_cache: dict[Path, jwk.JWK] = {}
+        self._key_cache_lock = threading.Lock()
 
     def get_active_kid(self) -> str:
         """
@@ -31,91 +28,58 @@ class JwksService:
         """
         return self.config.active_kid
 
-    def get_jwks(self) -> Dict[str, Any]:
+    def get_jwks(self) -> dict[str, Any]:
         """
         Get the JSON Web Key Set (JWKS) containing public keys.
         """
         out = []
         for kid in self.config.kid_list.split():
-            if not re.fullmatch(r"[a-zA-Z0-9_\-]+", kid):
-                raise ValueError(f"Invalid kid: {kid}")
+            _validate_kid(kid)
             pem_path = Path(self.config.cert_dir) / f"{kid}.pub"
-
-            pub, cert = _load_rsa_pub_from_pem(pem_path)
-            nums = pub.public_numbers()
-
-            item = {
-                "kty": "RSA",
-                "use": "sig",
-                "alg": "RS256",
-                "kid": kid,
-                "n": _b64url_uint(nums.n),
-                "e": _b64url_uint(nums.e),
-            }
-            out.append(item)
+            key = self._get_key(pem_path, kid=kid, require_private=False)
+            out.append(key.export_public(as_dict=True))
 
         return {"keys": out}
 
-    def get_private_key(self, kid: str) -> rsa.RSAPrivateKey:
+    def get_signing_key(self, kid: str) -> jwk.JWK:
         """
-        Get the RSA private key for the given Key ID (kid).
+        Get the RSA private signing key for the given Key ID (kid).
         """
-        if not re.fullmatch(r"[a-zA-Z0-9_\-]+", kid):
-            raise ValueError(f"Invalid kid: {kid}")
+        _validate_kid(kid)
         pem_path = Path(self.config.cert_dir) / f"{kid}.key"
+        return self._get_key(pem_path, kid=kid, require_private=True)
 
-        with open(pem_path, "rb") as f:
-            size = os.fstat(f.fileno()).st_size
-            if size > MAX_PEM_SIZE:
-                raise ValueError(f"PEM file too large: {pem_path}")
-            pem = f.read()
+    def _get_key(self, pem_path: Path, *, kid: str, require_private: bool) -> jwk.JWK:
+        with self._key_cache_lock:
+            cached_key = self._key_cache.get(pem_path)
+            if cached_key is not None:
+                return cached_key
 
-        # We should allow our private keys to have passwords
-        priv_key = serialization.load_pem_private_key(pem, password=None)
-        if not isinstance(priv_key, rsa.RSAPrivateKey):
-            raise ValueError(f"{pem_path} does not contain an RSA private key")
-
-        return priv_key
+            key = _load_rsa_jwk(pem_path, kid=kid, require_private=require_private)
+            self._key_cache[pem_path] = key
+            return key
 
 
-def _load_rsa_pub_from_pem(pem_path: Path) -> Tuple[rsa.RSAPublicKey, Optional[x509.Certificate]]:
-    """
-    Load an RSA public key from a PEM file, which may contain a certificate,
-    """
-    with open(pem_path, "rb") as f:
-        size = os.fstat(f.fileno()).st_size
-        if size > MAX_PEM_SIZE:
-            raise ValueError(f"PEM file too large: {pem_path}")
-        pem = f.read()
+def _validate_kid(kid: str) -> None:
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+", kid):
+        raise ValueError(f"Invalid kid: {kid}")
 
-    # Try certificate first
-    cert: Optional[x509.Certificate] = None
+
+def _load_rsa_jwk(pem_path: Path, *, kid: str, require_private: bool) -> jwk.JWK:
+    with open(pem_path, "rb") as pem_file:
+        pem = pem_file.read(MAX_PEM_SIZE + 1)
+    if len(pem) > MAX_PEM_SIZE:
+        raise ValueError(f"PEM file too large: {pem_path}")
+
+    invalid_key_message = f"{pem_path} does not contain a valid RSA key"
+
     try:
-        cert = x509.load_pem_x509_certificate(pem)
-        pub = cert.public_key()
-    except (ValueError, TypeError):
-        pub = None
+        key = jwk.JWK.from_pem(pem)
+    except (ValueError, TypeError, UnsupportedAlgorithm, jwk.InvalidJWKValue) as error:
+        raise ValueError(invalid_key_message) from error
 
-    # Try public key
-    if pub is None:
-        try:
-            pub = serialization.load_pem_public_key(pem)  # type: ignore
-        except (ValueError, TypeError, UnsupportedAlgorithm):
-            pub = None
+    if key["kty"] != "RSA" or key.has_private is not require_private:
+        raise ValueError(invalid_key_message)
 
-    if not isinstance(pub, rsa.RSAPublicKey):
-        raise ValueError(f"{pem_path} does not contain an RSA public key")
-
-    return pub, cert
-
-
-def _b64url_uint(n: int) -> str:
-    """
-    Base64url encode an unsigned integer per JWK rules (no padding)
-    """
-    if n < 0:
-        raise ValueError("n must be non-negative")
-
-    length = max(1, (n.bit_length() + 7) // 8)
-    raw = n.to_bytes(length, "big")
-    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+    key.update(kid=kid, use="sig", alg=SIGNING_ALGORITHM)
+    return key
