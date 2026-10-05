@@ -177,7 +177,8 @@ def test_token_request_context_cannot_override_registered_claims(
         organization_name="Spoofed Org",
         org_oin="00000003000000030000",
     )
-    assert injected_request.model_extra is not None and "sub" in injected_request.model_extra
+    assert injected_request.model_extra is not None
+    assert "sub" in injected_request.model_extra
 
     result = oauth_service.validate_and_get_token(auth_context, injected_request)
 
