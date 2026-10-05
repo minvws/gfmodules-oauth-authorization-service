@@ -113,9 +113,11 @@ def test_resolve_unregistered_scope_emits_invalid_request_to_siem(
         update={"allowed_scopes": ["prs:write"]}
     )
 
-    with capture_stream(LoggingStreams.SIEM, oauth_service_module.logger.name) as siem_stream:
-        with pytest.raises(OAuthInvalidClientError):
-            oauth_service.validate_and_get_token(auth_context, token_request)
+    with (
+        capture_stream(LoggingStreams.SIEM, oauth_service_module.logger.name) as siem_stream,
+        pytest.raises(OAuthInvalidClientError),
+    ):
+        oauth_service.validate_and_get_token(auth_context, token_request)
 
     assert len(siem_stream) == 1
     assert siem_stream[0]["error_reason"] == "scope not in allowed scopes"
@@ -202,8 +204,10 @@ def test_failed_issuance_does_not_emit_token_issued(
 ) -> None:
     management_api_service.resolve.side_effect = RegistrationNotFoundError("not found")
 
-    with capture_stream(LoggingStreams.SIEM, oauth_service_module.logger.name) as siem_stream:
-        with pytest.raises(OAuthInvalidClientError):
-            oauth_service.validate_and_get_token(auth_context, token_request)
+    with (
+        capture_stream(LoggingStreams.SIEM, oauth_service_module.logger.name) as siem_stream,
+        pytest.raises(OAuthInvalidClientError),
+    ):
+        oauth_service.validate_and_get_token(auth_context, token_request)
 
     assert all("token_lifetime_seconds" not in event for event in siem_stream)

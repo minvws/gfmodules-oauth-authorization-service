@@ -1,5 +1,5 @@
 import logging
-from typing import Annotated, Dict
+from typing import Annotated
 
 import gfmodules.logging as gflog
 from fastapi import APIRouter, Depends
@@ -23,7 +23,7 @@ def health(
 ) -> JSONResponse:
     logger.debug("Checking health")
 
-    components: Dict[str, str] = {
+    components: dict[str, str] = {
         "management_api": ok_or_error(management_api_service.is_healthy()),
     }
     healthy = ok_or_error(all(value == "ok" for value in components.values()))

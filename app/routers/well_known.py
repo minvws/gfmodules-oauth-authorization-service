@@ -1,8 +1,8 @@
 import logging
+from typing import Annotated
 
 from fastapi import APIRouter, Depends
 from starlette.responses import JSONResponse
-from typing_extensions import Annotated
 
 from app import dependencies
 from app.services.oauth.oauth_service import OAuthService

@@ -2,11 +2,11 @@ import configparser
 import logging
 import os
 from enum import Enum
-from typing import Any, List, Self
+from typing import Any, Self
 
 from gfmodules.logging import ConfigLogging as GFConfigLogging
 from gfmodules.logging.ini import split_comma_separated
-from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +62,7 @@ class ConfigManagementApi(BaseModel):
     mock_enabled: bool = Field(default=False)
     base_url: str = Field(default="http://localhost")
     subroute: str = Field(default="example")
-    mock_scopes: List[str] | None = Field(default=None)
+    mock_scopes: list[str] | None = Field(default=None)
     client_cert: str | None = Field(default=None)
     client_key: str | None = Field(default=None)
     verify_ca: str | bool = Field(default=True)
@@ -84,7 +84,7 @@ class ConfigManagementApi(BaseModel):
 
     @field_validator("mock_scopes", mode="before")
     @classmethod
-    def validate_mock_scopes(cls, v: Any) -> List[str] | None:
+    def validate_mock_scopes(cls, v: Any) -> list[str] | None:
         if isinstance(v, str):
             return v.split() or None
         return v if v is None or isinstance(v, list) else None
@@ -94,7 +94,7 @@ class ConfigOAuth(BaseModel):
     base_url: str = Field(default="http://localhost")
     access_token_lifetime_seconds: int = Field(default=3600, gt=0)
     allowed_audiences: set[str] = Field(default_factory=set)
-    token_request_additional_context_keys: List[str] = Field(default=[])
+    token_request_additional_context_keys: list[str] = Field(default=[])
 
     @field_validator("token_request_additional_context_keys", mode="before")
     @classmethod
@@ -161,7 +161,6 @@ def set_config(config: Config) -> None:
 
 def get_config(path: str | None = None) -> Config:
     global _CONFIG
-    global _PATH
 
     if _CONFIG is not None:
         return _CONFIG
@@ -173,9 +172,6 @@ def get_config(path: str | None = None) -> Config:
     # a standard format for pydantic, we need to do some manual parsing first.
     ini_data = read_ini_file(path)
 
-    try:
-        _CONFIG = Config.model_validate(ini_data)
-    except ValidationError as e:
-        raise e
+    _CONFIG = Config.model_validate(ini_data)
 
     return _CONFIG

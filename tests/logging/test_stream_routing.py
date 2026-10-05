@@ -1,6 +1,7 @@
 import logging
+from collections.abc import Callable
 from contextlib import ExitStack
-from typing import Any, Callable
+from typing import Any
 
 import gfmodules.logging as gflog
 import pytest

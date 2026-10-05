@@ -1,5 +1,5 @@
 from collections.abc import Generator
-from typing import Any, Dict
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -92,7 +92,7 @@ test_token_data = [
 
 
 @pytest.mark.parametrize("test_token_data", test_token_data)
-def test_token_errors(test_client: TestClient, test_token_data: Dict[str, Any]) -> None:
+def test_token_errors(test_client: TestClient, test_token_data: dict[str, Any]) -> None:
     response = test_client.post(
         "/token",
         data=test_token_data["request"],

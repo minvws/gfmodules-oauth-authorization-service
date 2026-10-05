@@ -1,5 +1,4 @@
 import logging
-from typing import Dict
 from uuid import UUID
 
 from app.config import ConfigManagementApi
@@ -24,7 +23,7 @@ class MockManagementApi(ManagementApiService):
         client_id: UUID,
         certificate_organization_identifier: Oin,
         client_domains: list[str],
-        token_request_context: Dict[str, str],
+        token_request_context: dict[str, str],
     ) -> RegistrationResult:
         logger.debug(
             "looking up for client (OIN= %s, domains = %r) organization_external_id = %s client_id = %s in Mock server",
