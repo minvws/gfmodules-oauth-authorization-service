@@ -61,7 +61,7 @@ class HttpService:
             return response
         except (ConnectionError, Timeout) as e:
             logger.exception("Request failed", exc_info=e)
-            raise e
+            raise
         except HTTPError as e:
             logger.exception("HTTP error occurred", exc_info=e)
-            raise e
+            raise

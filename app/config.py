@@ -6,7 +6,7 @@ from typing import Any, Self
 
 from gfmodules.logging import ConfigLogging as GFConfigLogging
 from gfmodules.logging.ini import split_comma_separated
-from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 logger = logging.getLogger(__name__)
 
@@ -161,7 +161,6 @@ def set_config(config: Config) -> None:
 
 def get_config(path: str | None = None) -> Config:
     global _CONFIG
-    global _PATH
 
     if _CONFIG is not None:
         return _CONFIG
@@ -173,9 +172,6 @@ def get_config(path: str | None = None) -> Config:
     # a standard format for pydantic, we need to do some manual parsing first.
     ini_data = read_ini_file(path)
 
-    try:
-        _CONFIG = Config.model_validate(ini_data)
-    except ValidationError as e:
-        raise e
+    _CONFIG = Config.model_validate(ini_data)
 
     return _CONFIG

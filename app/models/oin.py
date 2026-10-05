@@ -1,5 +1,5 @@
 import re
-from typing import Any
+from typing import Any, Self
 
 from pydantic import computed_field
 from pydantic.annotated_handlers import GetCoreSchemaHandler
@@ -34,14 +34,14 @@ class Oin(str):
     _LONG_SUFFIX = "0000"  # used when mainnumber is 8 digits
     _SHORT_SUFFIX = "000"  # used when mainnumber is 9 digits
 
-    def __new__(cls, value: str) -> Oin:
+    def __new__(cls, value: str) -> Self:
         cls.validate(value)
         return super().__new__(cls, value)
 
     @classmethod
     def validate(cls, value: Any) -> str:
         if not isinstance(value, (int, str)):
-            raise ValueError(f"OIN must be a string or integer, got {type(value).__name__}")
+            raise TypeError(f"OIN must be a string or integer, got {type(value).__name__}")
 
         if isinstance(value, int) and value < 0:
             raise ValueError("OIN must be a positive integer")
@@ -60,7 +60,7 @@ class Oin(str):
         return str_value
 
     @classmethod
-    def validate_pydantic(cls, value: Any, info: core_schema.ValidationInfo) -> Oin:
+    def validate_pydantic(cls, value: Any, info: core_schema.ValidationInfo) -> Self:
         return cls(value)
 
     @classmethod

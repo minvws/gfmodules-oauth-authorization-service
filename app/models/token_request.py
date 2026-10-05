@@ -48,7 +48,7 @@ class TokenRequest(BaseModel):
             token_request_additional_keys = get_config().oauth.token_request_additional_context_keys
             model_extra = model.model_extra if model.model_extra else {}
 
-            for mek in model_extra.keys():
+            for mek in model_extra:
                 if mek not in token_request_additional_keys:
                     errors.append(
                         InitErrorDetails(

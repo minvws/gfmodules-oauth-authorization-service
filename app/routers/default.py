@@ -31,10 +31,10 @@ def index() -> Response:
     try:
         with open(Path(__file__).parent.parent.parent / "version.json", "r") as file:
             data = json.load(file)
-            content += "\nVersion: %s\nCommit: %s" % (data["version"], data["git_ref"])
+            content += f"\nVersion: {data['version']}\nCommit: {data['git_ref']}"
     except (FileNotFoundError, json.JSONDecodeError) as e:
         content += "\nNo version information found"
-        logger.debug("version info could not be loaded: %r" % e)
+        logger.debug(f"version info could not be loaded: {e!r}")
 
     return Response(content, media_type="text/plain")
 
@@ -45,7 +45,7 @@ def version_json() -> Response:
         with open(Path(__file__).parent.parent.parent / "version.json", "r") as file:
             content = json.load(file)
     except (FileNotFoundError, json.JSONDecodeError) as e:
-        logger.debug("version info could not be loaded: %r" % e)
+        logger.debug(f"version info could not be loaded: {e!r}")
         return Response(status_code=404)
 
     content["features"] = [feature.model_dump() for feature in enabled_features(get_config())]
