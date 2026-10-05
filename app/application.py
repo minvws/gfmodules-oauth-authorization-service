@@ -118,7 +118,9 @@ def _oauth_exceptions(request: Request, exc: Exception) -> JSONResponse:
         },
     )
     return JSONResponse(
-        status_code=oauth_error.status_code, content={"error": oauth_error.code, "details": oauth_error.description}
+        status_code=oauth_error.status_code,
+        # RFC 6749 section 5.2 error response shape, same as the token router returns
+        content={"error": oauth_error.code, "error_description": oauth_error.description},
     )
 
 

@@ -23,18 +23,18 @@ class MockManagementApi(ManagementApiService):
         organization_external_id: str,
         client_id: UUID,
         certificate_organization_identifier: Oin,
-        client_common_name: str,
+        client_domains: list[str],
         token_request_context: Dict[str, str],
     ) -> RegistrationResult:
         logger.debug(
-            "looking up for client (OIN= %s, common_name = %s) organization_external_id = %s client_id = %s "
-            "in Mock server",
+            "looking up for client (OIN= %s, domains = %r) organization_external_id = %s client_id = %s in Mock server",
             certificate_organization_identifier,
-            client_common_name,
+            client_domains,
             organization_external_id,
             client_id,
         )
         return RegistrationResult(
             allowed_scopes=self.config.mock_scopes if self.config.mock_scopes else [],
             organization_name="mock-name",
+            matched_domain=client_domains[0] if client_domains else "",
         )

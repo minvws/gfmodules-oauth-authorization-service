@@ -40,7 +40,7 @@ def log_token_issued(
     logger: Logger,
     *,
     oin: str,
-    client_common_name: str,
+    client_domain: str,
     client_id: str,
     organization_external_id: str,
     target_audience: str,
@@ -54,7 +54,7 @@ def log_token_issued(
         "token issued",
         fields={
             "oin": oin,
-            "client_common_name": client_common_name,
+            "client_domain": client_domain,
             "client_id": client_id,
             "organization_external_id": organization_external_id,
             "target_audience": target_audience,

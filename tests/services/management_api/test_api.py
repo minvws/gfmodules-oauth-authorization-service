@@ -37,8 +37,8 @@ def mock_client_organization_id():
 
 
 @pytest.fixture
-def mock_client_common_name():
-    return "CLIENT_COMMON_NAME"
+def mock_client_domains():
+    return ["CLIENT_COMMON_NAME"]
 
 
 @pytest.fixture
@@ -69,12 +69,12 @@ def _stub_response(
     return response
 
 
-def _resolve(management_api: ManagementApiService, org_id: Oin, common_name: str) -> RegistrationResult:
+def _resolve(management_api: ManagementApiService, org_id: Oin, domains: list[str]) -> RegistrationResult:
     return management_api.resolve(
         organization_external_id=ORGANIZATION_ID,
         client_id=CLIENT_ID,
         certificate_organization_identifier=org_id,
-        client_common_name=common_name,
+        client_domains=domains,
         token_request_context={},
     )
 
@@ -83,20 +83,26 @@ def test_resolve_success(
     mocker: MockerFixture,
     management_api: ManagementApiService,
     mock_client_organization_id: Oin,
-    mock_client_common_name: str,
+    mock_client_domains: list[str],
 ) -> None:
-    mock_response = _stub_response(mocker, 200, {"scopes": "epd:read epd:write", "organization_name": "some-name"})
+    mock_response = _stub_response(
+        mocker,
+        200,
+        {"scopes": "epd:read epd:write", "organization_name": "some-name", "matched_domain": "CLIENT_COMMON_NAME"},
+    )
     mocker.patch.object(management_api._http_service, "do_request", return_value=mock_response)
 
-    result = _resolve(management_api, mock_client_organization_id, mock_client_common_name)
+    result = _resolve(management_api, mock_client_organization_id, mock_client_domains)
 
-    assert result == RegistrationResult(allowed_scopes=["epd:read", "epd:write"], organization_name="some-name")
+    assert result == RegistrationResult(
+        allowed_scopes=["epd:read", "epd:write"], organization_name="some-name", matched_domain="CLIENT_COMMON_NAME"
+    )
     management_api._http_service.do_request.assert_called_once_with(  # type: ignore
         method="POST",
         sub_route="/resolve",
         data={
             "certificate_organization_identifier": mock_client_organization_id,
-            "certificate_domain": mock_client_common_name,
+            "certificate_domains": mock_client_domains,
             "organization_external_id": ORGANIZATION_ID,
             "client_id": str(CLIENT_ID),
         },
@@ -107,26 +113,32 @@ def test_resolve_success_passes_token_request_context(
     mocker: MockerFixture,
     management_api: ManagementApiService,
     mock_client_organization_id: Oin,
-    mock_client_common_name: str,
+    mock_client_domains: list[str],
 ) -> None:
-    mock_response = _stub_response(mocker, 200, {"scopes": "epd:read epd:write", "organization_name": "some-name"})
+    mock_response = _stub_response(
+        mocker,
+        200,
+        {"scopes": "epd:read epd:write", "organization_name": "some-name", "matched_domain": "CLIENT_COMMON_NAME"},
+    )
     mocker.patch.object(management_api._http_service, "do_request", return_value=mock_response)
 
     result = management_api.resolve(
         organization_external_id=ORGANIZATION_ID,
         client_id=CLIENT_ID,
         certificate_organization_identifier=mock_client_organization_id,
-        client_common_name=mock_client_common_name,
+        client_domains=mock_client_domains,
         token_request_context={"request": "context"},
     )
 
-    assert result == RegistrationResult(allowed_scopes=["epd:read", "epd:write"], organization_name="some-name")
+    assert result == RegistrationResult(
+        allowed_scopes=["epd:read", "epd:write"], organization_name="some-name", matched_domain="CLIENT_COMMON_NAME"
+    )
     management_api._http_service.do_request.assert_called_once_with(  # type: ignore
         method="POST",
         sub_route="/resolve",
         data={
             "certificate_organization_identifier": mock_client_organization_id,
-            "certificate_domain": mock_client_common_name,
+            "certificate_domains": mock_client_domains,
             "organization_external_id": ORGANIZATION_ID,
             "client_id": str(CLIENT_ID),
             "request": "context",
@@ -138,26 +150,26 @@ def test_resolve_not_found_raises_registration_not_found(
     mocker: MockerFixture,
     management_api: ManagementApiService,
     mock_client_organization_id: Oin,
-    mock_client_common_name: str,
+    mock_client_domains: list[str],
 ) -> None:
     mock_response = _stub_response(mocker, 404)
     mocker.patch.object(management_api._http_service, "do_request", return_value=mock_response)
 
     with pytest.raises(RegistrationNotFoundError):
-        _resolve(management_api, mock_client_organization_id, mock_client_common_name)
+        _resolve(management_api, mock_client_organization_id, mock_client_domains)
 
 
 def test_resolve_422_on_caller_field_raises_invalid_organization_id(
     mocker: MockerFixture,
     management_api: ManagementApiService,
     mock_client_organization_id: Oin,
-    mock_client_common_name: str,
+    mock_client_domains: list[str],
 ) -> None:
     mock_response = _stub_response(mocker, 422, _validation_error("organization_external_id"))
     mocker.patch.object(management_api._http_service, "do_request", return_value=mock_response)
 
     with pytest.raises(InvalidRequestFieldsError) as exc_info:
-        _resolve(management_api, mock_client_organization_id, mock_client_common_name)
+        _resolve(management_api, mock_client_organization_id, mock_client_domains)
     assert "organization_external_id" in str(exc_info.value)
 
 
@@ -165,7 +177,7 @@ def test_resolve_422_reports_only_the_invalid_caller_fields(
     mocker: MockerFixture,
     management_api: ManagementApiService,
     mock_client_organization_id: Oin,
-    mock_client_common_name: str,
+    mock_client_domains: list[str],
 ) -> None:
     body = {
         "detail": [
@@ -181,7 +193,7 @@ def test_resolve_422_reports_only_the_invalid_caller_fields(
             organization_external_id=ORGANIZATION_ID,
             client_id=CLIENT_ID,
             certificate_organization_identifier=mock_client_organization_id,
-            client_common_name=mock_client_common_name,
+            client_domains=mock_client_domains,
             token_request_context={"custom_field": "value"},
         )
     message = str(exc_info.value)
@@ -193,13 +205,13 @@ def test_resolve_422_on_non_caller_field_raises_management_api_error(
     mocker: MockerFixture,
     management_api: ManagementApiService,
     mock_client_organization_id: Oin,
-    mock_client_common_name: str,
+    mock_client_domains: list[str],
 ) -> None:
     mock_response = _stub_response(mocker, 422, _validation_error("certificate_organization_identifier"))
     mocker.patch.object(management_api._http_service, "do_request", return_value=mock_response)
 
     with pytest.raises(ManagementApiError) as exc_info:
-        _resolve(management_api, mock_client_organization_id, mock_client_common_name)
+        _resolve(management_api, mock_client_organization_id, mock_client_domains)
     assert not isinstance(exc_info.value, (RegistrationNotFoundError, InvalidRequestFieldsError))
 
 
@@ -207,13 +219,13 @@ def test_resolve_422_with_unparseable_body_raises_management_api_error(
     mocker: MockerFixture,
     management_api: ManagementApiService,
     mock_client_organization_id: Oin,
-    mock_client_common_name: str,
+    mock_client_domains: list[str],
 ) -> None:
     mock_response = _stub_response(mocker, 422, json_raises=True)
     mocker.patch.object(management_api._http_service, "do_request", return_value=mock_response)
 
     with pytest.raises(ManagementApiError):
-        _resolve(management_api, mock_client_organization_id, mock_client_common_name)
+        _resolve(management_api, mock_client_organization_id, mock_client_domains)
 
 
 @pytest.mark.parametrize("status_code", [400, 401, 403, 409, 500, 502, 503])
@@ -221,14 +233,14 @@ def test_resolve_other_errors_raise_management_api_error(
     mocker: MockerFixture,
     management_api: ManagementApiService,
     mock_client_organization_id: Oin,
-    mock_client_common_name: str,
+    mock_client_domains: list[str],
     status_code: int,
 ) -> None:
     mock_response = _stub_response(mocker, status_code)
     mocker.patch.object(management_api._http_service, "do_request", return_value=mock_response)
 
     with pytest.raises(ManagementApiError) as exc_info:
-        _resolve(management_api, mock_client_organization_id, mock_client_common_name)
+        _resolve(management_api, mock_client_organization_id, mock_client_domains)
     assert not isinstance(exc_info.value, (RegistrationNotFoundError, InvalidRequestFieldsError))
 
 
@@ -236,7 +248,7 @@ def test_resolve_missing_response_body_raises_management_api_error(
     mocker: MockerFixture,
     management_api: ManagementApiService,
     mock_client_organization_id: Oin,
-    mock_client_common_name: str,
+    mock_client_domains: list[str],
 ) -> None:
     mock_response = _stub_response(mocker, 200, {"scopes": "epd:read epd:write"})
     mocker.patch.object(management_api._http_service, "do_request", return_value=mock_response)
@@ -246,6 +258,6 @@ def test_resolve_missing_response_body_raises_management_api_error(
             organization_external_id=ORGANIZATION_ID,
             client_id=CLIENT_ID,
             certificate_organization_identifier=mock_client_organization_id,
-            client_common_name=mock_client_common_name,
+            client_domains=mock_client_domains,
             token_request_context={"request": "context"},
         )

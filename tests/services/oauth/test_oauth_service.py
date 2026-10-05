@@ -32,7 +32,7 @@ CLIENT_ID = UUID("11111111-1111-1111-1111-111111111111")
 
 @pytest.fixture()
 def auth_context() -> AuthContext:
-    return AuthContext(certificate_organization_identifier=CLIENT_OIN, client_common_name="test-client")
+    return AuthContext(certificate_organization_identifier=CLIENT_OIN, client_domains=["test-client"])
 
 
 @pytest.fixture()
@@ -97,6 +97,7 @@ def test_resolve_unregistered_scope_raises_invalid_client(
     oauth_service.management_api_service.resolve.return_value = RegistrationResult(  # type: ignore
         allowed_scopes=["prs:write"],
         organization_name="Test Org",
+        matched_domain="test-client",
     )
 
     with pytest.raises(OAuthInvalidClientError):
@@ -111,6 +112,7 @@ def test_resolve_unregistered_scope_emits_invalid_request_to_siem(
     oauth_service.management_api_service.resolve.return_value = RegistrationResult(  # type: ignore
         allowed_scopes=["prs:write"],
         organization_name="Test Org",
+        matched_domain="test-client",
     )
 
     with capture_stream(LoggingStreams.SIEM, oauth_service_module.logger.name) as siem_stream:
@@ -136,6 +138,7 @@ def test_client_id_propagates_to_resolve_and_issued_token(
     management_api_service.resolve.return_value = RegistrationResult(
         allowed_scopes=["prs:read"],
         organization_name="Test Org",
+        matched_domain="test-client",
     )
     service = OAuthService(
         config=config,
@@ -150,7 +153,7 @@ def test_client_id_propagates_to_resolve_and_issued_token(
         organization_external_id=token_request.organization_external_id,
         client_id=CLIENT_ID,
         certificate_organization_identifier=auth_context.certificate_organization_identifier,
-        client_common_name=auth_context.client_common_name,
+        client_domains=auth_context.client_domains,
         token_request_context={},
     )
     decoded = jwt.decode(result.access_token, options={"verify_signature": False})
@@ -172,6 +175,7 @@ def test_successful_issuance_emits_token_issued_to_siem(
     management_api_service.resolve.return_value = RegistrationResult(
         allowed_scopes=["prs:read"],
         organization_name="Test Org",
+        matched_domain="matched.example.nl",
     )
     service = OAuthService(
         config=config,
@@ -186,7 +190,8 @@ def test_successful_issuance_emits_token_issued_to_siem(
     assert len(siem_stream) == 1
     event = siem_stream[0]
     assert event["oin"] == str(CLIENT_OIN)
-    assert event["client_common_name"] == "test-client"
+    # The domain the registration matched, not the list the certificate presented
+    assert event["client_domain"] == "matched.example.nl"
     assert event["client_id"] == str(CLIENT_ID)
     assert event["organization_external_id"] == "90000106"
     assert event["target_audience"] == TARGET_AUDIENCE
