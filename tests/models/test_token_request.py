@@ -1,5 +1,5 @@
 from collections.abc import Generator
-from typing import Any, Dict
+from typing import Any
 
 import pytest
 
@@ -8,7 +8,7 @@ from app.models.token_request import TokenRequest
 from app.oauth_exceptions import OAuthInvalidRequestError
 from tests.test_config import get_test_config
 
-VALID_REQUEST: Dict[str, Any] = {
+VALID_REQUEST: dict[str, Any] = {
     "grant_type": "client_credentials",
     "target_audience": "prs",
     "scope": "prs:read",
