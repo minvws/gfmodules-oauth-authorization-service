@@ -129,7 +129,7 @@ class ConfigOAuth(BaseModel):
 
     @field_validator("token_request_additional_context_keys", mode="after")
     @classmethod
-    def reject_reserved_token_request_additional_context_keys(cls, v: List[str]) -> List[str]:
+    def reject_reserved_token_request_additional_context_keys(cls, v: list[str]) -> list[str]:
         reserved = sorted(set(v) & RESERVED_TOKEN_REQUEST_CONTEXT_KEYS)
         if reserved:
             raise ValueError(
