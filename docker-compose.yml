@@ -25,6 +25,9 @@ services:
     image: httpd
     ports:
       - "8533:443"
+    environment:
+      # OIN the proxy reports for any verified mTLS client, see docker/httpd.conf
+      DEV_CLIENT_OIN: ${DEV_CLIENT_OIN:-00000001000000010000}
     volumes:
       - ./secrets:/usr/local/secrets
       - ./docker/httpd.conf:/usr/local/apache2/conf/httpd.conf
