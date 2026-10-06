@@ -78,13 +78,15 @@ class ManagementApiService:
             token_request_context,
         )
 
+        # The caller-supplied context is merged first so that it can never override the
+        # fields derived from the verified client certificate or the validated request.
         body = {
+            **token_request_context,
             "certificate_organization_identifier": certificate_organization_identifier,
             "certificate_domains": client_domains,
             "organization_external_id": organization_external_id,
             "client_id": str(client_id),
         }
-        body.update(token_request_context)
         response = self._http_service.do_request(
             method="POST",
             sub_route=self.config.subroute,

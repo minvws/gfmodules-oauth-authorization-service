@@ -261,3 +261,43 @@ def test_resolve_missing_response_body_raises_management_api_error(
             client_domains=mock_client_domains,
             token_request_context={"request": "context"},
         )
+
+
+def test_resolve_context_cannot_override_verified_fields(
+    mocker: MockerFixture,
+    management_api: ManagementApiService,
+    mock_client_organization_id: Oin,
+    mock_client_domains: list[str],
+) -> None:
+    mock_response = _stub_response(
+        mocker,
+        200,
+        {"scopes": "epd:read", "organization_name": "some-name", "matched_domain": "CLIENT_COMMON_NAME"},
+    )
+    mocker.patch.object(management_api._http_service, "do_request", return_value=mock_response)
+
+    management_api.resolve(
+        organization_external_id=ORGANIZATION_ID,
+        client_id=CLIENT_ID,
+        certificate_organization_identifier=mock_client_organization_id,
+        client_domains=mock_client_domains,
+        token_request_context={
+            "certificate_organization_identifier": "00000009999999990000",
+            "certificate_domains": "attacker.example",
+            "organization_external_id": "other-org",
+            "client_id": "22222222-2222-2222-2222-222222222222",
+            "org_oin": "00000003000000030000",
+        },
+    )
+
+    management_api._http_service.do_request.assert_called_once_with(  # type: ignore
+        method="POST",
+        sub_route="/resolve",
+        data={
+            "certificate_organization_identifier": mock_client_organization_id,
+            "certificate_domains": mock_client_domains,
+            "organization_external_id": ORGANIZATION_ID,
+            "client_id": str(CLIENT_ID),
+            "org_oin": "00000003000000030000",
+        },
+    )

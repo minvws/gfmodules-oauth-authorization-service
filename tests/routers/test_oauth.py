@@ -200,3 +200,34 @@ def test_token_client_credentials_success(test_client: TestClient, mock_client_o
 
     assert response.status_code == 200
     assert response.json()["access_token"] == "access"
+
+
+def test_token_rejects_unknown_form_fields(test_client: TestClient, mock_client_oauth_service: MagicMock) -> None:
+    mock_client_oauth_service.validate_and_get_token.return_value = TokenResponse(
+        access_token="access",
+        scope="scope",
+    )
+
+    response = test_client.post(
+        "/token",
+        data={
+            "grant_type": "client_credentials",
+            "scope": "scope",
+            "target_audience": "aud",
+            "organization_external_id": "00000001000000010000",
+            "client_id": "11111111-1111-1111-1111-111111111111",
+            # Not configured in token_request_additional_context_keys; must never reach the token
+            "sub": "someone-else",
+            "certificate_organization_identifier": "00000009999999990000",
+        },
+        headers={
+            "x-gf-act-sub": "00000000123412340000",
+            "x-gf-act-cn": "test-client-common-name",
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json()["error"] == "invalid_request"
+    assert "sub not allowed" in response.json()["error_description"]
+    assert "certificate_organization_identifier not allowed" in response.json()["error_description"]
+    mock_client_oauth_service.validate_and_get_token.assert_not_called()

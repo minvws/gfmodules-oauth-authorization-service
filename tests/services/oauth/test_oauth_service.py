@@ -157,6 +157,52 @@ def test_client_id_propagates_to_resolve_and_issued_token(
     assert decoded["client_id"] == str(token_request.client_id)
 
 
+def test_token_request_context_cannot_override_registered_claims(
+    oauth_service: OAuthService,
+    auth_context: AuthContext,
+    token_request: TokenRequest,
+    private_key: jwk.JWK,
+    registration_result: RegistrationResult,
+) -> None:
+    # model_construct bypasses validation, simulating context that slipped past the request model
+    injected_request = TokenRequest.model_construct(
+        grant_type=token_request.grant_type,
+        target_audience=token_request.target_audience,
+        scope=token_request.scope,
+        organization_external_id=token_request.organization_external_id,
+        client_id=token_request.client_id,
+        iss="https://evil.example.com",
+        aud="other-audience",
+        sub="someone-else",
+        act="spoofed",
+        exp="4102444800",
+        organization_name="Spoofed Org",
+        org_oin="00000003000000030000",
+    )
+    assert injected_request.model_extra is not None
+    assert "sub" in injected_request.model_extra
+
+    result = oauth_service.validate_and_get_token(auth_context, injected_request)
+
+    verified = jwt.JWT(
+        jwt=result.access_token,
+        key=jwk.JWK(**private_key.export_public(as_dict=True)),
+        algs=["PS256"],
+        expected_type="JWS",
+    )
+    decoded = json.loads(verified.claims)
+    assert decoded["iss"] == oauth_service.config.base_url
+    assert decoded["aud"] == token_request.target_audience
+    assert decoded["sub"] == token_request.organization_external_id
+    assert decoded["act"] == {
+        "sub": str(auth_context.certificate_organization_identifier),
+        "cn": registration_result.matched_domain,
+    }
+    assert isinstance(decoded["exp"], int)
+    assert decoded["organization_name"] == registration_result.organization_name
+    assert decoded["org_oin"] == "00000003000000030000"
+
+
 @pytest.mark.parametrize(
     ("error", "code", "status_code"),
     [
