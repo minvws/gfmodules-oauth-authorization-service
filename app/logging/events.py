@@ -8,7 +8,7 @@ _SIEM = LoggingStreams.SIEM
 _Base = DefaultEventCatalogue
 
 _TOKEN_ISSUED_FIELDS = (
-    "oin",
+    "certificate_organization_identifier",
     "client_domain",
     "client_id",
     "organization_external_id",
@@ -47,16 +47,16 @@ class Log(_Base):
         logging.WARNING,
         (_APP, _SIEM),
         {
-            _APP: ("error_reason", "ura_number"),
+            _APP: ("error_reason",),
             _SIEM: ("error_reason",),
         },
     )
-    OIN_VALIDATION_FAILED = LogEvent(  # NVI-AUTH-108
+    ORG_IDENTIFIER_VALIDATION_FAILED = LogEvent(  # NVI-AUTH-108
         "094507",
         logging.WARNING,
         (_APP, _SIEM),
         {
-            _APP: ("ura_number", "oin_value_presented"),
-            _SIEM: ("ura_number", "oin_value_presented"),
+            _APP: ("presented_organization_identifier",),
+            _SIEM: ("presented_organization_identifier",),
         },
     )

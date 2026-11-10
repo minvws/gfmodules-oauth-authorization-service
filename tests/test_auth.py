@@ -21,9 +21,9 @@ def _oin_failures(headers: dict[str, str]) -> tuple[int, list[Any]]:
         response = TestClient(fastapi).get("/protected", headers=headers)
 
     failures = [
-        entry.record.oin_value_presented  # type: ignore[attr-defined]
+        entry.record.presented_organization_identifier  # type: ignore[attr-defined]
         for entry in captured.entries
-        if getattr(entry.record, "event_id", None) == Log.OIN_VALIDATION_FAILED.event_id
+        if getattr(entry.record, "event_id", None) == Log.ORG_IDENTIFIER_VALIDATION_FAILED.event_id
     ]
     return response.status_code, failures
 

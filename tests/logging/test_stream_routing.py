@@ -6,7 +6,7 @@ from typing import Any
 import gfmodules.logging as gflog
 import pytest
 from gfmodules.logging import LogEvent, LoggingStreams, bind_context
-from gfmodules.logging.testing import assert_fields_absent, capture_stream
+from gfmodules.logging.testing import capture_stream
 
 from app.logging.events import Log
 
@@ -50,33 +50,26 @@ def test_correlation_metadata_survives_the_allow_list_on_every_stream(route: Rou
 
 
 def test_oin_validation_failure_reaches_siem(route: Route) -> None:
-    streams = route(Log.OIN_VALIDATION_FAILED, "oin invalid", oin_value_presented="bad-oin")
+    streams = route(Log.ORG_IDENTIFIER_VALIDATION_FAILED, "oin invalid", presented_organization_identifier="bad-oin")
     app, siem = streams[LoggingStreams.APP][0], streams[LoggingStreams.SIEM][0]
 
-    assert app["oin_value_presented"] == "bad-oin"
+    assert app["presented_organization_identifier"] == "bad-oin"
     assert app["endpoint"] == "/token"
 
-    assert siem["oin_value_presented"] == "bad-oin"
+    assert siem["presented_organization_identifier"] == "bad-oin"
     assert siem["endpoint"] == "/token"
 
 
-def test_an_invalid_request_keeps_the_ura_out_of_siem(route: Route) -> None:
-    streams = route(
-        Log.AUTH_INVALID_REQUEST,
-        "bad request",
-        error_reason="scope_missing",
-        ura_number="12345678",
-    )
+def test_an_invalid_request_routes_its_reason_to_app_and_siem(route: Route) -> None:
+    streams = route(Log.AUTH_INVALID_REQUEST, "bad request", error_reason="scope_missing")
     app, siem = streams[LoggingStreams.APP][0], streams[LoggingStreams.SIEM][0]
 
     assert app["error_reason"] == "scope_missing"
-    assert app["ura_number"] == "12345678"
     assert app["method"] == "POST"
 
     assert siem["error_reason"] == "scope_missing"
     assert siem["endpoint"] == "/token"
     assert siem["method"] == "POST"
-    assert_fields_absent([siem], "ura_number")
 
 
 def test_the_access_record_reaches_app_only_with_status_and_duration(route: Route) -> None:
