@@ -32,7 +32,7 @@ Every event carries these on every stream, whenever the request context holds a 
 | `SYS_APP_CRASHED` | 100602 | CRITICAL | `shutdown_reason`, `last_exception_type` |
 | `SYS_UNHANDLED_EXCEPTION` | 100604 | ERROR | `exception_type`, `endpoint`, `method` |
 | `HEALTH_UNHEALTHY` | 100600 | ERROR | `component`, `status`, `error_detail` |
-| `TOKEN_ISSUED` | 094450 | INFO | `certificate_organization_identifier`, `client_domain`, `client_id`, `organization_external_id`, `target_audience`, `requested_scope`, `token_lifetime_seconds` |
+| `TOKEN_ISSUED` | 094450 | INFO | `certificate_organization_identifier`, `client_domain`, `client_id`, `represented_organization_identifier`, `target_audience`, `requested_scope`, `token_lifetime_seconds` |
 | `AUTH_INVALID_REQUEST` | 094503 | WARNING | `error_reason` |
 | `ORG_IDENTIFIER_VALIDATION_FAILED` | 094507 | WARNING | `presented_organization_identifier` |
 | `ACCESS_REQUEST` | 100 | INFO | `endpoint`, `method`, `status_code`, `status_code_missing`, `duration_ms`, `body`, `body_truncated` |
@@ -45,6 +45,6 @@ Every event carries these on every stream, whenever the request context holds a 
 | `SYS_APP_CRASHED` | 100602 | CRITICAL | `shutdown_reason` |
 | `SYS_UNHANDLED_EXCEPTION` | 100604 | ERROR | `exception_type`, `endpoint`, `method` |
 | `HEALTH_UNHEALTHY` | 100600 | ERROR | `component`, `status` |
-| `TOKEN_ISSUED` | 094450 | INFO | `certificate_organization_identifier`, `client_domain`, `client_id`, `organization_external_id`, `target_audience`, `requested_scope`, `token_lifetime_seconds` |
+| `TOKEN_ISSUED` | 094450 | INFO | `certificate_organization_identifier`, `client_domain`, `client_id`, `represented_organization_identifier`, `target_audience`, `requested_scope`, `token_lifetime_seconds` |
 | `AUTH_INVALID_REQUEST` | 094503 | WARNING | `error_reason` |
 | `ORG_IDENTIFIER_VALIDATION_FAILED` | 094507 | WARNING | `presented_organization_identifier` |

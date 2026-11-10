@@ -11,7 +11,7 @@ _TOKEN_ISSUED_FIELDS = (
     "certificate_organization_identifier",
     "client_domain",
     "client_id",
-    "organization_external_id",
+    "represented_organization_identifier",
     "target_audience",
     "requested_scope",
     "token_lifetime_seconds",
