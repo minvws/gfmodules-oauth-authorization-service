@@ -7,6 +7,16 @@ _SIEM = LoggingStreams.SIEM
 
 _Base = DefaultEventCatalogue
 
+_TOKEN_ISSUED_FIELDS = (
+    "oin",
+    "client_domain",
+    "client_id",
+    "organization_external_id",
+    "target_audience",
+    "requested_scope",
+    "token_lifetime_seconds",
+)
+
 
 class Log(_Base):
     SYS_MISSING_CORRELATION_ID = _Base.SYS_MISSING_CORRELATION_ID.with_id("100606")  # NVI-SYS-006
@@ -24,7 +34,12 @@ class Log(_Base):
         (_APP, _SIEM),
         {_APP: ("component", "status", "error_detail"), _SIEM: ("component", "status")},
     )
-    TOKEN_ISSUED = LogEvent("094450", logging.INFO, (_APP, _SIEM))
+    TOKEN_ISSUED = LogEvent(
+        "094450",
+        logging.INFO,
+        (_APP, _SIEM),
+        {_APP: _TOKEN_ISSUED_FIELDS, _SIEM: _TOKEN_ISSUED_FIELDS},
+    )
 
     # Authentication / Authorization (NVI-AUTH)
     AUTH_INVALID_REQUEST = LogEvent(  # NVI-AUTH-104
