@@ -19,7 +19,7 @@ _TOKEN_ISSUED_FIELDS = (
 
 
 class Log(_Base):
-    SYS_MISSING_CORRELATION_ID = _Base.SYS_MISSING_CORRELATION_ID.with_id("100606")  # NVI-SYS-006
+    SYS_MISSING_CORRELATION_ID = _Base.SYS_MISSING_CORRELATION_ID.with_id("100628")
     SYS_APP_STARTED = _Base.SYS_APP_STARTED.replace(  # NVI-SYS-001
         event_id="100601",
         fields={_APP: ("version", "config_path", "management_api_mock_enabled")},

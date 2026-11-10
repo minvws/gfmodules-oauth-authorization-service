@@ -26,7 +26,7 @@ def test_the_event_overview_is_current() -> None:
         ("SYS_APP_STOPPED", "100602"),
         ("SYS_APP_CRASHED", "100602"),
         ("SYS_UNHANDLED_EXCEPTION", "100604"),
-        ("SYS_MISSING_CORRELATION_ID", "100606"),
+        ("SYS_MISSING_CORRELATION_ID", "100628"),
         ("TOKEN_ISSUED", "094450"),
         ("AUTH_INVALID_REQUEST", "094503"),
         ("OIN_VALIDATION_FAILED", "094507"),

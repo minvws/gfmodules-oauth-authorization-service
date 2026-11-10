@@ -26,7 +26,7 @@ Every event carries these on every stream, whenever the request context holds a 
 
 | Event | Id | Level | Fields |
 | --- | --- | --- | --- |
-| `SYS_MISSING_CORRELATION_ID` | 100606 | ERROR | `endpoint`, `method` |
+| `SYS_MISSING_CORRELATION_ID` | 100628 | ERROR | `endpoint`, `method` |
 | `SYS_APP_STARTED` | 100601 | INFO | `version`, `config_path`, `management_api_mock_enabled` |
 | `SYS_APP_STOPPED` | 100602 | INFO | `shutdown_reason`, `last_exception_type` |
 | `SYS_APP_CRASHED` | 100602 | CRITICAL | `shutdown_reason`, `last_exception_type` |
