@@ -28,10 +28,7 @@ def test_the_event_overview_is_current() -> None:
         ("SYS_UNHANDLED_EXCEPTION", "100604"),
         ("SYS_MISSING_CORRELATION_ID", "100606"),
         ("TOKEN_ISSUED", "094450"),
-        ("AUTH_CA_NOT_KNOWN", "094501"),
-        ("FINGERPRINT_MISMATCH", "094502"),
         ("AUTH_INVALID_REQUEST", "094503"),
-        ("URA_NOT_FOUND", "094504"),
         ("OIN_VALIDATION_FAILED", "094507"),
     ],
 )
@@ -61,20 +58,11 @@ class TestStreamRoutingIsDeclared:
 
     def test_every_auth_event_narrows_what_siem_receives(self) -> None:
         for name, event in declared_events(Log):
-            if name.startswith(("AUTH_", "OIN_", "URA_", "FINGERPRINT_")):
+            if name.startswith(("AUTH_", "OIN_")):
                 assert event.fields, f"{name} routes to SIEM without a field allow-list"
 
     def test_the_access_record_is_app_only(self) -> None:
         assert Log.ACCESS_REQUEST.streams == (_APP,)
-
-
-def test_hashing_a_thumbprint_is_stable_and_truncated() -> None:
-    assert Log.hash_thumbprint(None) is None
-    assert Log.hash_thumbprint("") is None
-    digest = Log.hash_thumbprint("AA:BB:CC")
-    assert digest is not None
-    assert len(digest) == 16
-    assert digest == Log.hash_thumbprint("AA:BB:CC")
 
 
 def test_the_invalid_request_helper_emits_the_spec_field_name() -> None:

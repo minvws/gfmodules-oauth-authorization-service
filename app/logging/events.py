@@ -1,4 +1,3 @@
-import hashlib
 import logging
 
 from gfmodules.logging import DefaultEventCatalogue, LogEvent, LoggingStreams
@@ -28,24 +27,6 @@ class Log(_Base):
     TOKEN_ISSUED = LogEvent("094450", logging.INFO, (_APP, _SIEM))
 
     # Authentication / Authorization (NVI-AUTH)
-    AUTH_CA_NOT_KNOWN = LogEvent(  # NVI-AUTH-102
-        "094501",
-        logging.WARNING,
-        (_APP, _SIEM),
-        {
-            _APP: ("cert_issuer_dn", "cert_subject_dn"),
-            _SIEM: ("cert_issuer_dn",),
-        },
-    )
-    FINGERPRINT_MISMATCH = LogEvent(  # NVI-AUTH-103
-        "094502",
-        logging.WARNING,
-        (_APP, _SIEM),
-        {
-            _APP: ("cert_thumbprint_presented",),
-            _SIEM: ("cert_thumbprint_presented",),
-        },
-    )
     AUTH_INVALID_REQUEST = LogEvent(  # NVI-AUTH-104
         "094503",
         logging.WARNING,
@@ -53,15 +34,6 @@ class Log(_Base):
         {
             _APP: ("error_reason", "ura_number"),
             _SIEM: ("error_reason",),
-        },
-    )
-    URA_NOT_FOUND = LogEvent(  # NVI-AUTH-105
-        "094504",
-        logging.WARNING,
-        (_APP, _SIEM),
-        {
-            _APP: ("ura_number",),
-            _SIEM: ("ura_number",),
         },
     )
     OIN_VALIDATION_FAILED = LogEvent(  # NVI-AUTH-108
@@ -73,9 +45,3 @@ class Log(_Base):
             _SIEM: ("ura_number", "oin_value_presented"),
         },
     )
-
-    @staticmethod
-    def hash_thumbprint(value: str | None) -> str | None:
-        if not value:
-            return None
-        return hashlib.sha256(value.encode("ascii")).hexdigest()[:16]
