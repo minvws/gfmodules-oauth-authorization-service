@@ -236,7 +236,7 @@ def test_successful_issuance_emits_token_issued_to_siem(
     assert event["client_domain"] == registration_result.matched_domain
     assert event["client_domain"] != auth_context.client_domains[0]
     assert event["client_id"] == str(token_request.client_id)
-    assert event["organization_external_id"] == token_request.organization_external_id
+    assert event["represented_organization_identifier"] == token_request.organization_external_id
     assert event["target_audience"] == token_request.target_audience
     assert event["requested_scope"] == token_request.scope
     assert event["token_lifetime_seconds"] == oauth_service.config.access_token_lifetime_seconds

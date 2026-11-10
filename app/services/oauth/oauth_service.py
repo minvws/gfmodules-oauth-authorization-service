@@ -49,7 +49,7 @@ class OAuthService:
             certificate_organization_identifier=auth_context.certificate_organization_identifier,
             client_domain=registration_result.matched_domain,
             client_id=str(token_request.client_id),
-            organization_external_id=token_request.organization_external_id,
+            represented_organization_identifier=token_request.organization_external_id,
             target_audience=token_request.target_audience,
             scope=token_request.scope,
             access_token_lifetime_seconds=self.config.access_token_lifetime_seconds,
