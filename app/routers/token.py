@@ -35,7 +35,7 @@ def oauth_token(
     try:
         result = oauth_service.validate_and_get_token(request.state.auth, token_request)
     except OAuthError as e:
-        log_invalid_request(logger, reason=e.description, token_request=token_request)
+        log_invalid_request(logger, reason=e.description)
         return JSONResponse(status_code=e.status_code, content={"error": e.code, "error_description": e.description})
     except Exception:
         logger.exception("failed to generate tokens during token grant.")
