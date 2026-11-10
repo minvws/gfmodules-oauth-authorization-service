@@ -1,12 +1,26 @@
 import logging
 
+import gfmodules.logging as gflog
 from fastapi import HTTPException
+from pydantic import ValidationError
 from starlette.requests import Request
 
+from app.logging.events import Log
 from app.models.auth.context import AuthContext
 from app.models.auth.headers import AuthHeaders
 
 logger = logging.getLogger(__name__)
+
+
+def _rejected_oin(error: ValidationError) -> str | None:
+    return next(
+        (
+            str(detail["input"])
+            for detail in error.errors()
+            if detail["loc"] == ("certificate_organization_identifier",) and detail["input"] is not None
+        ),
+        None,
+    )
 
 
 def get_auth_ctx(
@@ -22,6 +36,15 @@ def get_auth_ctx(
         request.state.auth = ctx
         return ctx
 
-    except ValueError:
-        logger.exception("Headers are not correctly enforced in gateway, invalid authorization headers in request.")
+    except ValidationError as e:
+        rejected_oin = _rejected_oin(e)
+        if rejected_oin is None:
+            logger.exception("Headers are not correctly enforced in gateway, invalid authorization headers in request.")
+        else:
+            gflog.emit(
+                logger,
+                Log.OIN_VALIDATION_FAILED,
+                "x-gf-act-sub is not a valid OIN",
+                fields={"oin_value_presented": rejected_oin},
+            )
         raise HTTPException(status_code=500, detail="Unauthorized request")
