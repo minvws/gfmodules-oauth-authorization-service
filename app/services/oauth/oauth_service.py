@@ -65,7 +65,7 @@ class OAuthService:
             raise OAuthInvalidGrantType(description="unsupported grant type")
 
         if token_request.target_audience not in self.allowed_audiences:
-            log_target_audience_not_recognized(logger, token_request.target_audience)
+            log_target_audience_not_recognized(logger)
             raise OAuthInvalidClientError(description="target audience not allowed for this client")
 
         try:

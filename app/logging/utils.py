@@ -1,6 +1,5 @@
 import logging
 from logging import Logger
-from typing import Any
 
 import gfmodules.logging as gflog
 
@@ -15,8 +14,8 @@ def log_missing_target_audience(logger: logging.Logger) -> None:
     log_invalid_request(logger, reason="target audience missing from request", stacklevel=2)
 
 
-def log_target_audience_not_recognized(logger: logging.Logger, target_audience: str) -> None:
-    log_invalid_request(logger, reason="target audience not recognized", stacklevel=2, target_audience=target_audience)
+def log_target_audience_not_recognized(logger: logging.Logger) -> None:
+    log_invalid_request(logger, reason="target audience not recognized", stacklevel=2)
 
 
 def log_missing_authorized_role(logger: logging.Logger) -> None:
@@ -27,13 +26,8 @@ def log_invalid_scope(logger: logging.Logger) -> None:
     log_invalid_request(logger, reason="scope not in allowed scopes", stacklevel=2)
 
 
-def log_invalid_request(logger: logging.Logger, reason: str, *, stacklevel: int = 1, **kwargs: Any) -> None:
-    # ``error_reason`` is the spec field name (NVI-AUTH-104); endpoint/method come
-    # from the request context. Any extra kwargs are kept for the console/debug
-    # view but are not part of the stream allow-list.
-    gflog.emit(
-        logger, Log.AUTH_INVALID_REQUEST, reason, fields={"error_reason": reason, **kwargs}, stacklevel=stacklevel + 1
-    )
+def log_invalid_request(logger: logging.Logger, reason: str, *, stacklevel: int = 1) -> None:
+    gflog.emit(logger, Log.AUTH_INVALID_REQUEST, reason, fields={"error_reason": reason}, stacklevel=stacklevel + 1)
 
 
 def log_token_issued(

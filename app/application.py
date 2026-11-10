@@ -111,11 +111,7 @@ def _oauth_exceptions(request: Request, exc: Exception) -> JSONResponse:
         logger,
         Log.AUTH_INVALID_REQUEST,
         oauth_error.description,
-        fields={
-            "code": oauth_error.code,
-            "status_code": oauth_error.status_code,
-            "error_reason": "Validation error on token request",
-        },
+        fields={"error_reason": "Validation error on token request"},
     )
     return JSONResponse(
         status_code=oauth_error.status_code,
