@@ -231,7 +231,7 @@ def test_successful_issuance_emits_token_issued_to_siem(
 
     assert len(siem_stream) == 1
     event = siem_stream[0]
-    assert event["oin"] == str(auth_context.certificate_organization_identifier)
+    assert event["certificate_organization_identifier"] == str(auth_context.certificate_organization_identifier)
     # The domain the registration matched, not the list the certificate presented
     assert event["client_domain"] == registration_result.matched_domain
     assert event["client_domain"] != auth_context.client_domains[0]

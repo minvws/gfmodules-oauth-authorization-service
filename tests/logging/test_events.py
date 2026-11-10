@@ -29,7 +29,7 @@ def test_the_event_overview_is_current() -> None:
         ("SYS_MISSING_CORRELATION_ID", "100628"),
         ("TOKEN_ISSUED", "094450"),
         ("AUTH_INVALID_REQUEST", "094503"),
-        ("OIN_VALIDATION_FAILED", "094507"),
+        ("ORG_IDENTIFIER_VALIDATION_FAILED", "094507"),
     ],
 )
 def test_events_carry_the_id_the_nvi_spec_assigns(name: str, event_id: str) -> None:

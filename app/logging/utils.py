@@ -33,7 +33,7 @@ def log_invalid_request(logger: logging.Logger, reason: str, *, stacklevel: int 
 def log_token_issued(
     logger: Logger,
     *,
-    oin: str,
+    certificate_organization_identifier: str,
     client_domain: str,
     client_id: str,
     organization_external_id: str,
@@ -47,7 +47,7 @@ def log_token_issued(
         Log.TOKEN_ISSUED,
         "token issued",
         fields={
-            "oin": oin,
+            "certificate_organization_identifier": certificate_organization_identifier,
             "client_domain": client_domain,
             "client_id": client_id,
             "organization_external_id": organization_external_id,

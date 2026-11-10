@@ -43,8 +43,8 @@ def get_auth_ctx(
         else:
             gflog.emit(
                 logger,
-                Log.OIN_VALIDATION_FAILED,
-                "x-gf-act-sub is not a valid OIN",
-                fields={"oin_value_presented": rejected_oin},
+                Log.ORG_IDENTIFIER_VALIDATION_FAILED,
+                "x-gf-act-sub is not a valid organization identifier",
+                fields={"presented_organization_identifier": rejected_oin},
             )
         raise HTTPException(status_code=500, detail="Unauthorized request")
