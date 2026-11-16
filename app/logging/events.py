@@ -51,7 +51,7 @@ class Log(_Base):
             _SIEM: ("error_reason",),
         },
     )
-    ORG_IDENTIFIER_VALIDATION_FAILED = LogEvent(  # NVI-AUTH-108
+    ORG_IDENTIFIER_VALIDATION_FAILED = LogEvent(
         "094507",
         logging.WARNING,
         (_APP, _SIEM),
