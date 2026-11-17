@@ -41,9 +41,8 @@ class TestTheOverriddenSlots:
         added = set(Log.SYS_APP_STARTED.fields[_APP]) - set(DefaultEventCatalogue.SYS_APP_STARTED.fields[_APP])
         assert added == {"management_api_mock_enabled"}
 
-    def test_the_access_record_names_who_requested_a_token_for_whom(self) -> None:
-        added = set(Log.ACCESS_REQUEST.fields[_APP]) - set(DefaultEventCatalogue.ACCESS_REQUEST.fields[_APP])
-        assert added == {
+    def test_every_event_keeps_who_requested_a_token_for_whom(self) -> None:
+        assert {field.name for field in Log.context_fields if field.always_keep} == {
             "certificate_organization_identifier",
             "client_domains",
             "client_id",
@@ -58,7 +57,7 @@ class TestTheOverriddenSlots:
             and name in vars(DefaultEventCatalogue)
             and event.replace(event_id="") != getattr(DefaultEventCatalogue, name).replace(event_id="")
         }
-        assert rerouted == {"SYS_APP_STARTED", "ACCESS_REQUEST"}
+        assert rerouted == {"SYS_APP_STARTED"}
 
 
 class TestStreamRoutingIsDeclared:
