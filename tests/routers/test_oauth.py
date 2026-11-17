@@ -295,3 +295,18 @@ def test_the_represented_organization_is_logged_cleaned_and_truncated(
 
     [access] = captured.for_event(Log.ACCESS_REQUEST)
     assert access.message["represented_organization_identifier"] == ("orgid" + "9" * 300)[:256]
+
+
+def test_a_failed_token_generation_names_the_requester_on_app_and_siem(
+    test_client: TestClient, mock_client_oauth_service: MagicMock
+) -> None:
+    mock_client_oauth_service.validate_and_get_token.side_effect = RuntimeError("signing key unavailable")
+
+    with capture_stream(LoggingStreams.APP) as app, capture_stream(LoggingStreams.SIEM) as siem:
+        response = test_client.post("/token", data=_token_request("client_credentials"), headers=REQUESTER_HEADERS)
+
+    assert response.status_code == 500
+    assert response.json()["error"] == "server_error"
+    for stream in (app, siem):
+        [failure] = [message for message in stream if message.get("exception_type") == "RuntimeError"]
+        assert _requester_in(failure) == REQUESTER

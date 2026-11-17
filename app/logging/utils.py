@@ -30,6 +30,17 @@ def log_invalid_request(logger: logging.Logger, reason: str, *, stacklevel: int 
     gflog.emit(logger, Log.AUTH_INVALID_REQUEST, reason, fields={"error_reason": reason}, stacklevel=stacklevel + 1)
 
 
+def log_token_generation_failed(logger: Logger, error: Exception) -> None:
+    gflog.emit(
+        logger,
+        Log.TOKEN_GENERATION_FAILED,
+        "failed to generate tokens during token grant",
+        fields={"exception_type": type(error).__name__},
+        exc_info=error,
+        stacklevel=2,
+    )
+
+
 def log_token_issued(
     logger: Logger,
     *,

@@ -28,6 +28,7 @@ def test_the_event_overview_is_current() -> None:
         ("SYS_UNHANDLED_EXCEPTION", "100604"),
         ("SYS_MISSING_CORRELATION_ID", "100628"),
         ("TOKEN_ISSUED", "094450"),
+        ("TOKEN_GENERATION_FAILED", "094451"),
         ("AUTH_INVALID_REQUEST", "094503"),
         ("ORG_IDENTIFIER_VALIDATION_FAILED", "094507"),
     ],

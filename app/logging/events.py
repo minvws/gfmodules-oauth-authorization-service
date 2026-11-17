@@ -56,6 +56,12 @@ class Log(_Base):
         (_APP, _SIEM),
         {_APP: _TOKEN_ISSUED_FIELDS, _SIEM: _TOKEN_ISSUED_FIELDS},
     )
+    TOKEN_GENERATION_FAILED = LogEvent(
+        "094451",
+        logging.ERROR,
+        (_APP, _SIEM),
+        {_APP: ("exception_type",), _SIEM: ("exception_type",)},
+    )
 
     AUTH_INVALID_REQUEST = LogEvent(
         "094503",
