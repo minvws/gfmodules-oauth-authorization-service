@@ -49,14 +49,18 @@ def test_correlation_metadata_survives_the_allow_list_on_every_stream(route: Rou
         assert message["correlation_id"] == "corr-1"
 
 
-def test_oin_validation_failure_reaches_siem(route: Route) -> None:
-    streams = route(Log.ORG_IDENTIFIER_VALIDATION_FAILED, "oin invalid", presented_organization_identifier="bad-oin")
+def test_an_organization_identifier_validation_failure_reaches_siem(route: Route) -> None:
+    streams = route(
+        Log.ORG_IDENTIFIER_VALIDATION_FAILED,
+        "organization identifier invalid",
+        presented_organization_identifier="bad-identifier",
+    )
     app, siem = streams[LoggingStreams.APP][0], streams[LoggingStreams.SIEM][0]
 
-    assert app["presented_organization_identifier"] == "bad-oin"
+    assert app["presented_organization_identifier"] == "bad-identifier"
     assert app["endpoint"] == "/token"
 
-    assert siem["presented_organization_identifier"] == "bad-oin"
+    assert siem["presented_organization_identifier"] == "bad-identifier"
     assert siem["endpoint"] == "/token"
 
 
