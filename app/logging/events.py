@@ -1,14 +1,16 @@
 import logging
 
-from gfmodules.logging import DefaultEventCatalogue, LogEvent, LoggingStreams
+from gfmodules.logging import ContextField, DefaultEventCatalogue, LogEvent, LoggingStreams
 
 _APP = LoggingStreams.APP
 _SIEM = LoggingStreams.SIEM
 
 _Base = DefaultEventCatalogue
 
+CERTIFICATE_ORGANIZATION_IDENTIFIER = ContextField(name="certificate_organization_identifier", header="x-gf-act-sub")
+
 _TOKEN_ISSUED_FIELDS = (
-    "certificate_organization_identifier",
+    CERTIFICATE_ORGANIZATION_IDENTIFIER.name,
     "client_domain",
     "client_id",
     "represented_organization_identifier",
@@ -19,6 +21,8 @@ _TOKEN_ISSUED_FIELDS = (
 
 
 class Log(_Base):
+    context_fields = (CERTIFICATE_ORGANIZATION_IDENTIFIER,)
+
     SYS_MISSING_CORRELATION_ID = _Base.SYS_MISSING_CORRELATION_ID.with_id("100628")
     SYS_APP_STARTED = _Base.SYS_APP_STARTED.replace(
         event_id="100601",
@@ -55,7 +59,7 @@ class Log(_Base):
         logging.WARNING,
         (_APP, _SIEM),
         {
-            _APP: ("presented_organization_identifier",),
-            _SIEM: ("presented_organization_identifier",),
+            _APP: (CERTIFICATE_ORGANIZATION_IDENTIFIER.name,),
+            _SIEM: (CERTIFICATE_ORGANIZATION_IDENTIFIER.name,),
         },
     )

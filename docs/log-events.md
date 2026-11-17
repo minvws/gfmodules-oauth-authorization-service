@@ -22,6 +22,10 @@ Every event carries these on every stream, whenever the request context holds a 
 - `method`
 - `scope`
 
+The request context also holds these, but an event carries them only on the streams whose fields name them.
+
+- `certificate_organization_identifier`
+
 ## Stream `app`
 
 | Event | Id | Level | Fields |
@@ -34,7 +38,7 @@ Every event carries these on every stream, whenever the request context holds a 
 | `HEALTH_UNHEALTHY` | 100600 | ERROR | `component`, `status`, `error_detail` |
 | `TOKEN_ISSUED` | 094450 | INFO | `certificate_organization_identifier`, `client_domain`, `client_id`, `represented_organization_identifier`, `target_audience`, `requested_scope`, `token_lifetime_seconds` |
 | `AUTH_INVALID_REQUEST` | 094503 | WARNING | `error_reason` |
-| `ORG_IDENTIFIER_VALIDATION_FAILED` | 094507 | WARNING | `presented_organization_identifier` |
+| `ORG_IDENTIFIER_VALIDATION_FAILED` | 094507 | WARNING | `certificate_organization_identifier` |
 | `ACCESS_REQUEST` | 100 | INFO | `endpoint`, `method`, `status_code`, `status_code_missing`, `duration_ms`, `body`, `body_truncated` |
 
 ## Stream `siem`
@@ -47,4 +51,4 @@ Every event carries these on every stream, whenever the request context holds a 
 | `HEALTH_UNHEALTHY` | 100600 | ERROR | `component`, `status` |
 | `TOKEN_ISSUED` | 094450 | INFO | `certificate_organization_identifier`, `client_domain`, `client_id`, `represented_organization_identifier`, `target_audience`, `requested_scope`, `token_lifetime_seconds` |
 | `AUTH_INVALID_REQUEST` | 094503 | WARNING | `error_reason` |
-| `ORG_IDENTIFIER_VALIDATION_FAILED` | 094507 | WARNING | `presented_organization_identifier` |
+| `ORG_IDENTIFIER_VALIDATION_FAILED` | 094507 | WARNING | `certificate_organization_identifier` |
