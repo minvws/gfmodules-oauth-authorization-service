@@ -194,6 +194,10 @@ def set_config(config: Config) -> None:
     _CONFIG = config
 
 
+def config_path() -> str:
+    return os.environ.get(_ENVIRONMENT_CONFIG_PATH_NAME) or _PATH
+
+
 def get_config(path: str | None = None) -> Config:
     global _CONFIG
 
@@ -201,7 +205,7 @@ def get_config(path: str | None = None) -> Config:
         return _CONFIG
 
     if path is None:
-        path = os.environ.get(_ENVIRONMENT_CONFIG_PATH_NAME) or _PATH
+        path = config_path()
 
     # To be inline with other python code, we use INI-type files for configuration. Since this isn't
     # a standard format for pydantic, we need to do some manual parsing first.

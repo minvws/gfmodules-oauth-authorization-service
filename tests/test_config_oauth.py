@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.config import RESERVED_TOKEN_REQUEST_CONTEXT_KEYS, ConfigLogging, ConfigOAuth, read_ini_file
+from app.config import RESERVED_TOKEN_REQUEST_CONTEXT_KEYS, ConfigLogging, ConfigOAuth, config_path, read_ini_file
 
 
 def test_additional_context_keys_parsed_from_space_separated_string() -> None:
@@ -21,3 +21,17 @@ def test_the_example_config_reads_the_logging_streams() -> None:
 
     assert logging.syslog_streams == ["app", "siem", "public_inspect"]
     assert logging.console_streams == ["debug"]
+
+
+@pytest.mark.parametrize(
+    ("environment_value", "expected"), [(None, "app.conf"), ("", "app.conf"), ("custom.conf", "custom.conf")]
+)
+def test_the_config_path_falls_back_to_app_conf(
+    monkeypatch: pytest.MonkeyPatch, environment_value: str | None, expected: str
+) -> None:
+    if environment_value is None:
+        monkeypatch.delenv("FASTAPI_CONFIG_PATH", raising=False)
+    else:
+        monkeypatch.setenv("FASTAPI_CONFIG_PATH", environment_value)
+
+    assert config_path() == expected
