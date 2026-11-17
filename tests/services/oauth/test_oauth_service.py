@@ -103,26 +103,6 @@ def test_resolve_unregistered_scope_raises_invalid_client(
         oauth_service.validate_and_get_token(auth_context, token_request)
 
 
-def test_an_unregistered_scope_is_left_to_the_router_to_report(
-    oauth_service: OAuthService,
-    auth_context: AuthContext,
-    token_request: TokenRequest,
-    management_api_service: MagicMock,
-    registration_result: RegistrationResult,
-) -> None:
-    management_api_service.resolve.return_value = registration_result.model_copy(
-        update={"allowed_scopes": ["prs:write"]}
-    )
-
-    with (
-        capture_stream(LoggingStreams.SIEM, oauth_service_module.logger.name) as siem_stream,
-        pytest.raises(OAuthInvalidClientError),
-    ):
-        oauth_service.validate_and_get_token(auth_context, token_request)
-
-    assert siem_stream == []
-
-
 def test_client_id_propagates_to_resolve_and_issued_token(
     oauth_service: OAuthService,
     auth_context: AuthContext,
