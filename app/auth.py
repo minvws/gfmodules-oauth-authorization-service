@@ -12,7 +12,7 @@ from app.models.auth.headers import AuthHeaders
 logger = logging.getLogger(__name__)
 
 
-def _rejected_oin(error: ValidationError) -> str | None:
+def _rejected_organization_identifier(error: ValidationError) -> str | None:
     return next(
         (
             str(detail["input"])
@@ -37,14 +37,14 @@ def get_auth_ctx(
         return ctx
 
     except ValidationError as e:
-        rejected_oin = _rejected_oin(e)
-        if rejected_oin is None:
+        rejected_identifier = _rejected_organization_identifier(e)
+        if rejected_identifier is None:
             logger.exception("Headers are not correctly enforced in gateway, invalid authorization headers in request.")
         else:
             gflog.emit(
                 logger,
                 Log.ORG_IDENTIFIER_VALIDATION_FAILED,
                 "x-gf-act-sub is not a valid organization identifier",
-                fields={"presented_organization_identifier": rejected_oin},
+                fields={"presented_organization_identifier": rejected_identifier},
             )
         raise HTTPException(status_code=500, detail="Unauthorized request")
