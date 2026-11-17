@@ -6,7 +6,7 @@ from gfmodules.logging import LoggingStreams, bind_context
 from gfmodules.logging.testing import capture_stream
 from jwcrypto import jwk, jwt
 
-from app.logging.events import CERTIFICATE_ORGANIZATION_IDENTIFIER
+from app.logging.events import CERTIFICATE_ORGANIZATION_IDENTIFIER, CLIENT_ID, REPRESENTED_ORGANIZATION_IDENTIFIER
 from app.models.auth.context import AuthContext
 from app.models.registration_result import RegistrationResult
 from app.models.token_request import TokenRequest
@@ -228,9 +228,14 @@ def test_successful_issuance_emits_token_issued_to_siem(
     registration_result: RegistrationResult,
 ) -> None:
     certificate_identifier = str(auth_context.certificate_organization_identifier)
+    requester = {
+        CERTIFICATE_ORGANIZATION_IDENTIFIER.name: certificate_identifier,
+        CLIENT_ID.name: str(token_request.client_id),
+        REPRESENTED_ORGANIZATION_IDENTIFIER.name: token_request.organization_external_id,
+    }
     with (
         capture_stream(LoggingStreams.SIEM, oauth_service_module.logger.name) as siem_stream,
-        bind_context({CERTIFICATE_ORGANIZATION_IDENTIFIER.name: certificate_identifier}),
+        bind_context(requester),
     ):
         oauth_service.validate_and_get_token(auth_context, token_request)
 

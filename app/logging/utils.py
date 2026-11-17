@@ -34,8 +34,6 @@ def log_token_issued(
     logger: Logger,
     *,
     client_domain: str,
-    client_id: str,
-    represented_organization_identifier: str,
     target_audience: str,
     scope: str,
     access_token_lifetime_seconds: int,
@@ -47,8 +45,6 @@ def log_token_issued(
         "token issued",
         fields={
             "client_domain": client_domain,
-            "client_id": client_id,
-            "represented_organization_identifier": represented_organization_identifier,
             "target_audience": target_audience,
             "requested_scope": scope,
             "token_lifetime_seconds": access_token_lifetime_seconds,

@@ -5,6 +5,8 @@ from unittest.mock import MagicMock
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from gfmodules.logging import LoggingStreams
+from gfmodules.logging.testing import capture_records, capture_stream
 from pytest_mock import MockerFixture
 
 from app.dependencies import (
@@ -12,6 +14,7 @@ from app.dependencies import (
     get_jwks_service,
     get_oauth_service,
 )
+from app.logging.events import Log
 from app.models.token_response import TokenResponse
 from app.services.oauth.oauth_service import OAuthService
 
@@ -231,3 +234,64 @@ def test_token_rejects_unknown_form_fields(test_client: TestClient, mock_client_
     assert "sub not allowed" in response.json()["error_description"]
     assert "certificate_organization_identifier not allowed" in response.json()["error_description"]
     mock_client_oauth_service.validate_and_get_token.assert_not_called()
+
+
+REQUESTER_HEADERS = {"x-gf-act-sub": "00000000123412340000", "x-gf-act-cn": "client.example,other.example"}
+REQUESTER = {
+    "certificate_organization_identifier": "00000000123412340000",
+    "client_domains": "client.example,other.example",
+    "client_id": "11111111-1111-1111-1111-111111111111",
+    "represented_organization_identifier": "00000001000000010000",
+}
+
+
+def _token_request(grant_type: str) -> dict[str, str]:
+    return {
+        "grant_type": grant_type,
+        "scope": "scope",
+        "target_audience": "aud",
+        "organization_external_id": REQUESTER["represented_organization_identifier"],
+        "client_id": REQUESTER["client_id"],
+    }
+
+
+def _requester_in(message: dict[str, Any]) -> dict[str, Any]:
+    return {name: message.get(name) for name in REQUESTER}
+
+
+def test_the_access_record_names_who_requested_a_token_for_whom(
+    test_client: TestClient, mock_client_oauth_service: MagicMock
+) -> None:
+    mock_client_oauth_service.validate_and_get_token.return_value = TokenResponse(access_token="access", scope="scope")
+
+    with capture_records() as captured:
+        test_client.post("/token", data=_token_request("client_credentials"), headers=REQUESTER_HEADERS)
+
+    [access] = captured.for_event(Log.ACCESS_REQUEST)
+    assert _requester_in(access.message) == REQUESTER
+
+
+def test_a_refused_token_request_names_the_requester_on_siem(test_client: TestClient) -> None:
+    with capture_stream(LoggingStreams.SIEM) as siem:
+        response = test_client.post("/token", data=_token_request("password"), headers=REQUESTER_HEADERS)
+
+    assert response.json()["error"] == "invalid_grant"
+    [refused] = [message for message in siem if "error_reason" in message]
+    assert _requester_in(refused) == REQUESTER
+
+
+def test_the_represented_organization_is_logged_cleaned_and_truncated(
+    test_client: TestClient, mock_client_oauth_service: MagicMock
+) -> None:
+    mock_client_oauth_service.validate_and_get_token.return_value = TokenResponse(access_token="access", scope="scope")
+    presented = "org\nid" + "9" * 300
+
+    with capture_records() as captured:
+        test_client.post(
+            "/token",
+            data={**_token_request("client_credentials"), "organization_external_id": presented},
+            headers=REQUESTER_HEADERS,
+        )
+
+    [access] = captured.for_event(Log.ACCESS_REQUEST)
+    assert access.message["represented_organization_identifier"] == ("orgid" + "9" * 300)[:256]
