@@ -103,7 +103,7 @@ def test_resolve_unregistered_scope_raises_invalid_client(
         oauth_service.validate_and_get_token(auth_context, token_request)
 
 
-def test_resolve_unregistered_scope_emits_invalid_request_to_siem(
+def test_an_unregistered_scope_is_left_to_the_router_to_report(
     oauth_service: OAuthService,
     auth_context: AuthContext,
     token_request: TokenRequest,
@@ -120,8 +120,7 @@ def test_resolve_unregistered_scope_emits_invalid_request_to_siem(
     ):
         oauth_service.validate_and_get_token(auth_context, token_request)
 
-    assert len(siem_stream) == 1
-    assert siem_stream[0]["error_reason"] == "scope not in allowed scopes"
+    assert siem_stream == []
 
 
 def test_client_id_propagates_to_resolve_and_issued_token(

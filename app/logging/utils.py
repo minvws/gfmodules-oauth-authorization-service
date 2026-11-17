@@ -6,28 +6,8 @@ import gfmodules.logging as gflog
 from app.logging.events import Log
 
 
-def log_missing_scope(logger: logging.Logger) -> None:
-    log_invalid_request(logger, reason="scope missing from request", stacklevel=2)
-
-
-def log_missing_target_audience(logger: logging.Logger) -> None:
-    log_invalid_request(logger, reason="target audience missing from request", stacklevel=2)
-
-
-def log_target_audience_not_recognized(logger: logging.Logger) -> None:
-    log_invalid_request(logger, reason="target audience not recognized", stacklevel=2)
-
-
-def log_missing_authorized_role(logger: logging.Logger) -> None:
-    log_invalid_request(logger, reason="authorized role missing from request", stacklevel=2)
-
-
-def log_invalid_scope(logger: logging.Logger) -> None:
-    log_invalid_request(logger, reason="scope not in allowed scopes", stacklevel=2)
-
-
-def log_invalid_request(logger: logging.Logger, reason: str, *, stacklevel: int = 1) -> None:
-    gflog.emit(logger, Log.AUTH_INVALID_REQUEST, reason, fields={"error_reason": reason}, stacklevel=stacklevel + 1)
+def log_invalid_request(logger: logging.Logger, reason: str) -> None:
+    gflog.emit(logger, Log.AUTH_INVALID_REQUEST, reason, fields={"error_reason": reason}, stacklevel=2)
 
 
 def log_token_generation_failed(logger: Logger, error: Exception) -> None:

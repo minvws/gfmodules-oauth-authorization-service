@@ -310,3 +310,13 @@ def test_a_failed_token_generation_names_the_requester_on_app_and_siem(
     for stream in (app, siem):
         [failure] = [message for message in stream if message.get("exception_type") == "RuntimeError"]
         assert _requester_in(failure) == REQUESTER
+
+
+def test_a_refused_token_request_is_reported_once(test_client: TestClient) -> None:
+    with capture_records() as captured:
+        response = test_client.post("/token", data=_token_request("client_credentials"), headers=REQUESTER_HEADERS)
+
+    assert response.json()["error"] == "invalid_client"
+    assert [entry.message["error_reason"] for entry in captured.for_event(Log.AUTH_INVALID_REQUEST)] == [
+        "target audience not allowed for this client"
+    ]
