@@ -9,6 +9,7 @@ import gfmodules.logging as gflog
 import uvicorn
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
+from gfmodules.logging.context import sanitize_free_text
 from gfmodules.logging.exceptions import log_unhandled_exception
 from gfmodules.logging.middleware import RequestContextMiddleware, restore_request_context
 
@@ -106,7 +107,7 @@ def _oauth_exceptions(request: Request, exc: Exception) -> JSONResponse:
     gflog.emit(
         logger,
         Log.AUTH_INVALID_REQUEST,
-        oauth_error.description,
+        sanitize_free_text(oauth_error.description),
         fields={"error_reason": "Validation error on token request"},
     )
     return JSONResponse(
