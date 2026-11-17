@@ -77,3 +77,22 @@ def test_an_invalid_request_keeps_the_ura_out_of_siem(route: Route) -> None:
     assert siem["endpoint"] == "/token"
     assert siem["method"] == "POST"
     assert_fields_absent([siem], "ura_number")
+
+
+def test_the_access_record_reaches_app_only_with_status_and_duration(route: Route) -> None:
+    streams = route(Log.ACCESS_REQUEST, "access", status_code=200, duration_ms=5)
+
+    app = streams[LoggingStreams.APP][0]
+    assert app["endpoint"] == "/token"
+    assert app["method"] == "POST"
+    assert app["status_code"] == 200
+    assert app["duration_ms"] == 5
+
+    assert streams[LoggingStreams.SIEM] == []
+
+
+def test_a_missing_correlation_id_reaches_the_app_stream_only(route: Route) -> None:
+    streams = route(Log.SYS_MISSING_CORRELATION_ID, "no correlation id")
+
+    assert streams[LoggingStreams.APP][0]["endpoint"] == "/token"
+    assert streams[LoggingStreams.SIEM] == []
