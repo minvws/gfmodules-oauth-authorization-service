@@ -56,10 +56,11 @@ class TestStreamRoutingIsDeclared:
     def test_no_event_routes_to_public_inspect(self) -> None:
         assert [name for name, event in declared_events(Log) if LoggingStreams.PUBLIC_INSPECT in event.streams] == []
 
-    def test_every_auth_event_narrows_what_siem_receives(self) -> None:
-        for name, event in declared_events(Log):
-            if name.startswith(("AUTH_", "OIN_")):
-                assert event.fields, f"{name} routes to SIEM without a field allow-list"
+    def test_every_siem_event_narrows_what_siem_receives(self) -> None:
+        unrestricted = [
+            name for name, event in declared_events(Log) if _SIEM in event.streams and _SIEM not in event.fields
+        ]
+        assert unrestricted == []
 
     def test_the_access_record_is_app_only(self) -> None:
         assert Log.ACCESS_REQUEST.streams == (_APP,)
