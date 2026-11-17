@@ -33,10 +33,7 @@ Every event carries these on every stream, whenever the request context holds a 
 | `SYS_UNHANDLED_EXCEPTION` | 100604 | ERROR | `exception_type`, `endpoint`, `method` |
 | `HEALTH_UNHEALTHY` | 100600 | ERROR | `component`, `status`, `error_detail` |
 | `TOKEN_ISSUED` | 094450 | INFO | *any* |
-| `AUTH_CA_NOT_KNOWN` | 094501 | WARNING | `cert_issuer_dn`, `cert_subject_dn` |
-| `FINGERPRINT_MISMATCH` | 094502 | WARNING | `cert_thumbprint_presented` |
 | `AUTH_INVALID_REQUEST` | 094503 | WARNING | `error_reason`, `ura_number` |
-| `URA_NOT_FOUND` | 094504 | WARNING | `ura_number` |
 | `OIN_VALIDATION_FAILED` | 094507 | WARNING | `ura_number`, `oin_value_presented` |
 | `ACCESS_REQUEST` | 100 | INFO | `endpoint`, `method`, `status_code`, `status_code_missing`, `duration_ms`, `body`, `body_truncated` |
 
@@ -49,8 +46,5 @@ Every event carries these on every stream, whenever the request context holds a 
 | `SYS_UNHANDLED_EXCEPTION` | 100604 | ERROR | `exception_type`, `endpoint`, `method` |
 | `HEALTH_UNHEALTHY` | 100600 | ERROR | `component`, `status` |
 | `TOKEN_ISSUED` | 094450 | INFO | *any* |
-| `AUTH_CA_NOT_KNOWN` | 094501 | WARNING | `cert_issuer_dn` |
-| `FINGERPRINT_MISMATCH` | 094502 | WARNING | `cert_thumbprint_presented` |
 | `AUTH_INVALID_REQUEST` | 094503 | WARNING | `error_reason` |
-| `URA_NOT_FOUND` | 094504 | WARNING | `ura_number` |
 | `OIN_VALIDATION_FAILED` | 094507 | WARNING | `ura_number`, `oin_value_presented` |
