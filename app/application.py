@@ -1,6 +1,5 @@
 import json
 import logging
-import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -15,7 +14,7 @@ from gfmodules.logging.middleware import RequestContextMiddleware, restore_reque
 
 from app import container
 from app.auth import get_auth_ctx
-from app.config import _ENVIRONMENT_CONFIG_PATH_NAME, _PATH, get_config
+from app.config import config_path, get_config
 from app.logging.events import Log
 from app.oauth_exceptions import OAuthError
 from app.routers.default import router as default_router
@@ -96,7 +95,7 @@ async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
     async with gflog.lifespan_logging(
         logger,
         version=_read_version(),
-        config_path=os.environ.get(_ENVIRONMENT_CONFIG_PATH_NAME, _PATH),
+        config_path=config_path(),
         started_fields={"management_api_mock_enabled": get_config().management_api.mock_enabled},
     ):
         yield
