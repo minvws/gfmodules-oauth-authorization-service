@@ -2,6 +2,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+import requests
 from pytest_mock import MockerFixture
 from requests import HTTPError
 
@@ -12,6 +13,7 @@ from app.services.management_api.api import ManagementApiService
 from app.services.management_api.exceptions import (
     InvalidRequestFieldsError,
     ManagementApiError,
+    ManagementApiUnavailableError,
     RegistrationNotFoundError,
 )
 
@@ -301,3 +303,17 @@ def test_resolve_context_cannot_override_verified_fields(
             "org_oin": "00000003000000030000",
         },
     )
+
+
+@pytest.mark.parametrize("failure", [requests.ConnectionError("refused"), requests.Timeout("too slow")])
+def test_resolve_reports_an_unreachable_management_api_as_unavailable(
+    mocker: MockerFixture,
+    management_api: ManagementApiService,
+    mock_client_organization_id: Oin,
+    mock_client_domains: list[str],
+    failure: requests.RequestException,
+) -> None:
+    mocker.patch.object(management_api._http_service, "do_request", side_effect=failure)
+
+    with pytest.raises(ManagementApiUnavailableError):
+        _resolve(management_api, mock_client_organization_id, mock_client_domains)
