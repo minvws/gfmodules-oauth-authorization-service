@@ -310,3 +310,15 @@ def test_a_failed_token_generation_names_the_requester_on_app_and_siem(
     for stream in (app, siem):
         [failure] = [message for message in stream if message.get("exception_type") == "RuntimeError"]
         assert _requester_in(failure) == REQUESTER
+
+
+def test_a_rejected_form_field_name_is_logged_cleaned_and_truncated(test_client: TestClient) -> None:
+    presented = "field\x1b" + "x" * 1000
+
+    with capture_records() as captured:
+        response = test_client.post(
+            "/token", data={**_token_request("client_credentials"), presented: "value"}, headers=REQUESTER_HEADERS
+        )
+
+    [rejected] = captured.for_event(Log.AUTH_INVALID_REQUEST)
+    assert rejected.description == response.json()["error_description"].replace("\x1b", "")[:256]
