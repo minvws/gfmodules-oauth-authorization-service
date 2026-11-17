@@ -5,8 +5,8 @@ from typing import Any
 
 import gfmodules.logging as gflog
 import pytest
-from gfmodules.logging import LogEvent, LoggingStreams, bind_context
-from gfmodules.logging.testing import assert_fields_absent, capture_stream
+from gfmodules.logging import LogEvent, LoggingStreams, bind_context, declared_events
+from gfmodules.logging.testing import capture_stream
 
 from app.logging.events import (
     CERTIFICATE_ORGANIZATION_IDENTIFIER,
@@ -106,10 +106,12 @@ def test_the_access_record_reaches_app_only_with_status_and_duration(route: Rout
     assert streams[LoggingStreams.SIEM] == []
 
 
-def test_the_requester_stays_off_events_that_do_not_allow_it(route: Route) -> None:
-    streams = route(Log.HEALTH_UNHEALTHY, "unhealthy", component="db", status="error", error_detail="down")
+@pytest.mark.parametrize(("name", "event"), list(declared_events(Log)))
+def test_every_event_names_the_requester_on_every_stream_it_reaches(route: Route, name: str, event: LogEvent) -> None:
+    streams = route(event, name)
 
-    assert_fields_absent([streams[LoggingStreams.APP][0], streams[LoggingStreams.SIEM][0]], *_REQUESTER)
+    for stream in event.streams:
+        assert _requester_in(streams[stream][0]) == _REQUESTER
 
 
 def test_a_missing_correlation_id_reaches_the_app_stream_only(route: Route) -> None:
