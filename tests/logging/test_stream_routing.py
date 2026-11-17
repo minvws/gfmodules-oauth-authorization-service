@@ -6,11 +6,12 @@ from typing import Any
 import gfmodules.logging as gflog
 import pytest
 from gfmodules.logging import LogEvent, LoggingStreams, bind_context
-from gfmodules.logging.testing import capture_stream
+from gfmodules.logging.testing import assert_fields_absent, capture_stream
 
-from app.logging.events import Log
+from app.logging.events import CERTIFICATE_ORGANIZATION_IDENTIFIER, Log
 
 _LOGGER_NAME = "app.test_stream_routing"
+_ORGANIZATION_IDENTIFIER = "00000001123456780000"
 
 Streams = dict[LoggingStreams, list[dict[str, Any]]]
 Route = Callable[..., Streams]
@@ -32,6 +33,7 @@ def route() -> Route:
                     "correlation_id": "corr-1",
                     "endpoint": "/token",
                     "method": "POST",
+                    CERTIFICATE_ORGANIZATION_IDENTIFIER.name: _ORGANIZATION_IDENTIFIER,
                 }
             ):
                 gflog.emit(logger, event, message, fields={**fields})
@@ -50,17 +52,13 @@ def test_correlation_metadata_survives_the_allow_list_on_every_stream(route: Rou
 
 
 def test_an_organization_identifier_validation_failure_reaches_siem(route: Route) -> None:
-    streams = route(
-        Log.ORG_IDENTIFIER_VALIDATION_FAILED,
-        "organization identifier invalid",
-        presented_organization_identifier="bad-identifier",
-    )
+    streams = route(Log.ORG_IDENTIFIER_VALIDATION_FAILED, "organization identifier invalid")
     app, siem = streams[LoggingStreams.APP][0], streams[LoggingStreams.SIEM][0]
 
-    assert app["presented_organization_identifier"] == "bad-identifier"
+    assert app[CERTIFICATE_ORGANIZATION_IDENTIFIER.name] == _ORGANIZATION_IDENTIFIER
     assert app["endpoint"] == "/token"
 
-    assert siem["presented_organization_identifier"] == "bad-identifier"
+    assert siem[CERTIFICATE_ORGANIZATION_IDENTIFIER.name] == _ORGANIZATION_IDENTIFIER
     assert siem["endpoint"] == "/token"
 
 
@@ -74,6 +72,7 @@ def test_an_invalid_request_routes_its_reason_to_app_and_siem(route: Route) -> N
     assert siem["error_reason"] == "scope_missing"
     assert siem["endpoint"] == "/token"
     assert siem["method"] == "POST"
+    assert_fields_absent([app, siem], CERTIFICATE_ORGANIZATION_IDENTIFIER.name)
 
 
 def test_the_access_record_reaches_app_only_with_status_and_duration(route: Route) -> None:
