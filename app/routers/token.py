@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from starlette.responses import JSONResponse
 
 from app.dependencies import get_oauth_service
+from app.logging.context import bind_token_requester
 from app.logging.utils import log_invalid_request
 from app.models.token_request import TokenRequest
 from app.oauth_exceptions import OAuthError
@@ -30,6 +31,7 @@ def oauth_token(
     """
     OAuth2 token endpoint. Validates OAuth client and generates access tokens.
     """
+    bind_token_requester(token_request)
     logger.debug("received token request (grant_type=%r)", token_request.grant_type)
 
     try:

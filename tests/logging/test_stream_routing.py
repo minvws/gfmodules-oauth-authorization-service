@@ -8,10 +8,22 @@ import pytest
 from gfmodules.logging import LogEvent, LoggingStreams, bind_context
 from gfmodules.logging.testing import assert_fields_absent, capture_stream
 
-from app.logging.events import CERTIFICATE_ORGANIZATION_IDENTIFIER, Log
+from app.logging.events import (
+    CERTIFICATE_ORGANIZATION_IDENTIFIER,
+    CLIENT_DOMAINS,
+    CLIENT_ID,
+    REPRESENTED_ORGANIZATION_IDENTIFIER,
+    Log,
+)
 
 _LOGGER_NAME = "app.test_stream_routing"
 _ORGANIZATION_IDENTIFIER = "00000001123456780000"
+_REQUESTER = {
+    CERTIFICATE_ORGANIZATION_IDENTIFIER.name: _ORGANIZATION_IDENTIFIER,
+    CLIENT_DOMAINS.name: "client.example",
+    CLIENT_ID.name: "11111111-1111-1111-1111-111111111111",
+    REPRESENTED_ORGANIZATION_IDENTIFIER.name: "00000002123456780000",
+}
 
 Streams = dict[LoggingStreams, list[dict[str, Any]]]
 Route = Callable[..., Streams]
@@ -33,13 +45,17 @@ def route() -> Route:
                     "correlation_id": "corr-1",
                     "endpoint": "/token",
                     "method": "POST",
-                    CERTIFICATE_ORGANIZATION_IDENTIFIER.name: _ORGANIZATION_IDENTIFIER,
+                    **_REQUESTER,
                 }
             ):
                 gflog.emit(logger, event, message, fields={**fields})
         return captured
 
     return _emit
+
+
+def _requester_in(message: dict[str, Any]) -> dict[str, Any]:
+    return {name: message.get(name) for name in _REQUESTER}
 
 
 def test_correlation_metadata_survives_the_allow_list_on_every_stream(route: Route) -> None:
@@ -62,7 +78,7 @@ def test_an_organization_identifier_validation_failure_reaches_siem(route: Route
     assert siem["endpoint"] == "/token"
 
 
-def test_an_invalid_request_routes_its_reason_to_app_and_siem(route: Route) -> None:
+def test_an_invalid_request_routes_its_reason_and_requester_to_app_and_siem(route: Route) -> None:
     streams = route(Log.AUTH_INVALID_REQUEST, "bad request", error_reason="scope_missing")
     app, siem = streams[LoggingStreams.APP][0], streams[LoggingStreams.SIEM][0]
 
@@ -72,7 +88,9 @@ def test_an_invalid_request_routes_its_reason_to_app_and_siem(route: Route) -> N
     assert siem["error_reason"] == "scope_missing"
     assert siem["endpoint"] == "/token"
     assert siem["method"] == "POST"
-    assert_fields_absent([app, siem], CERTIFICATE_ORGANIZATION_IDENTIFIER.name)
+
+    assert _requester_in(app) == _REQUESTER
+    assert _requester_in(siem) == _REQUESTER
 
 
 def test_the_access_record_reaches_app_only_with_status_and_duration(route: Route) -> None:
@@ -83,8 +101,15 @@ def test_the_access_record_reaches_app_only_with_status_and_duration(route: Rout
     assert app["method"] == "POST"
     assert app["status_code"] == 200
     assert app["duration_ms"] == 5
+    assert _requester_in(app) == _REQUESTER
 
     assert streams[LoggingStreams.SIEM] == []
+
+
+def test_the_requester_stays_off_events_that_do_not_allow_it(route: Route) -> None:
+    streams = route(Log.HEALTH_UNHEALTHY, "unhealthy", component="db", status="error", error_detail="down")
+
+    assert_fields_absent([streams[LoggingStreams.APP][0], streams[LoggingStreams.SIEM][0]], *_REQUESTER)
 
 
 def test_a_missing_correlation_id_reaches_the_app_stream_only(route: Route) -> None:

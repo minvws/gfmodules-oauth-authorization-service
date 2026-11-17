@@ -47,8 +47,6 @@ class OAuthService:
         log_token_issued(
             logger,
             client_domain=registration_result.matched_domain,
-            client_id=str(token_request.client_id),
-            represented_organization_identifier=token_request.organization_external_id,
             target_audience=token_request.target_audience,
             scope=token_request.scope,
             access_token_lifetime_seconds=self.config.access_token_lifetime_seconds,
