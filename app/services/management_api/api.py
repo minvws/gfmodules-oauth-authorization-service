@@ -49,8 +49,9 @@ class ManagementApiService:
     def health_error(self) -> str | None:
         try:
             response = self._http_service.do_request(method="GET", sub_route="health")
-        except RequestException as error:
-            return f"management-api unreachable: {type(error).__name__}"
+        except Exception as error:
+            logger.exception("management-api health check failed")
+            return f"management-api check failed: {type(error).__name__}"
         if not response.ok:
             return f"management-api returned status {response.status_code}"
         return None

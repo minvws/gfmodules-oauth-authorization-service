@@ -325,15 +325,16 @@ def test_resolve_reports_an_unreachable_management_api_as_unavailable(
         pytest.param(True, None, None, id="healthy"),
         pytest.param(False, None, "management-api returned status 503", id="status"),
         pytest.param(
-            True, requests.ConnectionError("refused"), "management-api unreachable: ConnectionError", id="unreachable"
+            True, requests.ConnectionError("refused"), "management-api check failed: ConnectionError", id="unreachable"
         ),
+        pytest.param(True, OSError("invalid certificate path"), "management-api check failed: OSError", id="tls"),
     ],
 )
 def test_health_error_names_why_the_management_api_is_unhealthy(
     mocker: MockerFixture,
     management_api: ManagementApiService,
     ok: bool,
-    failure: requests.RequestException | None,
+    failure: Exception | None,
     error: str | None,
 ) -> None:
     response = mocker.Mock(ok=ok, status_code=200 if ok else 503)
