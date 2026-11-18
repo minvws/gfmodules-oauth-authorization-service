@@ -13,9 +13,9 @@ class MockManagementApi(ManagementApiService):
     def __init__(self, config: ConfigManagementApi) -> None:
         self.config = config
 
-    def is_healthy(self) -> bool:
+    def health_error(self) -> str | None:
         logger.debug("MockManagementApi is healthy")
-        return True
+        return None
 
     def resolve(
         self,
