@@ -45,3 +45,12 @@ class Log(_Base):
             _SIEM: ("ura_number", "oin_value_presented"),
         },
     )
+    GATEWAY_HEADERS_INVALID = LogEvent(
+        "094512",
+        logging.ERROR,
+        (_APP, _SIEM),
+        {
+            _APP: ("invalid_headers",),
+            _SIEM: ("invalid_headers",),
+        },
+    )

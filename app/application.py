@@ -17,6 +17,7 @@ from app import container
 from app.auth import get_auth_ctx
 from app.config import get_config
 from app.logging.events import Log
+from app.models.auth.headers import GatewayHeadersError
 from app.oauth_exceptions import OAuthError
 from app.routers.default import router as default_router
 from app.routers.health import router as health_router
@@ -125,6 +126,23 @@ def _oauth_exceptions(request: Request, exc: Exception) -> JSONResponse:
 
 
 @restore_request_context
+def _gateway_headers_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    # The gateway must inject these from the client certificate; reaching this means it was bypassed or is
+    # misconfigured. Log only the header names, never their (caller-controlled) values.
+    error = cast(GatewayHeadersError, exc)
+    gflog.emit(
+        logger,
+        Log.GATEWAY_HEADERS_INVALID,
+        "gateway identity headers are missing or invalid",
+        fields={"invalid_headers": error.invalid_headers},
+    )
+    return JSONResponse(
+        status_code=401,
+        content={"error": "invalid_client", "error_description": "Unauthorized request"},
+    )
+
+
+@restore_request_context
 def _unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     log_unhandled_exception(logger, request, exc)
     return JSONResponse(status_code=500, content={"error": "Internal server error"})
@@ -168,5 +186,6 @@ def setup_fastapi() -> FastAPI:
 
     fastapi.add_exception_handler(Exception, _unhandled_exception_handler)
     fastapi.add_exception_handler(OAuthError, _oauth_exceptions)
+    fastapi.add_exception_handler(GatewayHeadersError, _gateway_headers_exception_handler)
 
     return fastapi

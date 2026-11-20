@@ -30,6 +30,7 @@ def test_the_event_overview_is_current() -> None:
         ("TOKEN_ISSUED", "094450"),
         ("AUTH_INVALID_REQUEST", "094503"),
         ("OIN_VALIDATION_FAILED", "094507"),
+        ("GATEWAY_HEADERS_INVALID", "094512"),
     ],
 )
 def test_events_carry_the_id_the_nvi_spec_assigns(name: str, event_id: str) -> None:

@@ -35,6 +35,7 @@ Every event carries these on every stream, whenever the request context holds a 
 | `TOKEN_ISSUED` | 094450 | INFO | *any* |
 | `AUTH_INVALID_REQUEST` | 094503 | WARNING | `error_reason`, `ura_number` |
 | `OIN_VALIDATION_FAILED` | 094507 | WARNING | `ura_number`, `oin_value_presented` |
+| `GATEWAY_HEADERS_INVALID` | 094512 | ERROR | `invalid_headers` |
 | `ACCESS_REQUEST` | 100 | INFO | `endpoint`, `method`, `status_code`, `status_code_missing`, `duration_ms`, `body`, `body_truncated` |
 
 ## Stream `siem`
@@ -48,3 +49,4 @@ Every event carries these on every stream, whenever the request context holds a 
 | `TOKEN_ISSUED` | 094450 | INFO | *any* |
 | `AUTH_INVALID_REQUEST` | 094503 | WARNING | `error_reason` |
 | `OIN_VALIDATION_FAILED` | 094507 | WARNING | `ura_number`, `oin_value_presented` |
+| `GATEWAY_HEADERS_INVALID` | 094512 | ERROR | `invalid_headers` |

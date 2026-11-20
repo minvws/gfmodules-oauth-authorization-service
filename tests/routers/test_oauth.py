@@ -150,7 +150,9 @@ def test_token_client_credentials_missing_headers(
         },
     )
 
-    assert response.status_code == 500
+    assert response.status_code == 401
+    assert response.json() == {"error": "invalid_client", "error_description": "Unauthorized request"}
+    mock_client_oauth_service.validate_and_get_token.assert_not_called()
 
 
 def test_token_client_credentials_invalid_headers(
@@ -174,7 +176,35 @@ def test_token_client_credentials_invalid_headers(
         },
     )
 
-    assert response.status_code == 500
+    assert response.status_code == 401
+    assert response.json() == {"error": "invalid_client", "error_description": "Unauthorized request"}
+    assert "000000INVALID" not in response.text
+    mock_client_oauth_service.validate_and_get_token.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "request_headers",
+    [
+        pytest.param({"x-gf-act-sub": "00000000123412340000"}, id="missing-common-name"),
+        pytest.param({"x-gf-act-cn": "test-client-common-name"}, id="missing-organization"),
+        pytest.param(
+            {"x-gf-act-sub": "00000000123412340000", "x-gf-act-cn": "ok-domain,bad domain"},
+            id="invalid-common-name",
+        ),
+    ],
+)
+def test_token_client_credentials_incomplete_gateway_headers(
+    test_client: TestClient, mock_client_oauth_service: MagicMock, request_headers: dict[str, str]
+) -> None:
+    response = test_client.post(
+        "/token",
+        data={"grant_type": "client_credentials", "scope": "scope", "target_audience": "aud"},
+        headers=request_headers,
+    )
+
+    assert response.status_code == 401
+    assert response.json()["error"] == "invalid_client"
+    mock_client_oauth_service.validate_and_get_token.assert_not_called()
 
 
 def test_token_client_credentials_success(test_client: TestClient, mock_client_oauth_service: MagicMock) -> None:
@@ -231,3 +261,23 @@ def test_token_rejects_unknown_form_fields(test_client: TestClient, mock_client_
     assert "sub not allowed" in response.json()["error_description"]
     assert "certificate_organization_identifier not allowed" in response.json()["error_description"]
     mock_client_oauth_service.validate_and_get_token.assert_not_called()
+
+
+def test_invalid_gateway_headers_log_only_header_names(test_client: TestClient) -> None:
+    from gfmodules.logging.testing import capture_records
+
+    from app.logging.events import Log
+
+    marker = "INJECTED-MARKER fake log line"
+    with capture_records("app.application") as captured:
+        test_client.post(
+            "/token",
+            data={"grant_type": "client_credentials", "scope": "scope", "target_audience": "aud"},
+            headers={"x-gf-act-sub": marker},
+        )
+
+    records = [r for r in captured.entries if r.event_id == Log.GATEWAY_HEADERS_INVALID.event_id]
+    assert len(records) == 1
+    assert records[0].message["invalid_headers"] == ["x-gf-act-sub", "x-gf-act-cn"]
+    for record in captured.entries:
+        assert "INJECTED-MARKER" not in repr(vars(record))
