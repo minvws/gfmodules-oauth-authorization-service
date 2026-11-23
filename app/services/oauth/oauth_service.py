@@ -15,13 +15,11 @@ from app.oauth_exceptions import (
     OAuthInvalidClientError,
     OAuthInvalidGrantType,
     OAuthInvalidRequestError,
-    OAuthServerError,
 )
 from app.services.jwks import SIGNING_ALGORITHM, JwksService
 from app.services.management_api.api import ManagementApiService
 from app.services.management_api.exceptions import (
     InvalidRequestFieldsError,
-    ManagementApiError,
     RegistrationNotFoundError,
 )
 
@@ -76,8 +74,6 @@ class OAuthService:
             raise OAuthInvalidClientError(description=str(error))
         except InvalidRequestFieldsError as error:
             raise OAuthInvalidRequestError(description=str(error))
-        except ManagementApiError:
-            raise OAuthServerError("Unable to process current request")
 
         if not set(token_request.sanitized_scopes).issubset(registration_result.allowed_scopes):
             raise OAuthInvalidClientError(

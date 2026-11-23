@@ -15,11 +15,11 @@ from app.oauth_exceptions import (
     OAuthInvalidClientError,
     OAuthInvalidGrantType,
     OAuthInvalidRequestError,
-    OAuthServerError,
 )
 from app.services.management_api.exceptions import (
     InvalidRequestFieldsError,
     ManagementApiError,
+    ManagementApiUnavailableError,
     RegistrationNotFoundError,
 )
 from app.services.oauth import oauth_service as oauth_service_module
@@ -76,16 +76,19 @@ def test_invalid_organization_id_maps_to_invalid_request(
         oauth_service.validate_and_get_token(auth_context, token_request)
 
 
-def test_generic_management_api_error_maps_to_server_error(
+@pytest.mark.parametrize("failure", [ManagementApiError("boom"), ManagementApiUnavailableError("unreachable")])
+def test_a_management_api_failure_reaches_the_router_unchanged(
     oauth_service: OAuthService,
     auth_context: AuthContext,
     token_request: TokenRequest,
     management_api_service: MagicMock,
+    failure: ManagementApiError,
 ) -> None:
-    management_api_service.resolve.side_effect = ManagementApiError("boom")
+    management_api_service.resolve.side_effect = failure
 
-    with pytest.raises(OAuthServerError, match="Unable to process current request"):
+    with pytest.raises(type(failure)) as raised:
         oauth_service.validate_and_get_token(auth_context, token_request)
+    assert raised.value is failure
 
 
 def test_resolve_unregistered_scope_raises_invalid_client(
@@ -190,7 +193,6 @@ def test_token_request_context_cannot_override_registered_claims(
         pytest.param(OAuthInvalidClientError("message"), "invalid_client", 400, id="invalid-client"),
         pytest.param(OAuthInvalidGrantType("message"), "invalid_grant", 400, id="invalid-grant"),
         pytest.param(OAuthInvalidRequestError("message"), "invalid_request", 400, id="invalid-request"),
-        pytest.param(OAuthServerError("message"), "server_error", 500, id="server-error"),
     ],
 )
 def test_oauth_error_contract(error: OAuthError, code: str, status_code: int) -> None:

@@ -1,7 +1,7 @@
 import logging
 from uuid import UUID
 
-from requests import HTTPError, Response
+from requests import HTTPError, RequestException, Response
 
 from app.config import ConfigManagementApi
 from app.models.oin import Oin
@@ -10,6 +10,7 @@ from app.services.http import HttpService
 from app.services.management_api.exceptions import (
     InvalidRequestFieldsError,
     ManagementApiError,
+    ManagementApiUnavailableError,
     RegistrationNotFoundError,
 )
 
@@ -87,11 +88,14 @@ class ManagementApiService:
             "organization_external_id": organization_external_id,
             "client_id": str(client_id),
         }
-        response = self._http_service.do_request(
-            method="POST",
-            sub_route=self.config.subroute,
-            data=body,
-        )
+        try:
+            response = self._http_service.do_request(
+                method="POST",
+                sub_route=self.config.subroute,
+                data=body,
+            )
+        except RequestException as error:
+            raise ManagementApiUnavailableError("management-api could not be reached") from error
 
         try:
             response.raise_for_status()

@@ -19,8 +19,3 @@ class OAuthInvalidGrantType(OAuthError):
 class OAuthInvalidRequestError(OAuthError):
     def __init__(self, description: str):
         super().__init__(code="invalid_request", description=description, status_code=400)
-
-
-class OAuthServerError(OAuthError):
-    def __init__(self, description: str):
-        super().__init__(code="server_error", description=description, status_code=500)
