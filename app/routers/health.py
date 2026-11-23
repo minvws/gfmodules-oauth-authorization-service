@@ -23,25 +23,20 @@ def health(
 ) -> JSONResponse:
     logger.debug("Checking health")
 
-    components: dict[str, str] = {
-        "management_api": ok_or_error(management_api_service.is_healthy()),
-    }
-    healthy = ok_or_error(all(value == "ok" for value in components.values()))
-    content = {"status": healthy, "components": components}
-    if healthy == "ok":
-        return JSONResponse(content=content)
-    unhealthy = [name for name, status in components.items() if status != "ok"]
-    gflog.emit(
-        logger,
-        Log.HEALTH_UNHEALTHY,
-        "Health check unhealthy",
-        fields={
-            "component": ",".join(unhealthy),
-            "status": "error",
-            "error_detail": f"unhealthy components: {', '.join(unhealthy)}",
-        },
-    )
+    errors = {"management_api": management_api_service.health_error()}
+    components = {name: ok_or_error(error is None) for name, error in errors.items()}
+    healthy = all(error is None for error in errors.values())
+
+    for name, error in errors.items():
+        if error is not None:
+            gflog.emit(
+                logger,
+                Log.HEALTH_UNHEALTHY,
+                "Health check unhealthy",
+                fields={"component": name, "status": "error", "error_detail": error},
+            )
+
     return JSONResponse(
-        status_code=503,
-        content=content,
+        status_code=200 if healthy else 503,
+        content={"status": ok_or_error(healthy), "components": components},
     )
