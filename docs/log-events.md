@@ -21,20 +21,25 @@ Every event carries these on every stream, whenever the request context holds a 
 - `endpoint`
 - `method`
 - `scope`
+- `certificate_organization_identifier`
+- `client_domains`
+- `client_id`
+- `represented_organization_identifier`
 
 ## Stream `app`
 
 | Event | Id | Level | Fields |
 | --- | --- | --- | --- |
-| `SYS_MISSING_CORRELATION_ID` | 100606 | ERROR | `endpoint`, `method` |
+| `SYS_MISSING_CORRELATION_ID` | 100628 | ERROR | `endpoint`, `method` |
 | `SYS_APP_STARTED` | 100601 | INFO | `version`, `config_path`, `management_api_mock_enabled` |
 | `SYS_APP_STOPPED` | 100602 | INFO | `shutdown_reason`, `last_exception_type` |
 | `SYS_APP_CRASHED` | 100602 | CRITICAL | `shutdown_reason`, `last_exception_type` |
 | `SYS_UNHANDLED_EXCEPTION` | 100604 | ERROR | `exception_type`, `endpoint`, `method` |
 | `HEALTH_UNHEALTHY` | 100600 | ERROR | `component`, `status`, `error_detail` |
-| `TOKEN_ISSUED` | 094450 | INFO | *any* |
-| `AUTH_INVALID_REQUEST` | 094503 | WARNING | `error_reason`, `ura_number` |
-| `OIN_VALIDATION_FAILED` | 094507 | WARNING | `ura_number`, `oin_value_presented` |
+| `TOKEN_ISSUED` | 094450 | INFO | `client_domain`, `target_audience`, `requested_scope`, `token_lifetime_seconds` |
+| `TOKEN_GENERATION_FAILED` | 094451 | ERROR | `exception_type` |
+| `AUTH_INVALID_REQUEST` | 094503 | WARNING | `error_reason` |
+| `ORG_IDENTIFIER_VALIDATION_FAILED` | 094507 | WARNING | *none* |
 | `ACCESS_REQUEST` | 100 | INFO | `endpoint`, `method`, `status_code`, `status_code_missing`, `duration_ms`, `body`, `body_truncated` |
 
 ## Stream `siem`
@@ -45,6 +50,7 @@ Every event carries these on every stream, whenever the request context holds a 
 | `SYS_APP_CRASHED` | 100602 | CRITICAL | `shutdown_reason` |
 | `SYS_UNHANDLED_EXCEPTION` | 100604 | ERROR | `exception_type`, `endpoint`, `method` |
 | `HEALTH_UNHEALTHY` | 100600 | ERROR | `component`, `status` |
-| `TOKEN_ISSUED` | 094450 | INFO | *any* |
+| `TOKEN_ISSUED` | 094450 | INFO | `client_domain`, `target_audience`, `requested_scope`, `token_lifetime_seconds` |
+| `TOKEN_GENERATION_FAILED` | 094451 | ERROR | `exception_type` |
 | `AUTH_INVALID_REQUEST` | 094503 | WARNING | `error_reason` |
-| `OIN_VALIDATION_FAILED` | 094507 | WARNING | `ura_number`, `oin_value_presented` |
+| `ORG_IDENTIFIER_VALIDATION_FAILED` | 094507 | WARNING | *none* |

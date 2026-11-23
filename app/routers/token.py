@@ -5,7 +5,8 @@ from fastapi import APIRouter, Depends, Form, Request
 from starlette.responses import JSONResponse
 
 from app.dependencies import get_oauth_service
-from app.logging.utils import log_invalid_request
+from app.logging.context import bind_token_requester
+from app.logging.utils import log_invalid_request, log_token_generation_failed
 from app.models.token_request import TokenRequest
 from app.oauth_exceptions import OAuthError
 from app.services.oauth.oauth_service import OAuthService
@@ -30,15 +31,16 @@ def oauth_token(
     """
     OAuth2 token endpoint. Validates OAuth client and generates access tokens.
     """
+    bind_token_requester(token_request)
     logger.debug("received token request (grant_type=%r)", token_request.grant_type)
 
     try:
         result = oauth_service.validate_and_get_token(request.state.auth, token_request)
     except OAuthError as e:
-        log_invalid_request(logger, reason=e.description, token_request=token_request)
+        log_invalid_request(logger, reason=e.description)
         return JSONResponse(status_code=e.status_code, content={"error": e.code, "error_description": e.description})
-    except Exception:
-        logger.exception("failed to generate tokens during token grant.")
+    except Exception as e:  # noqa: BLE001
+        log_token_generation_failed(logger, e)
         return JSONResponse(
             status_code=500,
             content={

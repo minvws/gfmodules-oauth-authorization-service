@@ -2,10 +2,11 @@ import json
 from unittest.mock import MagicMock
 
 import pytest
-from gfmodules.logging import LoggingStreams
+from gfmodules.logging import LoggingStreams, bind_context
 from gfmodules.logging.testing import capture_stream
 from jwcrypto import jwk, jwt
 
+from app.logging.events import CERTIFICATE_ORGANIZATION_IDENTIFIER, CLIENT_ID, REPRESENTED_ORGANIZATION_IDENTIFIER
 from app.models.auth.context import AuthContext
 from app.models.registration_result import RegistrationResult
 from app.models.token_request import TokenRequest
@@ -226,17 +227,26 @@ def test_successful_issuance_emits_token_issued_to_siem(
     token_request: TokenRequest,
     registration_result: RegistrationResult,
 ) -> None:
-    with capture_stream(LoggingStreams.SIEM, oauth_service_module.logger.name) as siem_stream:
+    certificate_identifier = str(auth_context.certificate_organization_identifier)
+    requester = {
+        CERTIFICATE_ORGANIZATION_IDENTIFIER.name: certificate_identifier,
+        CLIENT_ID.name: str(token_request.client_id),
+        REPRESENTED_ORGANIZATION_IDENTIFIER.name: token_request.organization_external_id,
+    }
+    with (
+        capture_stream(LoggingStreams.SIEM, oauth_service_module.logger.name) as siem_stream,
+        bind_context(requester),
+    ):
         oauth_service.validate_and_get_token(auth_context, token_request)
 
     assert len(siem_stream) == 1
     event = siem_stream[0]
-    assert event["oin"] == str(auth_context.certificate_organization_identifier)
+    assert event[CERTIFICATE_ORGANIZATION_IDENTIFIER.name] == certificate_identifier
     # The domain the registration matched, not the list the certificate presented
     assert event["client_domain"] == registration_result.matched_domain
     assert event["client_domain"] != auth_context.client_domains[0]
     assert event["client_id"] == str(token_request.client_id)
-    assert event["organization_external_id"] == token_request.organization_external_id
+    assert event["represented_organization_identifier"] == token_request.organization_external_id
     assert event["target_audience"] == token_request.target_audience
     assert event["requested_scope"] == token_request.scope
     assert event["token_lifetime_seconds"] == oauth_service.config.access_token_lifetime_seconds

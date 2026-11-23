@@ -26,10 +26,11 @@ def test_the_event_overview_is_current() -> None:
         ("SYS_APP_STOPPED", "100602"),
         ("SYS_APP_CRASHED", "100602"),
         ("SYS_UNHANDLED_EXCEPTION", "100604"),
-        ("SYS_MISSING_CORRELATION_ID", "100606"),
+        ("SYS_MISSING_CORRELATION_ID", "100628"),
         ("TOKEN_ISSUED", "094450"),
+        ("TOKEN_GENERATION_FAILED", "094451"),
         ("AUTH_INVALID_REQUEST", "094503"),
-        ("OIN_VALIDATION_FAILED", "094507"),
+        ("ORG_IDENTIFIER_VALIDATION_FAILED", "094507"),
     ],
 )
 def test_events_carry_the_id_the_nvi_spec_assigns(name: str, event_id: str) -> None:
@@ -40,6 +41,14 @@ class TestTheOverriddenSlots:
     def test_the_started_event_reports_whether_the_management_api_is_mocked(self) -> None:
         added = set(Log.SYS_APP_STARTED.fields[_APP]) - set(DefaultEventCatalogue.SYS_APP_STARTED.fields[_APP])
         assert added == {"management_api_mock_enabled"}
+
+    def test_every_event_keeps_who_requested_a_token_for_whom(self) -> None:
+        assert {field.name for field in Log.context_fields if field.always_keep} == {
+            "certificate_organization_identifier",
+            "client_domains",
+            "client_id",
+            "represented_organization_identifier",
+        }
 
     def test_every_other_system_slot_keeps_the_shared_routing(self) -> None:
         rerouted = {
@@ -56,10 +65,11 @@ class TestStreamRoutingIsDeclared:
     def test_no_event_routes_to_public_inspect(self) -> None:
         assert [name for name, event in declared_events(Log) if LoggingStreams.PUBLIC_INSPECT in event.streams] == []
 
-    def test_every_auth_event_narrows_what_siem_receives(self) -> None:
-        for name, event in declared_events(Log):
-            if name.startswith(("AUTH_", "OIN_")):
-                assert event.fields, f"{name} routes to SIEM without a field allow-list"
+    def test_every_siem_event_narrows_what_siem_receives(self) -> None:
+        unrestricted = [
+            name for name, event in declared_events(Log) if _SIEM in event.streams and _SIEM not in event.fields
+        ]
+        assert unrestricted == []
 
     def test_the_access_record_is_app_only(self) -> None:
         assert Log.ACCESS_REQUEST.streams == (_APP,)

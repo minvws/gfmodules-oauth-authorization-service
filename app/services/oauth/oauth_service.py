@@ -46,10 +46,7 @@ class OAuthService:
         response = self._generate_token(auth_context, token_request, registration_result, extra_claims)
         log_token_issued(
             logger,
-            oin=auth_context.certificate_organization_identifier,
             client_domain=registration_result.matched_domain,
-            client_id=str(token_request.client_id),
-            organization_external_id=token_request.organization_external_id,
             target_audience=token_request.target_audience,
             scope=token_request.scope,
             access_token_lifetime_seconds=self.config.access_token_lifetime_seconds,
@@ -65,7 +62,7 @@ class OAuthService:
             raise OAuthInvalidGrantType(description="unsupported grant type")
 
         if token_request.target_audience not in self.allowed_audiences:
-            log_target_audience_not_recognized(logger, token_request.target_audience)
+            log_target_audience_not_recognized(logger)
             raise OAuthInvalidClientError(description="target audience not allowed for this client")
 
         try:
