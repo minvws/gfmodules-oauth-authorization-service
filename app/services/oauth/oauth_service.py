@@ -6,7 +6,7 @@ from typing import Any
 from jwcrypto import jwt
 
 from app.config import ConfigOAuth
-from app.logging.utils import log_invalid_scope, log_target_audience_not_recognized, log_token_issued
+from app.logging.utils import log_token_issued
 from app.models.auth.context import AuthContext
 from app.models.registration_result import RegistrationResult
 from app.models.token_request import CLIENT_CREDENTIALS, TokenRequest
@@ -62,7 +62,6 @@ class OAuthService:
             raise OAuthInvalidGrantType(description="unsupported grant type")
 
         if token_request.target_audience not in self.allowed_audiences:
-            log_target_audience_not_recognized(logger)
             raise OAuthInvalidClientError(description="target audience not allowed for this client")
 
         try:
@@ -81,7 +80,6 @@ class OAuthService:
             raise OAuthServerError("Unable to process current request")
 
         if not set(token_request.sanitized_scopes).issubset(registration_result.allowed_scopes):
-            log_invalid_scope(logger)
             raise OAuthInvalidClientError(
                 "Requested scopes are not registered for requested organization for this client"
             )

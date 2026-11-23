@@ -78,14 +78,13 @@ class TestStreamRoutingIsDeclared:
 def test_the_invalid_request_helper_emits_the_spec_field_name() -> None:
     from gfmodules.logging.testing import capture_records
 
-    from app.logging.utils import log_invalid_scope
+    from app.logging.utils import log_invalid_request
 
     logger = logging.getLogger("app.test_events")
     with capture_records(logger.name) as captured:
-        log_invalid_scope(logger)
+        log_invalid_request(logger, reason="scope not in allowed scopes")
 
     record = captured.entries[-1]
     assert record.event_id == Log.AUTH_INVALID_REQUEST.event_id
     assert record.message["error_reason"] == "scope not in allowed scopes"
-    # ``stacklevel`` walks past the helpers, so source names this test.
     assert record.payload["source"].startswith("test_events:")
