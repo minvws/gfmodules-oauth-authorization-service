@@ -20,13 +20,9 @@ class AuthHeaders(BaseModel):
         return value
 
     @classmethod
+    def header_names(cls) -> dict[str, str]:
+        return {name: field.alias or name for name, field in cls.model_fields.items()}
+
+    @classmethod
     def from_request(cls, req: Request) -> Self:
-        headers = req.headers
-        data: dict[str, Any] = {}
-        for name, field in cls.model_fields.items():
-            header_name = field.alias or name
-            value = headers.get(header_name)
-
-            data[name] = value
-
-        return cls(**data)
+        return cls.model_validate({name: req.headers.get(header) for name, header in cls.header_names().items()})
