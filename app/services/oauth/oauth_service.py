@@ -8,6 +8,7 @@ from jwcrypto import jwt
 from app.config import ConfigOAuth
 from app.logging.utils import log_token_issued
 from app.models.auth.context import AuthContext
+from app.models.external_id import ExternalId
 from app.models.registration_result import RegistrationResult
 from app.models.token_request import CLIENT_CREDENTIALS, TokenRequest
 from app.models.token_response import TokenResponse
@@ -40,8 +41,10 @@ class OAuthService:
         self.allowed_audiences = allowed_audiences
 
     def validate_and_get_token(self, auth_context: AuthContext, token_request: TokenRequest) -> TokenResponse:
-        registration_result, extra_claims = self._validate(auth_context, token_request)
-        response = self._generate_token(auth_context, token_request, registration_result, extra_claims)
+        organization_external_id, registration_result, extra_claims = self._validate(auth_context, token_request)
+        response = self._generate_token(
+            auth_context, token_request, organization_external_id, registration_result, extra_claims
+        )
         log_token_issued(
             logger,
             client_domain=registration_result.matched_domain,
@@ -51,9 +54,21 @@ class OAuthService:
         )
         return response
 
+    def _organization_external_id(self, token_request: TokenRequest) -> ExternalId:
+        """
+        A bare organization_external_id gets the configured type of this deployment (ura for the NVI, oin for the
+        PRS), until clients send external ids only.
+        """
+        try:
+            return ExternalId.with_default_type(
+                token_request.organization_external_id, self.config.default_external_id_type
+            )
+        except (TypeError, ValueError) as error:
+            raise OAuthInvalidRequestError(description=f"invalid organization_external_id: {error}")
+
     def _validate(
         self, auth_context: AuthContext, token_request: TokenRequest
-    ) -> tuple[RegistrationResult, dict[str, str]]:
+    ) -> tuple[ExternalId, RegistrationResult, dict[str, str]]:
         token_request_context: dict[str, str] = token_request.model_extra if token_request.model_extra else {}
 
         if token_request.grant_type != CLIENT_CREDENTIALS:
@@ -62,9 +77,11 @@ class OAuthService:
         if token_request.target_audience not in self.allowed_audiences:
             raise OAuthInvalidClientError(description="target audience not allowed for this client")
 
+        organization_external_id = self._organization_external_id(token_request)
+
         try:
             registration_result = self.management_api_service.resolve(
-                organization_external_id=token_request.organization_external_id,
+                organization_external_id=organization_external_id,
                 client_id=token_request.client_id,
                 certificate_organization_identifier=auth_context.certificate_organization_identifier,
                 client_domains=auth_context.client_domains,
@@ -79,15 +96,20 @@ class OAuthService:
             raise OAuthInvalidClientError(
                 "Requested scopes are not registered for requested organization for this client"
             )
-        return registration_result, {
-            **token_request_context,
-            "organization_name": registration_result.organization_name,
-        }
+        return (
+            organization_external_id,
+            registration_result,
+            {
+                **token_request_context,
+                "organization_name": registration_result.organization_name,
+            },
+        )
 
     def _generate_token(
         self,
         auth_context: AuthContext,
         token_request: TokenRequest,
+        organization_external_id: ExternalId,
         registration_result: RegistrationResult,
         extra_claims: dict[str, str],
     ) -> TokenResponse:
@@ -112,7 +134,7 @@ class OAuthService:
             **extra_claims,
             "iss": self.config.base_url,
             "aud": token_request.target_audience,
-            "sub": token_request.organization_external_id,
+            "sub": organization_external_id,
             "client_id": str(token_request.client_id),
             "act": {
                 "sub": auth_context.certificate_organization_identifier,

@@ -73,6 +73,8 @@ allowed_audiences = audience1 audience2 audience3
 # Additional token request keys. The keys set here are accepted in the token_request model, forwarded to the
 # management_api and added to the access_token claims.
 token_request_additional_context_keys = org_oin
+# The type (oin, ura or kvk) of an organization_external_id sent without a type prefix, e.g. ura for the NVI
+default_external_id_type = oin
 
 [jwks]
 # Directory where the JWKS certs are stored

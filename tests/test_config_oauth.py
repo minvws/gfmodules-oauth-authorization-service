@@ -2,6 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.config import RESERVED_TOKEN_REQUEST_CONTEXT_KEYS, ConfigLogging, ConfigOAuth, config_path, read_ini_file
+from app.models.external_id import IdentifierType
 
 
 def test_additional_context_keys_parsed_from_space_separated_string() -> None:
@@ -35,3 +36,23 @@ def test_the_config_path_falls_back_to_app_conf(
         monkeypatch.setenv("FASTAPI_CONFIG_PATH", environment_value)
 
     assert config_path() == expected
+
+
+def test_default_external_id_type_is_oin() -> None:
+    assert ConfigOAuth().default_external_id_type == IdentifierType.OIN
+
+
+def test_default_external_id_type_is_read_from_the_example_config() -> None:
+    oauth = ConfigOAuth.model_validate(read_ini_file("app.conf.example")["oauth"])
+
+    assert oauth.default_external_id_type == IdentifierType.OIN
+
+
+@pytest.mark.parametrize("value", ["ura", "kvk", "oin"])
+def test_default_external_id_type_accepts_each_type(value: str) -> None:
+    assert ConfigOAuth(default_external_id_type=value).default_external_id_type == value  # type: ignore[arg-type]
+
+
+def test_default_external_id_type_rejects_unknown_types() -> None:
+    with pytest.raises(ValidationError):
+        ConfigOAuth(default_external_id_type="abc")  # type: ignore[arg-type]
