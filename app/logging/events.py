@@ -1,29 +1,17 @@
 import logging
-import re
 
 from gfmodules.logging import ContextField, DefaultEventCatalogue, LogEvent, LoggingStreams
-from gfmodules.logging.context import UNSET, sanitize_free_text
+from gfmodules.logging.context import sanitize_free_text, sanitize_identifier
 
 _APP = LoggingStreams.APP
 _SIEM = LoggingStreams.SIEM
 
 _Base = DefaultEventCatalogue
 
-_SAFE_EXTERNAL_ID = re.compile(r"[^a-zA-Z0-9\-_:]")
-_MAX_EXTERNAL_ID_LENGTH = 64
-
-
-def sanitize_external_id(value: str) -> str:
-    """
-    Like the default header sanitizer, but keeps the `:` that separates the type of an external id (oin:<OIN>).
-    """
-    return _SAFE_EXTERNAL_ID.sub("", value)[:_MAX_EXTERNAL_ID_LENGTH] or UNSET
-
-
 CERTIFICATE_ORGANIZATION_IDENTIFIER = ContextField(
     name="certificate_organization_identifier",
     header="x-gf-act-sub",
-    sanitizer=sanitize_external_id,
+    sanitizer=sanitize_identifier,
     always_keep=True,
 )
 CLIENT_DOMAINS = ContextField(
