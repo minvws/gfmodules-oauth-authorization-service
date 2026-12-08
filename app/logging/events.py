@@ -1,7 +1,7 @@
 import logging
 
 from gfmodules.logging import ContextField, DefaultEventCatalogue, LogEvent, LoggingStreams
-from gfmodules.logging.context import sanitize_free_text
+from gfmodules.logging.context import sanitize_free_text, sanitize_identifier
 
 _APP = LoggingStreams.APP
 _SIEM = LoggingStreams.SIEM
@@ -9,7 +9,10 @@ _SIEM = LoggingStreams.SIEM
 _Base = DefaultEventCatalogue
 
 CERTIFICATE_ORGANIZATION_IDENTIFIER = ContextField(
-    name="certificate_organization_identifier", header="x-gf-act-sub", always_keep=True
+    name="certificate_organization_identifier",
+    header="x-gf-act-sub",
+    sanitizer=sanitize_identifier,
+    always_keep=True,
 )
 CLIENT_DOMAINS = ContextField(
     name="client_domains", header="x-gf-act-cn", sanitizer=sanitize_free_text, always_keep=True

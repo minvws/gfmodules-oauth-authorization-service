@@ -8,6 +8,8 @@ from gfmodules.logging import ConfigLogging as GFConfigLogging
 from gfmodules.logging.ini import split_comma_separated
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.models.external_id import IdentifierType
+
 logger = logging.getLogger(__name__)
 
 
@@ -119,6 +121,9 @@ class ConfigOAuth(BaseModel):
     access_token_lifetime_seconds: int = Field(default=3600, gt=0)
     allowed_audiences: set[str] = Field(default_factory=set)
     token_request_additional_context_keys: list[str] = Field(default=[])
+    # The type of an organization_external_id that a client sends without a type prefix: ura for the NVI, oin for
+    # the PRS. Removed once clients send external ids only (gfmodules-coordination-private#1104).
+    default_external_id_type: IdentifierType = Field(default=IdentifierType.OIN)
 
     @field_validator("token_request_additional_context_keys", mode="before")
     @classmethod

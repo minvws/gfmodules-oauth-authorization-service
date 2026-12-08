@@ -4,7 +4,7 @@ from uuid import UUID
 from requests import HTTPError, RequestException, Response
 
 from app.config import ConfigManagementApi
-from app.models.oin import Oin
+from app.models.external_id import ExternalId
 from app.models.registration_result import RegistrationResult
 from app.services.http import HttpService
 from app.services.management_api.exceptions import (
@@ -58,9 +58,9 @@ class ManagementApiService:
 
     def resolve(
         self,
-        organization_external_id: str,
+        organization_external_id: ExternalId,
         client_id: UUID,
-        certificate_organization_identifier: Oin,
+        certificate_organization_identifier: ExternalId,
         client_domains: list[str],
         token_request_context: dict[str, str],
     ) -> RegistrationResult:
@@ -68,7 +68,7 @@ class ManagementApiService:
         Find registration based on parameters from a client organization with id from the mandating entity.
         """
         logger.debug(
-            "looking up for client (OIN= %s, domains = %r) organization_external_id = %s client_id = %s "
+            "looking up for client (organization identifier = %s, domains = %r) organization_external_id = %s client_id = %s "
             "with context: %r",
             certificate_organization_identifier,
             client_domains,

@@ -2,7 +2,7 @@ import logging
 from uuid import UUID
 
 from app.config import ConfigManagementApi
-from app.models.oin import Oin
+from app.models.external_id import ExternalId
 from app.models.registration_result import RegistrationResult
 from app.services.management_api.api import ManagementApiService
 
@@ -19,14 +19,14 @@ class MockManagementApi(ManagementApiService):
 
     def resolve(
         self,
-        organization_external_id: str,
+        organization_external_id: ExternalId,
         client_id: UUID,
-        certificate_organization_identifier: Oin,
+        certificate_organization_identifier: ExternalId,
         client_domains: list[str],
         token_request_context: dict[str, str],
     ) -> RegistrationResult:
         logger.debug(
-            "looking up for client (OIN= %s, domains = %r) organization_external_id = %s client_id = %s in Mock server",
+            "looking up for client (organization identifier = %s, domains = %r) organization_external_id = %s client_id = %s in Mock server",
             certificate_organization_identifier,
             client_domains,
             organization_external_id,

@@ -8,6 +8,7 @@ from jwcrypto import jwk, jwt
 
 from app.logging.events import CERTIFICATE_ORGANIZATION_IDENTIFIER, CLIENT_ID, REPRESENTED_ORGANIZATION_IDENTIFIER
 from app.models.auth.context import AuthContext
+from app.models.external_id import IdentifierType
 from app.models.registration_result import RegistrationResult
 from app.models.token_request import TokenRequest
 from app.oauth_exceptions import (
@@ -24,6 +25,7 @@ from app.services.management_api.exceptions import (
 )
 from app.services.oauth import oauth_service as oauth_service_module
 from app.services.oauth.oauth_service import OAuthService
+from tests.services.oauth.conftest import CLIENT_OIN
 
 
 def test_unsupported_grant_type_raises_invalid_grant(
@@ -248,3 +250,56 @@ def test_failed_issuance_does_not_emit_token_issued(
         oauth_service.validate_and_get_token(auth_context, token_request)
 
     assert all("token_lifetime_seconds" not in event for event in siem_stream)
+
+
+@pytest.mark.parametrize(
+    "default_type, presented, expected",
+    [
+        (IdentifierType.URA, "90000106", "ura:90000106"),
+        (IdentifierType.URA, "123", "ura:00000123"),
+        (IdentifierType.OIN, "00000001000000020000", "oin:00000001000000020000"),
+        (IdentifierType.URA, "kvk:12345678", "kvk:12345678"),
+        (IdentifierType.OIN, "ura:90000106", "ura:90000106"),
+    ],
+)
+def test_organization_external_id_is_typed_in_resolve_and_token(
+    oauth_service: OAuthService,
+    auth_context: AuthContext,
+    token_request: TokenRequest,
+    management_api_service: MagicMock,
+    private_key: jwk.JWK,
+    default_type: IdentifierType,
+    presented: str,
+    expected: str,
+) -> None:
+    oauth_service.config.default_external_id_type = default_type
+    token_request.organization_external_id = presented
+
+    response = oauth_service.validate_and_get_token(auth_context, token_request)
+
+    assert management_api_service.resolve.call_args.kwargs["organization_external_id"] == expected
+    verified = jwt.JWT(
+        jwt=response.access_token,
+        key=jwk.JWK(**private_key.export_public(as_dict=True)),
+        algs=["PS256"],
+        expected_type="JWS",
+    )
+    claims = json.loads(verified.claims)
+    assert claims["sub"] == expected
+    assert claims["act"]["sub"] == str(CLIENT_OIN)
+    assert claims["act"]["sub"].startswith("oin:")
+
+
+@pytest.mark.parametrize("presented", ["", "abc:90000106", "ura:123456789", "90000106"])
+def test_invalid_organization_external_id_raises_invalid_request(
+    oauth_service: OAuthService,
+    auth_context: AuthContext,
+    token_request: TokenRequest,
+    management_api_service: MagicMock,
+    presented: str,
+) -> None:
+    token_request.organization_external_id = presented
+
+    with pytest.raises(OAuthInvalidRequestError, match="invalid organization_external_id"):
+        oauth_service.validate_and_get_token(auth_context, token_request)
+    management_api_service.resolve.assert_not_called()

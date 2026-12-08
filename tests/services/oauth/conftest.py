@@ -6,7 +6,7 @@ from jwcrypto import jwk
 
 from app.config import ConfigOAuth
 from app.models.auth.context import AuthContext
-from app.models.oin import Oin
+from app.models.external_id import ExternalId
 from app.models.registration_result import RegistrationResult
 from app.models.token_request import TokenRequest
 from app.services.jwks import JwksService
@@ -17,9 +17,9 @@ BASE_URL = "https://auth.example.com"
 TARGET_AUDIENCE = "https://api.example.com"
 ACTIVE_KID = "key1"
 TOKEN_LIFETIME_SECONDS = 3600
-ORGANIZATION_EXTERNAL_ID = "90000106"
+ORGANIZATION_EXTERNAL_ID = "ura:90000106"
 ORGANIZATION_NAME = "Test Org"
-CLIENT_OIN = Oin("00000001000000010000")
+CLIENT_OIN = ExternalId("oin:00000001000000010000")
 CLIENT_ID = UUID("11111111-1111-1111-1111-111111111111")
 
 

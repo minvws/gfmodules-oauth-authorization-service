@@ -7,7 +7,7 @@ from pytest_mock import MockerFixture
 from requests import HTTPError
 
 from app.config import ConfigManagementApi
-from app.models.oin import Oin
+from app.models.external_id import ExternalId
 from app.models.registration_result import RegistrationResult
 from app.services.management_api.api import ManagementApiService
 from app.services.management_api.exceptions import (
@@ -18,7 +18,7 @@ from app.services.management_api.exceptions import (
 )
 
 CLIENT_ID = UUID("11111111-1111-1111-1111-111111111111")
-ORGANIZATION_ID = Oin("00000002000000020000")
+ORGANIZATION_ID = ExternalId("oin:00000002000000020000")
 
 
 @pytest.fixture
@@ -35,7 +35,7 @@ def management_api_config():
 
 @pytest.fixture
 def mock_client_organization_id():
-    return Oin("00000000123412340000")
+    return ExternalId("oin:00000000123412340000")
 
 
 @pytest.fixture
@@ -71,7 +71,7 @@ def _stub_response(
     return response
 
 
-def _resolve(management_api: ManagementApiService, org_id: Oin, domains: list[str]) -> RegistrationResult:
+def _resolve(management_api: ManagementApiService, org_id: ExternalId, domains: list[str]) -> RegistrationResult:
     return management_api.resolve(
         organization_external_id=ORGANIZATION_ID,
         client_id=CLIENT_ID,
@@ -84,7 +84,7 @@ def _resolve(management_api: ManagementApiService, org_id: Oin, domains: list[st
 def test_resolve_success(
     mocker: MockerFixture,
     management_api: ManagementApiService,
-    mock_client_organization_id: Oin,
+    mock_client_organization_id: ExternalId,
     mock_client_domains: list[str],
 ) -> None:
     mock_response = _stub_response(
@@ -114,7 +114,7 @@ def test_resolve_success(
 def test_resolve_success_passes_token_request_context(
     mocker: MockerFixture,
     management_api: ManagementApiService,
-    mock_client_organization_id: Oin,
+    mock_client_organization_id: ExternalId,
     mock_client_domains: list[str],
 ) -> None:
     mock_response = _stub_response(
@@ -151,7 +151,7 @@ def test_resolve_success_passes_token_request_context(
 def test_resolve_not_found_raises_registration_not_found(
     mocker: MockerFixture,
     management_api: ManagementApiService,
-    mock_client_organization_id: Oin,
+    mock_client_organization_id: ExternalId,
     mock_client_domains: list[str],
 ) -> None:
     mock_response = _stub_response(mocker, 404)
@@ -164,7 +164,7 @@ def test_resolve_not_found_raises_registration_not_found(
 def test_resolve_422_on_caller_field_raises_invalid_organization_id(
     mocker: MockerFixture,
     management_api: ManagementApiService,
-    mock_client_organization_id: Oin,
+    mock_client_organization_id: ExternalId,
     mock_client_domains: list[str],
 ) -> None:
     mock_response = _stub_response(mocker, 422, _validation_error("organization_external_id"))
@@ -178,7 +178,7 @@ def test_resolve_422_on_caller_field_raises_invalid_organization_id(
 def test_resolve_422_reports_only_the_invalid_caller_fields(
     mocker: MockerFixture,
     management_api: ManagementApiService,
-    mock_client_organization_id: Oin,
+    mock_client_organization_id: ExternalId,
     mock_client_domains: list[str],
 ) -> None:
     body = {
@@ -206,7 +206,7 @@ def test_resolve_422_reports_only_the_invalid_caller_fields(
 def test_resolve_422_on_non_caller_field_raises_management_api_error(
     mocker: MockerFixture,
     management_api: ManagementApiService,
-    mock_client_organization_id: Oin,
+    mock_client_organization_id: ExternalId,
     mock_client_domains: list[str],
 ) -> None:
     mock_response = _stub_response(mocker, 422, _validation_error("certificate_organization_identifier"))
@@ -220,7 +220,7 @@ def test_resolve_422_on_non_caller_field_raises_management_api_error(
 def test_resolve_422_with_unparseable_body_raises_management_api_error(
     mocker: MockerFixture,
     management_api: ManagementApiService,
-    mock_client_organization_id: Oin,
+    mock_client_organization_id: ExternalId,
     mock_client_domains: list[str],
 ) -> None:
     mock_response = _stub_response(mocker, 422, json_raises=True)
@@ -234,7 +234,7 @@ def test_resolve_422_with_unparseable_body_raises_management_api_error(
 def test_resolve_other_errors_raise_management_api_error(
     mocker: MockerFixture,
     management_api: ManagementApiService,
-    mock_client_organization_id: Oin,
+    mock_client_organization_id: ExternalId,
     mock_client_domains: list[str],
     status_code: int,
 ) -> None:
@@ -249,7 +249,7 @@ def test_resolve_other_errors_raise_management_api_error(
 def test_resolve_missing_response_body_raises_management_api_error(
     mocker: MockerFixture,
     management_api: ManagementApiService,
-    mock_client_organization_id: Oin,
+    mock_client_organization_id: ExternalId,
     mock_client_domains: list[str],
 ) -> None:
     mock_response = _stub_response(mocker, 200, {"scopes": "epd:read epd:write"})
@@ -268,7 +268,7 @@ def test_resolve_missing_response_body_raises_management_api_error(
 def test_resolve_context_cannot_override_verified_fields(
     mocker: MockerFixture,
     management_api: ManagementApiService,
-    mock_client_organization_id: Oin,
+    mock_client_organization_id: ExternalId,
     mock_client_domains: list[str],
 ) -> None:
     mock_response = _stub_response(
@@ -309,7 +309,7 @@ def test_resolve_context_cannot_override_verified_fields(
 def test_resolve_reports_an_unreachable_management_api_as_unavailable(
     mocker: MockerFixture,
     management_api: ManagementApiService,
-    mock_client_organization_id: Oin,
+    mock_client_organization_id: ExternalId,
     mock_client_domains: list[str],
     failure: requests.RequestException,
 ) -> None:
