@@ -10,8 +10,8 @@ packages = [{ include = "app" }]
 
 [tool.poetry.dependencies]
 python = "^3.14"
-uvicorn = "0.55.0"
-fastapi = ">=0.135,<0.166"
+uvicorn = "0.56.0"
+fastapi = ">=0.135,<0.167"
 pydantic-settings = "^2.13.1"
 inject = "^5.3.0"
 opentelemetry-sdk = "^1.45.2"
