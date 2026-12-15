@@ -153,7 +153,8 @@ def test_token_client_credentials_missing_headers(
         },
     )
 
-    assert response.status_code == 500
+    assert response.status_code == 401
+    mock_client_oauth_service.validate_and_get_token.assert_not_called()
 
 
 def test_token_client_credentials_invalid_headers(
@@ -177,7 +178,8 @@ def test_token_client_credentials_invalid_headers(
         },
     )
 
-    assert response.status_code == 500
+    assert response.status_code == 401
+    mock_client_oauth_service.validate_and_get_token.assert_not_called()
 
 
 def test_token_client_credentials_success(test_client: TestClient, mock_client_oauth_service: MagicMock) -> None:

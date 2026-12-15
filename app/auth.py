@@ -45,4 +45,4 @@ def get_auth_ctx(
             )
         else:
             log_invalid_request(logger, reason="gateway headers missing: " + ", ".join(_missing_headers(e)))
-        raise HTTPException(status_code=500, detail="Unauthorized request")
+        raise HTTPException(status_code=401, detail="Unauthorized request")
