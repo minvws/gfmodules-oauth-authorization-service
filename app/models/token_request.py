@@ -1,5 +1,5 @@
 import logging
-from typing import Any, Self
+from typing import Any, Self, cast
 from uuid import UUID
 
 from pydantic import (
@@ -10,6 +10,7 @@ from pydantic import (
     computed_field,
     model_validator,
 )
+from pydantic.config import JsonDict
 from pydantic.functional_validators import ModelWrapValidatorHandler
 from pydantic_core import InitErrorDetails
 
@@ -22,8 +23,14 @@ CLIENT_CREDENTIALS = "client_credentials"
 logger = logging.getLogger(__name__)
 
 
+def _add_additional_context_keys(schema: JsonDict) -> None:
+    properties = cast(JsonDict, schema["properties"])
+    for key in get_config().oauth.token_request_additional_context_keys:
+        properties[key] = {"type": "string"}
+
+
 class TokenRequest(BaseModel):
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="allow", json_schema_extra=_add_additional_context_keys)
     __pydantic_extra__: dict[str, str] = Field(init=False)
 
     grant_type: str

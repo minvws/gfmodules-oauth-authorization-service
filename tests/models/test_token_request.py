@@ -38,6 +38,13 @@ def test_configured_additional_context_key_is_accepted() -> None:
     assert request.model_extra == {"org_oin": "00000001000000010000"}
 
 
+def test_configured_additional_context_key_is_in_json_schema() -> None:
+    schema = TokenRequest.model_json_schema()
+
+    assert schema["properties"]["org_oin"] == {"type": "string"}
+    assert "org_oin" not in schema["required"]
+
+
 @pytest.mark.parametrize(
     "extra_key",
     [
