@@ -41,20 +41,20 @@ def _invalid_requests(headers: dict[str, str]) -> tuple[int, list[str]]:
 
 
 def test_only_an_invalid_organization_identifier_is_logged_as_a_validation_failure() -> None:
-    assert _validation_failures({**CLIENT, "x-gf-act-sub": "not-an-identifier"}) == (500, ["not-an-identifier"])
-    assert _validation_failures(CLIENT) == (500, [])
+    assert _validation_failures({**CLIENT, "x-gf-act-sub": "not-an-identifier"}) == (401, ["not-an-identifier"])
+    assert _validation_failures(CLIENT) == (401, [])
     assert _validation_failures({**CLIENT, "x-gf-act-sub": VALID_ORGANIZATION_IDENTIFIER}) == (200, [])
 
 
 def test_a_rejected_organization_identifier_is_logged_cleaned_and_truncated() -> None:
-    assert _validation_failures({**CLIENT, "x-gf-act-sub": "not an <identifier>"}) == (500, ["notanidentifier"])
-    assert _validation_failures({**CLIENT, "x-gf-act-sub": "9" * 100}) == (500, ["9" * 64])
+    assert _validation_failures({**CLIENT, "x-gf-act-sub": "not an <identifier>"}) == (401, ["notanidentifier"])
+    assert _validation_failures({**CLIENT, "x-gf-act-sub": "9" * 100}) == (401, ["9" * 64])
 
 
 def test_missing_gateway_headers_are_reported_as_an_invalid_request() -> None:
-    assert _invalid_requests(CLIENT) == (500, ["gateway headers missing: x-gf-act-sub"])
-    assert _invalid_requests({}) == (500, ["gateway headers missing: x-gf-act-sub, x-gf-act-cn"])
-    assert _invalid_requests({**CLIENT, "x-gf-act-sub": "not-an-identifier"}) == (500, [])
+    assert _invalid_requests(CLIENT) == (401, ["gateway headers missing: x-gf-act-sub"])
+    assert _invalid_requests({}) == (401, ["gateway headers missing: x-gf-act-sub, x-gf-act-cn"])
+    assert _invalid_requests({**CLIENT, "x-gf-act-sub": "not-an-identifier"}) == (401, [])
     assert _invalid_requests({**CLIENT, "x-gf-act-sub": VALID_ORGANIZATION_IDENTIFIER}) == (200, [])
 
 
@@ -82,8 +82,8 @@ def test_a_typed_organization_identifier_is_kept() -> None:
 
 
 def test_an_invalid_typed_organization_identifier_is_a_validation_failure() -> None:
-    assert _validation_failures({**CLIENT, "x-gf-act-sub": "kvk:123"}) == (500, ["kvk:123"])
-    assert _validation_failures({**CLIENT, "x-gf-act-sub": "abc:12345678"}) == (500, ["abc:12345678"])
+    assert _validation_failures({**CLIENT, "x-gf-act-sub": "kvk:123"}) == (401, ["kvk:123"])
+    assert _validation_failures({**CLIENT, "x-gf-act-sub": "abc:12345678"}) == (401, ["abc:12345678"])
 
 
 def test_a_typed_organization_identifier_is_logged_with_its_type() -> None:
